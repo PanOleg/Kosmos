@@ -30,7 +30,7 @@ export function hitMultiplier(e: Enemy, kx: number, ky: number): number {
 const arcHit = new Int32Array(8);
 
 /**
- * Електродуга Техніка: миттєво б'є ціль і перескакує на найближчих сусідів (без повторів),
+ * Електродуга Техніка: миттєво б'є ціль і перескакує на найближчих досяжних сусідів (без повторів),
  * кожен стрибок слабший. Події 'arc' — відрізки для рендеру блискавки.
  */
 function fireArc(
@@ -76,7 +76,8 @@ function fireArc(
       for (let gx = x0; gx <= x1; gx++)
         for (let j = h.head[gy * h.n + gx]!; j >= 0; j = h.next[j]!) {
           const o = s.enemies[j]!;
-          if (!o.alive) continue;
+          // Павук на стіні чи контейнері недосяжний і для дуги (DECISIONS.md, п. 32).
+          if (!o.alive || outOfReach(o)) continue;
           let seen = false;
           for (let k = 0; k < n; k++) if (arcHit[k] === j) seen = true;
           if (seen) continue;

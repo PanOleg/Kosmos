@@ -53,9 +53,42 @@ describe('revive', () => {
   });
 
   test('ability does not fire while next to a downed ally', () => {
-    const g = duo('assault', 0);
+    const g = duo('assault', 100);
     step(g, [hold(), idle()]);
     expect(g.state.players[0]!.abilityT).toBe(0);
+    expect(g.state.players[0]!.reviving).toBe(1);
+  });
+
+  test('without parts for a revive the button stays an ability', () => {
+    const g = duo('assault', 0);
+    step(g, [hold(), idle()]);
+    const a = g.state.players[0]!;
+    expect(a.reviving).toBe(-1);
+    expect(a.abilityT).toBeGreaterThan(0);
+  });
+
+  test('kid revives for free but still has to hold for 3 s', () => {
+    // Третій — боєць на ногах: без нього бій уже програно, і правила одинака не діють.
+    const g = createGame(undefined, 2, [
+      { classId: 'kid' },
+      { classId: 'engineer' },
+      { classId: 'assault' },
+    ]);
+    g.config = { ...g.config, waves: [] };
+    g.state.wave.phase = 'done';
+    const [kid, b, c] = g.state.players;
+    kid!.x = kid!.px = -20;
+    b!.x = b!.px = -19;
+    c!.x = c!.px = 10;
+    kid!.y = b!.y = c!.y = 0;
+    damagePlayer(g, b!, 999, 0, 0);
+    expect(reviveCost(g, kid!)).toBe(0);
+    for (let i = 0; i < 60 * 3 - 2; i++) step(g, [hold(), idle(), idle()]);
+    expect(b!.down).toBe(true);
+    for (let i = 0; i < 5; i++) step(g, [hold(), idle(), idle()]);
+    expect(b!.down).toBe(false);
+    expect(kid!.parts).toBe(0);
+    expect(kid!.stats.revives).toBe(1);
   });
 
   test('too few parts — no revive; minimum grows with the wave', () => {

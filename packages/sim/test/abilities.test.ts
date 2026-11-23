@@ -9,6 +9,8 @@ import {
   type PlayerInput,
 } from '../src/index';
 import { damagePlayer } from '../src/systems/damage';
+import { updatePlayerFire } from '../src/systems/combat';
+import { clearHash, insertHash } from '../src/collision/spatial';
 
 const idle = (): PlayerInput => ({ move: { x: 0, y: 0 }, ability: false, dash: false, buy: 0 });
 const press = (): PlayerInput => ({ move: { x: 0, y: 0 }, ability: true, dash: false, buy: 0 });
@@ -147,5 +149,29 @@ describe('abilities', () => {
     expect(hp[0]).toBeCloseTo(15, 5);
     expect(hp[1]).toBeCloseTo(10.5, 5);
     expect(hp[2]).toBeCloseTo(7.35, 5);
+  });
+
+  test('tech arc does not jump to a spider perched out of reach', () => {
+    const g = setup('tech');
+    const first = spawnEnemy(g, 'gunner', -12, 0);
+    const sp = g.state.enemies[spawnEnemy(g, 'spider', -10, 1)]!;
+    // Павук сидить на стіні (SPIDER_PERCH): кулі й дуга його не дістають.
+    sp.alt = 2.3;
+    sp.ai = 1;
+    clearHash(g.hash);
+    g.state.enemies.forEach((e, i) => e.alive && insertHash(g.hash, i, e.x, e.y));
+    g.state.players[0]!.target = first;
+    g.events.count = 0;
+    updatePlayerFire(g);
+    let arcs = 0;
+    for (let k = 0; k < g.events.count; k++) if (g.events.list[k]!.type === 'arc') arcs++;
+    expect(arcs).toBe(1);
+    expect(sp.hp).toBe(sp.maxHp);
+    // На землі той самий павук — звичайна ціль для стрибка.
+    sp.alt = 0;
+    g.state.players[0]!.fireCd = 0;
+    g.events.count = 0;
+    updatePlayerFire(g);
+    expect(sp.hp).toBeLessThan(sp.maxHp);
   });
 });

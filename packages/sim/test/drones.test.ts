@@ -154,6 +154,18 @@ describe('drones', () => {
     expect(c.state.players[0]!.stats.damageTaken).toBe(0);
   });
 
+  test('medic out-ranges the sniper drone; a 12 m weapon cannot reach it', () => {
+    const hurt = (classId: ClassId): number => {
+      const g = setup(-25, 0, { classId });
+      // Одразу на своїй дистанції, щоб не пролітав крізь 12 м.
+      const sn = g.state.enemies[spawnEnemy(g, 'sniper', -25, 16)]!;
+      run(g, 60 * 8);
+      return sn.alive ? sn.maxHp - sn.hp : sn.maxHp;
+    };
+    expect(hurt('medic')).toBeGreaterThan(0);
+    expect(hurt('assault')).toBe(0);
+  });
+
   test('a swarm spawns as a cloud and bites', () => {
     const g = setup(-20, 0, { unarmed: true });
     for (let i = 0; i < 12; i++)

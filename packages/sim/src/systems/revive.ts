@@ -6,8 +6,12 @@ import { TICKS_PER_SEC, secToTicks } from '../math';
 import type { Game } from '../state';
 import { wholeParts } from './upgrades';
 
-/** Ціна підйому для цього рятівника зараз: 30% його деталей, не менше мінімуму хвилі; Медику — половина. */
+/**
+ * Ціна підйому для цього рятівника зараз: 30% його деталей, не менше мінімуму хвилі; Медику — половина.
+ * Малюк деталей не збирає, тож піднімає безкоштовно (тримати кнопку 3 с усе одно треба).
+ */
 export function reviveCost(game: Game, rescuer: Player): number {
+  if (rescuer.classId === 'kid') return 0;
   const min = REVIVE.minBase + REVIVE.minPerWave * (game.state.wave.index + 1);
   const cost = Math.max(min, Math.floor(wholeParts(rescuer) * REVIVE.share));
   return Math.ceil(cost * (rescuer.classId === 'medic' ? REVIVE.medicMul : 1));
@@ -49,6 +53,7 @@ function standUp(game: Game, p: Player, x = p.x, y = p.y): void {
 /**
  * Має йти до здібностей: поруч з упалим кнопка здібності означає «підняти»,
  * тож здібність тут не спрацьовує (інакше підйом коштував би й здібності).
+ * Якщо на підйом бракує деталей, кнопка лишається здібністю: інакше біля тіла вона не робила б нічого.
  */
 export function updateRevive(game: Game): void {
   const s = game.state;
@@ -82,9 +87,9 @@ export function updateRevive(game: Game): void {
       p.hp = Math.min(p.maxHp, p.hp + REVIVE.medicSoloRegen / TICKS_PER_SEC);
 
     const ally = downedAllyNear(game, p);
-    if (ally >= 0) p.abilityPressed = false;
-    const holding = p.prevAbility;
-    const can = ally >= 0 && holding && wholeParts(p) >= reviveCost(game, p);
+    const affordable = ally >= 0 && wholeParts(p) >= reviveCost(game, p);
+    if (affordable) p.abilityPressed = false;
+    const can = affordable && p.prevAbility;
     if (!can) {
       if (p.reviving >= 0) emit(game.events, 'reviveCancel', p.x, p.y, 0, 0, p.slot, p.reviving);
       p.reviving = -1;
