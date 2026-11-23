@@ -11,5 +11,18 @@ const http = process.env.CONTROLLER_HTTP === '1';
 export default defineConfig({
   base: '/controller/',
   plugins: http ? [] : [basicSsl()],
+  build: {
+    rollupOptions: {
+      output: {
+        // peerjs — окремим файлом: змінюється рідко, тож після оновлення гри лишається в кеші.
+        manualChunks: (id: string) =>
+          /\/node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?(peerjs|peerjs-js-binarypack|webrtc-adapter|sdp|eventemitter3)\//.test(
+            id,
+          )
+            ? 'peerjs'
+            : undefined,
+      },
+    },
+  },
   server: { host: true, port: 5174 },
 });

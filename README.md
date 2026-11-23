@@ -38,5 +38,23 @@ B — бот, Backspace — прибрати, Enter — старт / з резу
 ## Розміщення (Vercel)
 
 `vercel.json` уже налаштований: збірка `pnpm build:web`, сайт — `packages/screen/dist` (пульт у `/controller/`).
-Змінна середовища `VITE_TURN_URL` = `https://<app>.metered.live/api/v1/turn/credentials?apiKey=<ключ>`
-(безкоштовний TURN від Metered) — щоб телефони з'єднувалися в будь-якій мережі. Після зміни змінної — перезібрати.
+
+Змінні середовища (Vercel → Project → Settings → Environment Variables):
+
+- `TURN_URL` = `https://<app>.metered.live/api/v1/turn/credentials?apiKey=<ключ>` (безкоштовний TURN від Metered) —
+  щоб телефони з'єднувалися в будь-якій мережі. Це **серверна** змінна (Production і Preview, без префікса `VITE_`):
+  її читає функція `api/turn.js`, сторінки гри беруть облікові дані з `/api/turn`, а ключ у збірку не потрапляє.
+  Після додавання — Redeploy.
+- `VITE_TURN_URL` — застарілий запасний шлях: та сама адреса, але вшита в публічний JS (ключ бачить кожен).
+  Щойно `TURN_URL` задано й `/api/turn` працює — **видалити** `VITE_TURN_URL`, перезібрати, а ключ у Metered
+  перевипустити (старий уже був у відкритій збірці) і вписати новий у `TURN_URL`.
+  У розробці й за LAN-адресою `/api/turn` не викликається; там TURN є лише з `VITE_TURN_URL` у `.env.local`.
+- `BLOB_READ_WRITE_TOKEN` — з'являється сам, коли до проєкту під'єднано сховище Vercel Blob (журнали, `api/log.js`).
+
+Серверні функції (`api/`): `log.js` — збір журналів діагностики, `turn.js` — видача TURN. Обидві приймають лише
+POST зі сторінок цього ж сайту (заголовок Origin) і мають обмеження розміру та частоти; тести — `test/api/`.
+
+Кеш: файли з хешем у назві (`/assets/`) — назавжди; `/models`, `/voice`, `/classes` — доба
+(далі браузер показує старе й тихо оновлює); HTML щоразу перевіряється.
+
+CI (`.github/workflows/ci.yml`): на кожен push і pull request — lint, typecheck, тести, `pnpm build:web`.
