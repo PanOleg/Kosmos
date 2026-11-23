@@ -20,21 +20,13 @@ interface Arc {
   bz: number;
 }
 
-interface BarrierView {
-  root: THREE.Group;
-  panel: THREE.MeshStandardMaterial;
-  edge: THREE.MeshStandardMaterial;
-  flash: number;
-}
-
 /**
- * Візуал здібностей класів. Стан (бар'єри, поле, глушіння) читається зі state щокадру,
+ * Візуал здібностей класів. Стан (поле, глушіння) читається зі state щокадру,
  * миттєві ефекти (дуга, хвиля ЕМІ) — з подій. На симуляцію не впливає.
  */
 export class AbilityRenderer {
   private readonly arcs: Arc[] = [];
   private nextArc = 0;
-  private readonly barriers: BarrierView[] = [];
   private readonly heal: THREE.Mesh[] = [];
   private readonly emp: { mesh: THREE.Mesh; t: number }[] = [];
   private stunTick = 0;
@@ -45,7 +37,6 @@ export class AbilityRenderer {
     private readonly sfx: Sfx,
     private readonly cam: GameCamera,
     players: number,
-    barrierCapacity: number,
   ) {
     const techBlue = new THREE.Color(classColor('tech'))
       .lerp(new THREE.Color(0xffffff), 0.35)
@@ -66,11 +57,6 @@ export class AbilityRenderer {
       line.visible = false;
       scene.add(line);
       this.arcs.push({ line, life: 0, ax: 0, az: 0, bx: 0, bz: 0 });
-    }
-    for (let i = 0; i < barrierCapacity; i++) {
-      const v = makeBarrier();
-      scene.add(v.root);
-      this.barriers.push(v);
     }
     const medic = new THREE.Color(classColor('medic'));
     for (let i = 0; i < players; i++) {
@@ -169,40 +155,10 @@ export class AbilityRenderer {
       case 'abilityEnd':
         if (e.b === 0) this.sfx.overheat();
         break;
-      case 'barrierHit': {
-        const v = this.barriers[this.barrierIndexAt(e.x, e.y)];
-        if (v) v.flash = 1;
-        this.sparks.burst(6, X, 1, Z, -e.y2, -e.x2, 5, 1.6, 0.18, 0.14, classColor('engineer'));
-        this.sfx.barrierHit();
-        break;
-      }
-      case 'barrierBreak':
-        this.sparks.burst(24, X, 1, Z, 1, 0, 7, Math.PI * 2, 0.45, 0.18, classColor('engineer'));
-        this.sfx.barrierBreak();
-        break;
     }
-  }
-
-  private lastState: Game | null = null;
-
-  private barrierIndexAt(x: number, y: number): number {
-    const bs = this.lastState?.state.barriers;
-    if (!bs) return -1;
-    let best = -1;
-    let bestD = Infinity;
-    for (let i = 0; i < bs.length; i++) {
-      const b = bs[i]!;
-      const d = (b.x - x) ** 2 + (b.y - y) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = i;
-      }
-    }
-    return best;
   }
 
   update(game: Game, dt: number, time: number): void {
-    this.lastState = game;
     const s = game.state;
 
     for (const a of this.arcs) {
@@ -231,26 +187,6 @@ export class AbilityRenderer {
       }
       pos.needsUpdate = true;
       (a.line.material as THREE.LineBasicMaterial).opacity = Math.min(1, a.life / ARC_LIFE + 0.3);
-    }
-
-    for (let i = 0; i < this.barriers.length; i++) {
-      const v = this.barriers[i]!;
-      const b = s.barriers[i];
-      if (!b || !b.alive) {
-        v.root.visible = false;
-        continue;
-      }
-      v.root.visible = true;
-      v.root.position.set(toX(b.x), 0, toZ(b.y));
-      // Локальна вісь X площини — уздовж стіни (ux, uy) у координатах sim.
-      v.root.rotation.y = Math.atan2(b.uy, b.ux);
-      const health = b.hp / b.maxHp;
-      const fading = Math.min(1, b.life / 60);
-      v.flash = Math.max(0, v.flash - dt * 8);
-      const flicker = health < 0.35 ? 0.7 + 0.3 * Math.sin(time * 40) : 1;
-      v.panel.opacity = (0.16 + 0.22 * health + v.flash * 0.4) * fading * flicker;
-      v.panel.emissiveIntensity = 0.6 + v.flash * 2;
-      v.edge.emissiveIntensity = (1.4 + v.flash * 3) * fading;
     }
 
     for (let i = 0; i < this.heal.length; i++) {
@@ -339,64 +275,4 @@ export class AbilityRenderer {
         );
     }
   }
-}
-
-function makeBarrier(): BarrierView {
-  const color = classColor('engineer');
-  const L = ABILITIES.barrier.length;
-  const H = 2;
-  const root = new THREE.Group();
-  const panel = new THREE.MeshStandardMaterial({
-    color,
-    emissive: color,
-    emissiveIntensity: 0.6,
-    map: honeycomb(),
-    transparent: true,
-    opacity: 0.35,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(L, H), panel);
-  wall.position.y = H / 2;
-  root.add(wall);
-  const edge = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.4 });
-  for (const x of [-L / 2, L / 2]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, H + 0.2, 0.12), edge);
-    post.position.set(x, (H + 0.2) / 2, 0);
-    root.add(post);
-  }
-  const top = new THREE.Mesh(new THREE.BoxGeometry(L, 0.06, 0.06), edge);
-  top.position.y = H;
-  const bottom = top.clone();
-  bottom.position.y = 0.05;
-  root.add(top, bottom);
-  root.visible = false;
-  return { root, panel, edge, flash: 0 };
-}
-
-/** Стільники для бар'єра (як щит-соти на концепті Інженера). */
-function honeycomb(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  const x = c.getContext('2d')!;
-  x.fillStyle = '#606060';
-  x.fillRect(0, 0, 256, 128);
-  x.strokeStyle = '#ffffff';
-  x.lineWidth = 3;
-  const r = 16;
-  const h = r * Math.sqrt(3);
-  for (let row = -1; row < 128 / h + 1; row++)
-    for (let col = -1; col < 256 / (r * 1.5) + 1; col++) {
-      const cx = col * r * 1.5;
-      const cy = row * h + (col % 2 ? h / 2 : 0);
-      x.beginPath();
-      for (let k = 0; k < 6; k++)
-        x.lineTo(cx + Math.cos((k * Math.PI) / 3) * r, cy + Math.sin((k * Math.PI) / 3) * r);
-      x.closePath();
-      x.stroke();
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }

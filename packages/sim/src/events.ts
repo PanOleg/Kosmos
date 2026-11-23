@@ -41,8 +41,6 @@ export type GameEventType =
   | 'ability'
   | 'abilityEnd'
   | 'arc'
-  | 'barrierHit'
-  | 'barrierBreak'
   | 'heal'
   | 'wavePause'
   | 'waveStart'

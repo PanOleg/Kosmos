@@ -346,14 +346,5 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   swarm: SWARM,
 };
 
-export const ENEMY_TYPE_IDS: EnemyType[] = [
-  'scout',
-  'gunner',
-  'wasp',
-  'kamikaze',
-  'sniper',
-  'swarm',
-];
-
 /** Розштовхування ворогів між собою. */
 export const CROWD = { separation: 1.15, strength: 14 };

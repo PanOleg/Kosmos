@@ -5,7 +5,6 @@ import { DEFAULT_CONFIG, fighterCount, isArmored, type ClassId, type GameConfig 
 import { createEnemyPool } from './entities/enemy';
 import { createPlayer } from './entities/player';
 import { createPickupPool } from './entities/pickup';
-import { createBarrierPool } from './entities/barrier';
 import { createRocketPool } from './entities/rocket';
 import { createPropPool } from './entities/prop';
 import { createBossState } from './entities/boss';
@@ -54,7 +53,6 @@ export function createGame(
     enemies: createEnemyPool(ENEMY_CAPACITY),
     projectiles: createProjectilePool(PROJECTILE_CAPACITY),
     pickups: createPickupPool(PICKUP_CAPACITY),
-    barriers: createBarrierPool(4),
     rockets: createRocketPool(24),
     props: createPropPool(DYNAMIC_SLOTS),
     enemiesAlive: 0,
@@ -149,7 +147,6 @@ export type { BossState } from './entities/boss';
 export { abilityReadiness, ABILITY_CLASS_INDEX } from './systems/abilities';
 export { shopOpen, upgradePrice, wholeParts } from './systems/upgrades';
 export { reviveCost, downedAllyNear } from './systems/revive';
-export type { Barrier } from './entities/barrier';
 export { GUNNER_HIDE, GUNNER_PEEK, GUNNER_SEEK, GUNNER_OPEN, GUNNER_RETURN } from './ai/gunner';
 export { matchSummary } from './systems/summary';
 export { stormPhase, wavePreview } from './systems/waves';

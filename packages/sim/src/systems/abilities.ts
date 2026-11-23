@@ -1,5 +1,4 @@
 import { ABILITIES, isArmored } from '../config/classes';
-import type { Barrier } from '../entities/barrier';
 import type { Player } from '../entities/player';
 import { emit } from '../events';
 import { TICKS_PER_SEC, secToTicks } from '../math';
@@ -38,7 +37,6 @@ export function updateAbilities(game: Game): void {
     p.abilityCd = abilityCooldownTicks(game, p);
     activate(game, p);
   }
-  updateBarriers(game);
 }
 
 function activate(game: Game, p: Player): void {
@@ -122,66 +120,4 @@ function tickActive(game: Game, p: Player): void {
 function endAbility(game: Game, p: Player): void {
   if (p.classId === 'assault') p.overheatT = secToTicks(ABILITIES.overload.overheat);
   emit(game.events, 'abilityEnd', p.x, p.y, 0, 0, p.slot, ABILITY_CLASS_INDEX[p.classId]);
-}
-
-function updateBarriers(game: Game): void {
-  for (const b of game.state.barriers) {
-    if (!b.alive) continue;
-    if (--b.life <= 0) {
-      b.alive = false;
-      emit(game.events, 'barrierBreak', b.x, b.y, b.ux, b.uy, b.owner);
-    }
-  }
-}
-
-/** Пошкодити бар'єр; на нулі він руйнується. */
-export function damageBarrier(game: Game, b: Barrier, amount: number, x: number, y: number): void {
-  b.hp -= amount;
-  emit(game.events, 'barrierHit', x, y, b.ux, b.uy, b.owner, 0, amount);
-  if (b.hp <= 0) {
-    b.alive = false;
-    emit(game.events, 'barrierBreak', b.x, b.y, b.ux, b.uy, b.owner);
-  }
-}
-
-/**
- * Перетин відрізка a→b з бар'єром (OBB у його локальних координатах).
- * Повертає частку t ∈ [0,1] до входу, або 2, якщо мимо.
- */
-export function segBarrier(b: Barrier, ax: number, ay: number, bx: number, by: number): number {
-  const rx = ax - b.x;
-  const ry = ay - b.y;
-  const dx = bx - ax;
-  const dy = by - ay;
-  // Локальні осі: u — уздовж стіни, v — поперек.
-  const lax = rx * b.ux + ry * b.uy;
-  const lay = -rx * b.uy + ry * b.ux;
-  const ldx = dx * b.ux + dy * b.uy;
-  const ldy = -dx * b.uy + dy * b.ux;
-  const along = slab(lax, ldx, b.halfLen, 0, 1);
-  if (along < 0) return 2;
-  const tminA = slabMin;
-  const across = slab(lay, ldy, b.halfThick, tminA, along);
-  if (across < 0) return 2;
-  return slabMin;
-}
-
-// Результат slab(): вхід у смугу; повертає вихід або −1, якщо перетину немає. Без алокацій.
-let slabMin = 0;
-function slab(o: number, d: number, h: number, tmin: number, tmax: number): number {
-  if (Math.abs(d) < 1e-9) {
-    slabMin = tmin;
-    return o < -h || o > h ? -1 : tmax;
-  }
-  let t1 = (-h - o) / d;
-  let t2 = (h - o) / d;
-  if (t1 > t2) {
-    const tmp = t1;
-    t1 = t2;
-    t2 = tmp;
-  }
-  const lo = Math.max(tmin, t1);
-  const hi = Math.min(tmax, t2);
-  slabMin = lo;
-  return lo > hi ? -1 : hi;
 }

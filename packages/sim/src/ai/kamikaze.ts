@@ -3,7 +3,6 @@ import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
 import { DT, secToTicks } from '../math';
 import type { Game } from '../state';
-import { damageBarrier, segBarrier } from '../systems/abilities';
 import { damagePlayer } from '../systems/damage';
 import { flyTo, steer } from '../systems/enemies';
 
@@ -13,8 +12,8 @@ export const KAMI_DIVE = 2;
 
 /**
  * Камікадзе: підлітає, зависає з телеграфом (точка удару на підлозі), пікірує по прямій
- * і вибухає. Лобова броня робить його невразливим у лоб — збивати збоку, після ЕМІ
- * або підставити бар'єр Інженера. Ривок під час пікірування рятує.
+ * і вибухає. Лобова броня робить його невразливим у лоб — збивати збоку або після ЕМІ.
+ * Ривок під час пікірування рятує.
  */
 export function updateKamikaze(game: Game, e: Enemy, index: number): void {
   const p = e.target >= 0 ? game.state.players[e.target] : undefined;
@@ -25,26 +24,17 @@ export function updateKamikaze(game: Game, e: Enemy, index: number): void {
     const dy = e.ty - e.y;
     const d = Math.sqrt(dx * dx + dy * dy);
     const step = KAMIKAZE.diveSpeed * DT;
-    // Бар'єр на шляху — вибух об нього.
-    for (const b of game.state.barriers) {
-      if (!b.alive) continue;
-      if (segBarrier(b, e.x, e.y, e.x + e.fx * step * 1.5, e.y + e.fy * step * 1.5) <= 1) {
-        damageBarrier(game, b, e.damage, e.x, e.y);
-        explode(game, e, index, false);
-        return;
-      }
-    }
     // Влучив у гравця по дорозі або долетів до точки.
     for (const o of game.state.players) {
       if (o.down) continue;
       if ((o.x - e.x) ** 2 + (o.y - e.y) ** 2 < (e.radius + game.config.player.radius) ** 2) {
-        explode(game, e, index, true);
+        explode(game, e, index);
         return;
       }
     }
     // Долетів — або точка недосяжна (за межею арени, біля стіни): пікірування не триває вічно.
     if (d <= step || ++e.aiT > secToTicks(KAMIKAZE.maxDive)) {
-      explode(game, e, index, true);
+      explode(game, e, index);
       return;
     }
     // Пікірування не керується AI-кермом: летить сам, по прямій.
@@ -91,12 +81,11 @@ export function updateKamikaze(game: Game, e: Enemy, index: number): void {
   }
 }
 
-function explode(game: Game, e: Enemy, index: number, hurtPlayers: boolean): void {
+function explode(game: Game, e: Enemy, index: number): void {
   const r2 = KAMIKAZE.blastRadius * KAMIKAZE.blastRadius;
-  if (hurtPlayers)
-    for (const p of game.state.players)
-      if (!p.down && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 <= r2)
-        damagePlayer(game, p, e.damage, e.x, e.y);
+  for (const p of game.state.players)
+    if (!p.down && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 <= r2)
+      damagePlayer(game, p, e.damage, e.x, e.y);
   emit(game.events, 'explosion', e.x, e.y, 0, 0, index, 0, KAMIKAZE.blastRadius);
   // Підірвався сам — без деталей і без зарахування вбивства.
   e.alive = false;

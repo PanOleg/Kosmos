@@ -7,7 +7,6 @@ import type { Game } from '../state';
 import { damageEnemy, damagePlayer } from './damage';
 import { ABILITIES, type ArcDef } from '../config/classes';
 import { hasLineOfSight } from '../collision/world';
-import { damageBarrier, segBarrier } from './abilities';
 import { weaponDamageMul } from './upgrades';
 import { isHigh, outOfReach, type Enemy } from '../entities/enemy';
 import { AIR_COVER_HEIGHT, KAMIKAZE, SHELL, SPIDER, TURRET } from '../config/enemies';
@@ -263,16 +262,6 @@ export function updateProjectiles(game: Game): void {
           hitIdx = p.slot;
         }
       }
-      // Бар'єр Інженера зупиняє ворожі кулі раніше за гравця.
-      for (let k = 0; k < s.barriers.length; k++) {
-        const bar = s.barriers[k]!;
-        if (!bar.alive) continue;
-        const t = segBarrier(bar, b.x, b.y, nx, ny);
-        if (t < hitT) {
-          hitT = t;
-          hitIdx = -2 - k;
-        }
-      }
     }
 
     if (hitT < 1) {
@@ -282,9 +271,7 @@ export function updateProjectiles(game: Game): void {
       const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1;
       const kx = b.vx / sp;
       const ky = b.vy / sp;
-      if (hitIdx <= -2) {
-        damageBarrier(game, s.barriers[-2 - hitIdx]!, b.damage, b.x, b.y);
-      } else if (hitIdx >= 0 && b.team === TEAM_PLAYER) {
+      if (hitIdx >= 0 && b.team === TEAM_PLAYER) {
         const e = s.enemies[hitIdx]!;
         const mul = hitMultiplier(e, kx, ky);
         if (mul === 0) emit(game.events, 'armor', b.x, b.y, -kx, -ky, hitIdx);

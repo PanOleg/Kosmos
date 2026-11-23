@@ -2,7 +2,6 @@ import type { GameConfig } from './config';
 import type { CoverPoints } from './collision/cover';
 import type { SpatialHash } from './collision/spatial';
 import type { StaticWorld } from './collision/world';
-import type { Barrier } from './entities/barrier';
 import type { Rocket } from './entities/rocket';
 import type { Prop } from './entities/prop';
 import type { BossState } from './entities/boss';
@@ -27,7 +26,6 @@ export interface GameState {
   enemies: Enemy[];
   projectiles: Projectile[];
   pickups: Pickup[];
-  barriers: Barrier[];
   rockets: Rocket[];
   /** Укриття Прораба (індекс = динамічний слот світу). */
   props: Prop[];
