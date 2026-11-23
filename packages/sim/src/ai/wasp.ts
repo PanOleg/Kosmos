@@ -17,6 +17,8 @@ export const WASP_BURST = 2;
  * Перед чергою на мить зависає й світиться — є час ухилитися. Відволікає, а не вбиває.
  */
 export function updateWasp(game: Game, e: Enemy, index: number): void {
+  // Вразлива лише під час замаху й черги: щотіку скидаємо й виставляємо знову нижче.
+  e.exposed = false;
   const p = e.target >= 0 ? game.state.players[e.target] : undefined;
   if (!p || p.down) return;
   const aggr = game.config.mods.aggression;

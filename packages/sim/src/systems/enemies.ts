@@ -9,7 +9,8 @@ import { DT } from '../math';
 import { randRange } from '../rng';
 import type { Game } from '../state';
 import { updateScout } from '../ai/scout';
-import { sampleNav, navDir, updateNav } from './navigation';
+import { sampleNav, navDir, navUnreachable, updateNav } from './navigation';
+import { clearProps } from './props';
 import { updateGunner } from '../ai/gunner';
 import { updateWasp } from '../ai/wasp';
 import { updateKamikaze } from '../ai/kamikaze';
@@ -84,6 +85,20 @@ export function spawnEnemy(game: Game, type: EnemyType, x: number, y: number, gr
 }
 
 /**
+ * Підкріплення від боса (виклики Прораба, турелі, Скаути й Рій Ядра): як spawnEnemy, але з тим
+ * самим множником здоров'я, що й у звичайних ворогів хвилі (нескінченний режим, hpMul).
+ */
+export function spawnAdd(game: Game, type: EnemyType, x: number, y: number, group = -1): number {
+  const i = spawnEnemy(game, type, x, y, group);
+  if (i >= 0) {
+    const mul = game.config.waves[game.state.wave.index]?.hpMul ?? 1;
+    const e = game.state.enemies[i]!;
+    if (mul !== 1) e.hp = e.maxHp = Math.round(e.maxHp * mul);
+  }
+  return i;
+}
+
+/**
  * Чи пролізе тіло радіуса r по прямій: центр і два бокові промені на ширину тіла.
  * Тонкий промінь «бачить» прохід повз кут, у який тіло потім упирається назавжди.
  * Скло лабораторії кулі пропускає, а тіла — ні, тому тут shotsOnly=false.
@@ -114,6 +129,8 @@ export function canWalk(
  * Рух до точки: напряму, якщо прохід вільний, інакше по полю навігації.
  * Поле веде до найближчого гравця, а всі цілі ворогів (укриття, кільце оточення) лежать
  * поруч із гравцем — тож спуск по ньому рано чи пізно відкриває пряму дорогу до точки.
+ * Якщо поле тут не визначене (шляху немає) — іде навпростець, ковзаючи вздовж стін: стояти
+ * вічно ворог не має права.
  */
 export function steerTo(game: Game, e: Enemy, tx: number, ty: number): void {
   if (canWalk(game, e.x, e.y, tx, ty, e.radius)) {
@@ -128,9 +145,31 @@ export function steerTo(game: Game, e: Enemy, tx: number, ty: number): void {
     steer.x = navDir.x;
     steer.y = navDir.y;
   } else {
-    steer.x = 0;
-    steer.y = 0;
+    const dx = tx - e.x;
+    const dy = ty - e.y;
+    const l = Math.sqrt(dx * dx + dy * dy);
+    steer.x = l > 0.05 ? dx / l : 0;
+    steer.y = l > 0.05 ? dy / l : 0;
   }
+}
+
+/**
+ * Чи замурували укриття Прораба дорогу: шлюз або наземний ворог без шляху до жодного гравця.
+ * Перевіряється одразу після перерахунку поля, лише поки стоїть хоч одне укриття.
+ */
+function propsSealPath(game: Game): boolean {
+  const s = game.state;
+  if (!s.props.some((p) => p.alive)) return false;
+  for (const a of game.config.map.airlocks) {
+    const l = Math.hypot(a.x, a.y) || 1;
+    if (navUnreachable(game.nav, a.x - (a.x / l) * 1.5, a.y - (a.y / l) * 1.5)) return true;
+  }
+  for (const e of s.enemies) {
+    // Дрони, турелі, Ядро й павук на стіні чи в стрибку полем не ходять.
+    if (!e.alive || e.air || e.alt > 0.5 || e.type === 'turret' || e.type === 'core') continue;
+    if (navUnreachable(game.nav, e.x, e.y)) return true;
+  }
+  return false;
 }
 
 function pickTarget(game: Game, e: Enemy): number {
@@ -157,7 +196,11 @@ function pickTarget(game: Game, e: Enemy): number {
 
 export function updateEnemies(game: Game): void {
   const s = game.state;
-  if (s.tick % NAV_EVERY === 0) updateNav(game.nav, s);
+  if (s.tick % NAV_EVERY === 0 && updateNav(game.nav, s, game.world) && propsSealPath(game)) {
+    // Запобіжник від вічної зупинки хвилі: укриття, що відрізали дорогу, розсипаються.
+    clearProps(game);
+    updateNav(game.nav, s, game.world);
+  }
 
   const h = game.hash;
   clearHash(h);
@@ -182,7 +225,8 @@ export function updateEnemies(game: Game): void {
     // Заглушений ЕМІ: стоїть, не атакує, вразливий (автоприціл бере його охочіше).
     if (e.stun > 0 && e.type !== 'core') {
       e.stun--;
-      e.exposed = true;
+      // Вразливість тримається, лише поки діє ЕМІ; далі її веде власний AI ворога.
+      e.exposed = e.stun > 0;
       // Заглушений дрон падає на підлогу (DECISIONS.md, п. 29).
       if (e.air) e.alt = Math.max(DRONE_GROUNDED_ALT, e.alt - DRONE_CLIMB * 2 * DT);
     } else {

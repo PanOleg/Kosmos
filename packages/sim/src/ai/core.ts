@@ -13,7 +13,7 @@ import type { Game } from '../state';
 import { spawnProjectile } from '../systems/combat';
 import { damagePlayer, knockDown, killEnemy } from '../systems/damage';
 import { SWARM_GROUPS } from './swarm';
-import { spawnEnemy, steer } from '../systems/enemies';
+import { spawnAdd, steer } from '../systems/enemies';
 import { launchRocket } from './shell';
 
 /** Атаки третьої фази по колу (BALANCE.md): ракета → лазер → Рій → кран. */
@@ -21,6 +21,9 @@ export const CORE_ROCKETS = 0;
 export const CORE_LASER = 1;
 export const CORE_SWARM = 2;
 export const CORE_CRANE = 3;
+
+/** Скільки Скаутів другої фази може жити водночас (на одного бійця; росте з командою). */
+export const CORE_SCOUT_CAP = 12;
 
 /**
  * Ядро станції (DECISIONS.md, п. 41): нерухоме тіло на реакторі, три фази по CORE.hp.
@@ -78,7 +81,7 @@ function spawnWallTurrets(game: Game): void {
       const y = Math.sin(a) * r;
       const c = resolveCircle(game.world, x, y, TURRET.radius + 0.3);
       if ((c.x - x) ** 2 + (c.y - y) ** 2 > 0.01) continue;
-      const i = spawnEnemy(game, 'turret', x, y);
+      const i = spawnAdd(game, 'turret', x, y);
       if (i >= 0) {
         const t = game.state.enemies[i]!;
         t.fx = -Math.cos(a);
@@ -277,9 +280,14 @@ function phase2(game: Game, e: Enemy, index: number): void {
     const a = locks[li]!;
     const l = Math.hypot(a.x, a.y) || 1;
     const mul = PLAYER_COUNT_MUL[Math.min(fighterCount(s.players), PLAYER_COUNT_MUL.length - 1)]!;
-    const count = Math.max(1, Math.round(CORE.scoutCount * mul * game.config.mods.enemyCount));
+    const scale = mul * game.config.mods.enemyCount;
+    // Стеля живих Скаутів: без неї затягнута фаза заповнювала весь пул ворогів.
+    let alive = 0;
+    for (const o of s.enemies) if (o.alive && o.type === 'scout') alive++;
+    const room = Math.max(0, Math.round(CORE_SCOUT_CAP * scale) - alive);
+    const count = Math.min(room, Math.max(1, Math.round(CORE.scoutCount * scale)));
     for (let k = 0; k < count; k++)
-      spawnEnemy(
+      spawnAdd(
         game,
         'scout',
         a.x - (a.x / l) * (1.5 + Math.floor(k / 3) * 1.2) + (-a.y / l) * ((k % 3) - 1) * 1.2,
@@ -354,7 +362,7 @@ function phase3(game: Game, e: Enemy, index: number): void {
           const size = swarmCount(game.config.mods, SWARM.count);
           for (let i = 0; i < size; i++) {
             const ang = (i / size) * Math.PI * 2;
-            spawnEnemy(game, 'swarm', v.x + Math.cos(ang) * 1.2, v.y + Math.sin(ang) * 1.2, group);
+            spawnAdd(game, 'swarm', v.x + Math.cos(ang) * 1.2, v.y + Math.sin(ang) * 1.2, group);
           }
           emit(game.events, 'enemyWindup', e.x, e.y, v.x, v.y, index, 9, 0);
         }
