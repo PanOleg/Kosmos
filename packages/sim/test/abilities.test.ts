@@ -127,6 +127,26 @@ describe('abilities', () => {
     expect(Math.abs(near.x - x)).toBeLessThan(0.5);
   });
 
+  test('EMP holds the Foreman only for a third of the stun', () => {
+    const g = setup('tech');
+    const scout = g.state.enemies[spawnEnemy(g, 'scout', -14, 0)]!;
+    const boss = g.state.enemies[spawnEnemy(g, 'foreman', -18, 5)]!;
+    step(g, [press()]);
+    // Перший тик глушіння вже минув: 3 с і 1 с без одного кроку.
+    expect(scout.stun).toBe(3 * 60 - 1);
+    expect(boss.stun).toBe(60 - 1);
+  });
+
+  test('level 3 EMP is down more than half of the time', () => {
+    const g = setup('tech');
+    const p = g.state.players[0]!;
+    p.upg.ability = 3;
+    step(g, [press()]);
+    // 20 с × (1 − 0.6) = 8 с перезарядки проти 3 с глушіння.
+    expect(p.abilityCd).toBe(8 * 60);
+    expect((3 * 60) / p.abilityCd).toBeLessThan(0.4);
+  });
+
   test('tech arc chains to up to three enemies with falloff', () => {
     const g = setup('tech');
     for (const [x, y] of [
@@ -146,9 +166,10 @@ describe('abilities', () => {
       .filter((e) => e.alive)
       .map((e) => e.maxHp - e.hp)
       .sort((a, b) => b - a);
-    expect(hp[0]).toBeCloseTo(15, 5);
-    expect(hp[1]).toBeCloseTo(10.5, 5);
-    expect(hp[2]).toBeCloseTo(7.35, 5);
+    // 14, далі −45% за кожен стрибок.
+    expect(hp[0]).toBeCloseTo(14, 5);
+    expect(hp[1]).toBeCloseTo(7.7, 5);
+    expect(hp[2]).toBeCloseTo(4.235, 5);
   });
 
   test('tech arc does not jump to a spider perched out of reach', () => {

@@ -1,11 +1,48 @@
 import { describe, expect, test } from 'vitest';
-import { createGame, step, botInput, emptyInput, type ClassId } from '../src/index';
+import {
+  createGame,
+  step,
+  botInput,
+  emptyInput,
+  UPGRADES,
+  UPGRADE_ORDER,
+  type ClassId,
+  type Player,
+} from '../src/index';
 
 /**
  * Боти-напарники без безсмертя (DECISIONS.md, п. 57): четвірка має проходити «Нормально»
  * з босом. Якщо тест упав — бот розучився ухилятись (Камікадзе, зони ракет і кранів) або
  * змінився баланс.
  */
+function play(classes: ClassId[], seed: number) {
+  const g = createGame(
+    undefined,
+    seed,
+    classes.map((c) => ({ classId: c })),
+  );
+  const inputs = g.state.players.map(() => emptyInput());
+  let ticks = 0;
+  while (g.state.phase === 'playing' && ticks < 60 * 60 * 30) {
+    for (let i = 0; i < inputs.length; i++) botInput(g, i, inputs[i]!);
+    step(g, inputs);
+    ticks++;
+  }
+  return g;
+}
+
+/** Частка повного дерева покращень (за ціною), яку гравець купив. */
+function treeBought(p: Player): number {
+  let spent = 0;
+  let total = 0;
+  for (const id of UPGRADE_ORDER)
+    UPGRADES[id].prices.forEach((price, lvl) => {
+      total += price;
+      if (lvl < p.upg[id]) spent += price;
+    });
+  return spent / total;
+}
+
 describe('teammate bots', () => {
   test('a bot comes to the rally point when called', () => {
     const run = (rally: { x: number; y: number } | null) => {
@@ -24,23 +61,31 @@ describe('teammate bots', () => {
   });
 
   test.each([1, 2, 3])(
-    'a full bot crew wins on normal (seed %i)',
+    'a full bot crew wins on normal with a fair, tight economy (seed %i)',
     (seed) => {
-      const classes: ClassId[] = ['assault', 'engineer', 'medic', 'tech'];
-      const g = createGame(
-        undefined,
-        seed,
-        classes.map((c) => ({ classId: c })),
-      );
-      const inputs = g.state.players.map(() => emptyInput());
-      let ticks = 0;
-      while (g.state.phase === 'playing' && ticks < 60 * 60 * 30) {
-        for (let i = 0; i < inputs.length; i++) botInput(g, i, inputs[i]!);
-        step(g, inputs);
-        ticks++;
-      }
+      const g = play(['assault', 'engineer', 'medic', 'tech'], seed);
       expect(g.state.phase).toBe('won');
+      // Ціль балансу: до кінця матчу куплено близько 60–75% дерева (боти купують найдешевше
+      // й лишають решту, тож межі ширші), і ніхто не «з'їдає» всі деталі.
+      for (const p of g.state.players) {
+        expect(treeBought(p)).toBeGreaterThanOrEqual(0.45);
+        expect(treeBought(p)).toBeLessThanOrEqual(0.9);
+      }
+      const income = g.state.players.map((p) => p.parts + p.stats.partsSpent);
+      expect(Math.max(...income) / Math.min(...income)).toBeLessThan(1.5);
     },
-    120000,
+    300000,
+  );
+
+  test.each(['assault', 'engineer', 'medic', 'tech'] as const)(
+    'a lone %s bot wins on normal without buying the whole tree',
+    (classId) => {
+      const g = play([classId], 1);
+      expect(g.state.phase).toBe('won');
+      const p = g.state.players[0]!;
+      expect(treeBought(p)).toBeGreaterThanOrEqual(0.5);
+      expect(treeBought(p)).toBeLessThanOrEqual(0.9);
+    },
+    300000,
   );
 });

@@ -6,9 +6,9 @@ export { BUY_WEAPON, BUY_ARMOR, BUY_ABILITY, BUY_MEDKIT, BUY_LIFE } from '../pro
 export const UPGRADE_ORDER: UpgradeId[] = ['weapon', 'armor', 'ability'];
 
 export const UPGRADES = {
-  weapon: { prices: [10, 20, 35], damagePerLevel: 0.2 },
-  armor: { prices: [10, 20, 35], hpPerLevel: 25 },
-  ability: { prices: [15, 25, 40], cooldownPerLevel: 0.2 },
+  weapon: { prices: [15, 30, 45], damagePerLevel: 0.2 },
+  armor: { prices: [15, 30, 45], hpPerLevel: 25 },
+  ability: { prices: [20, 35, 50], cooldownPerLevel: 0.2 },
   medkit: { price: 8, heal: 50 },
   /** Посилення здібності на 3-му рівні. */
   abilityBoost: {
@@ -21,3 +21,15 @@ export const UPGRADES = {
 };
 
 export const MAX_UPGRADE_LEVEL = 3;
+
+/**
+ * «Без кінця»: після третього рівня зброю й броню можна купувати далі — щоразу дорожче й
+ * за малий приріст, щоб деталям було куди йти. Здібність лишається на трьох рівнях
+ * (перезарядку нескінченно скорочувати не можна).
+ */
+export const OVERFLOW = {
+  basePrice: 60,
+  priceStep: 20,
+  damagePerLevel: 0.05,
+  hpPerLevel: 10,
+};

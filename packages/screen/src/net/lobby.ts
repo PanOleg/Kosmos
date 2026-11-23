@@ -699,9 +699,9 @@ export class LobbyHost {
                   secondsLeft: Math.ceil(g.state.wave.timer / TICKS_PER_SEC),
                   levels: [p.upg.weapon, p.upg.armor, p.upg.ability],
                   prices: [
-                    upgradePrice(p, 'weapon'),
-                    upgradePrice(p, 'armor'),
-                    upgradePrice(p, 'ability'),
+                    upgradePrice(p, 'weapon', g.config.endless),
+                    upgradePrice(p, 'armor', g.config.endless),
+                    upgradePrice(p, 'ability', g.config.endless),
                   ],
                   medkit: p.medkitBought ? null : UPGRADES.medkit.price,
                   medkitHeal: UPGRADES.medkit.heal,

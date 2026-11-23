@@ -9,6 +9,9 @@ import {
   BUY_ARMOR,
   BUY_MEDKIT,
   BUY_WEAPON,
+  buildConfig,
+  upgradePrice,
+  DEFAULT_SETTINGS,
   type ClassId,
   type Game,
   type PlayerInput,
@@ -52,8 +55,8 @@ describe('upgrades', () => {
     const p = g.state.players[0]!;
     for (let i = 0; i < 4; i++) purchase(g, BUY_WEAPON);
     expect(p.upg.weapon).toBe(3);
-    expect(p.parts).toBe(200 - 10 - 20 - 35);
-    expect(p.stats.partsSpent).toBe(65);
+    expect(p.parts).toBe(200 - 15 - 30 - 45);
+    expect(p.stats.partsSpent).toBe(90);
   });
 
   test('holding the button buys once', () => {
@@ -95,8 +98,8 @@ describe('upgrades', () => {
     const p = g.state.players[0]!;
     purchase(g, BUY_ABILITY);
     step(g, [{ ...idle(), ability: true }]);
-    // 16 с × 0.8 = 12.8 с.
-    expect(p.abilityCd).toBe(Math.round(12.8 * 60));
+    // 20 с × 0.8 = 16 с.
+    expect(p.abilityCd).toBe(16 * 60);
     expect(abilityReadiness(g, p)).toBeCloseTo(0, 2);
   });
 
@@ -122,5 +125,38 @@ describe('upgrades', () => {
     p.hp = 40;
     purchase(g, BUY_MEDKIT);
     expect(p.hp).toBe(40);
+  });
+
+  test('endless: weapon and armor keep selling past level 3, pricier each time', () => {
+    const g = createGame(buildConfig({ ...DEFAULT_SETTINGS, endless: true }), 3, [
+      { classId: 'assault' },
+    ]);
+    const p = g.state.players[0]!;
+    p.parts = 1000;
+    for (let i = 0; i < 3; i++) purchase(g, BUY_WEAPON);
+    for (let i = 0; i < 3; i++) purchase(g, BUY_ARMOR);
+    for (let i = 0; i < 3; i++) purchase(g, BUY_ABILITY);
+    const hp = p.maxHp;
+    const before = p.parts;
+    expect(upgradePrice(p, 'weapon', true)).toBe(60);
+    expect(upgradePrice(p, 'ability', true)).toBeNull();
+    // Без «Без кінця» третій рівень — стеля.
+    expect(upgradePrice(p, 'weapon')).toBeNull();
+    purchase(g, BUY_WEAPON);
+    purchase(g, BUY_WEAPON);
+    purchase(g, BUY_ARMOR);
+    purchase(g, BUY_ABILITY);
+    expect(p.upg).toEqual({ weapon: 5, armor: 4, ability: 3 });
+    expect(before - p.parts).toBe(60 + 80 + 60);
+    expect(p.maxHp).toBe(hp + 10);
+    expect(upgradePrice(p, 'weapon', true)).toBe(100);
+    // Шкода: +60% за три рівні й по +5% за кожен наступний.
+    for (const e of g.state.enemies) e.alive = false;
+    g.state.enemiesAlive = 0;
+    while (g.state.wave.phase === 'pause') step(g, [idle()]);
+    for (const e of g.state.enemies) e.alive = false;
+    const e = g.state.enemies[spawnEnemy(g, 'gunner', p.x + 5, p.y)]!;
+    for (let i = 0; i < 30 && e.hp === e.maxHp; i++) step(g, [idle()]);
+    expect(e.maxHp - e.hp).toBeCloseTo(12 * 1.7, 5);
   });
 });

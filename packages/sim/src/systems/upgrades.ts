@@ -3,6 +3,7 @@ import {
   BUY_LIFE,
   BUY_MEDKIT,
   MAX_UPGRADE_LEVEL,
+  OVERFLOW,
   UPGRADES,
   UPGRADE_ORDER,
   type UpgradeId,
@@ -20,10 +21,15 @@ export function shopOpen(game: Game): boolean {
   );
 }
 
-/** Ціна наступного рівня; null — уже максимум. */
-export function upgradePrice(p: Player, id: UpgradeId): number | null {
+/**
+ * Ціна наступного рівня; null — уже максимум. У «Без кінця» (endless) зброя й броня після
+ * третього рівня купуються далі, щоразу дорожче (OVERFLOW).
+ */
+export function upgradePrice(p: Player, id: UpgradeId, endless = false): number | null {
   const lvl = p.upg[id];
-  return lvl >= MAX_UPGRADE_LEVEL ? null : UPGRADES[id].prices[lvl]!;
+  if (lvl < MAX_UPGRADE_LEVEL) return UPGRADES[id].prices[lvl]!;
+  if (!endless || id === 'ability') return null;
+  return OVERFLOW.basePrice + OVERFLOW.priceStep * (lvl - MAX_UPGRADE_LEVEL);
 }
 
 /** Цілі деталі гравця: частки від спільного поділу накопичуються, але купують цілими. */
@@ -32,7 +38,12 @@ export function wholeParts(p: Player): number {
 }
 
 export function weaponDamageMul(p: Player): number {
-  return 1 + UPGRADES.weapon.damagePerLevel * p.upg.weapon;
+  const lvl = p.upg.weapon;
+  return (
+    1 +
+    UPGRADES.weapon.damagePerLevel * Math.min(lvl, MAX_UPGRADE_LEVEL) +
+    OVERFLOW.damagePerLevel * Math.max(0, lvl - MAX_UPGRADE_LEVEL)
+  );
 }
 
 /** Перезарядка здібності з урахуванням покращення, тики. */
@@ -85,18 +96,20 @@ export function updateUpgrades(game: Game): void {
     }
     const id = UPGRADE_ORDER[item - 1];
     if (!id) continue;
-    const price = upgradePrice(p, id);
+    const price = upgradePrice(p, id, game.config.endless);
     if (price === null || wholeParts(p) < price) {
       emit(game.events, 'purchaseFail', p.x, p.y, 0, 0, p.slot, item);
       continue;
     }
     p.parts -= price;
     p.stats.partsSpent += price;
+    const extra = p.upg[id] >= MAX_UPGRADE_LEVEL;
     p.upg[id]++;
     if (id === 'armor') {
       // Нова броня одразу дає і запас, і поточне здоров'я.
-      p.maxHp += UPGRADES.armor.hpPerLevel;
-      if (!p.down) p.hp += UPGRADES.armor.hpPerLevel;
+      const hp = extra ? OVERFLOW.hpPerLevel : UPGRADES.armor.hpPerLevel;
+      p.maxHp += hp;
+      if (!p.down) p.hp += hp;
     }
     emit(game.events, 'purchase', p.x, p.y, 0, 0, p.slot, item, p.upg[id]);
   }

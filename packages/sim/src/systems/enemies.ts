@@ -1,4 +1,5 @@
-import { isArmored } from '../config/classes';
+import { fighterCount, isArmored } from '../config/classes';
+import { ENEMY_HP_MUL } from '../config/waves';
 import { slowAt } from '../config/map';
 import { clearHash, insertHash } from '../collision/spatial';
 import { raycast, resolveCircle } from '../collision/world';
@@ -54,7 +55,12 @@ export function spawnEnemy(game: Game, type: EnemyType, x: number, y: number, gr
     e.fx /= l;
     e.fy /= l;
     e.radius = def.radius;
-    e.hp = e.maxHp = Math.round(def.hp * m.enemyHp);
+    // Боси міцнішають окремо (BOSS_HP_MUL у хвилях); решта — трохи, для команд із трьох-чотирьох.
+    const crew =
+      type === 'foreman' || type === 'core'
+        ? 1
+        : ENEMY_HP_MUL[Math.min(fighterCount(s.players), ENEMY_HP_MUL.length - 1)]!;
+    e.hp = e.maxHp = Math.round(def.hp * m.enemyHp * crew);
     e.speed = def.speed * m.enemySpeed;
     e.damage = def.damage * m.enemyDamage;
     e.ai = 0;

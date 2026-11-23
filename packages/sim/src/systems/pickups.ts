@@ -68,8 +68,10 @@ export function updatePickups(game: Game): void {
       const pl = s.players[p.magnet]!;
       const dx = pl.x - p.x;
       const dy = pl.y - p.y;
-      const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      if (d <= cfg.pickupTouch) {
+      // Нульова відстань — теж торкання (а не «1 м» через захист від ділення на нуль).
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const d = dist || 1;
+      if (dist <= cfg.pickupTouch) {
         collect(game, p.magnet, p.value, p.x, p.y);
         p.alive = false;
         continue;

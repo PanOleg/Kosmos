@@ -94,7 +94,8 @@ function activate(game: Game, p: Player): void {
       for (const e of s.enemies) {
         if (!e.alive) continue;
         if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 > r2) continue;
-        e.stun = Math.max(e.stun, stun);
+        // Прораба ланцюжком ЕМІ не втримати: він глухне лише на частку часу.
+        e.stun = Math.max(e.stun, e.type === 'foreman' ? Math.round(stun * cfg.bossStunMul) : stun);
         // Замах переривається: заглушений Скаут починає атаку спочатку.
         if (e.type === 'scout' && e.ai === SCOUT_WINDUP) e.ai = SCOUT_CHASE;
       }

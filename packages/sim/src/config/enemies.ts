@@ -229,7 +229,7 @@ export const REPAIRER = {
 } satisfies EnemyDef & Record<string, number>;
 
 export const FOREMAN = {
-  hp: 900,
+  hp: 2200,
   speed: 2.5,
   radius: 1.1,
   damage: 40,
@@ -281,7 +281,7 @@ export const TURRET = {
 /** Ядро станції (фінальний бос, DECISIONS.md, п. 41). Нерухоме, стоїть на реакторі. */
 export const CORE = {
   /** На фазу; фаз три. */
-  hp: 1500,
+  hp: 3600,
   speed: 0,
   radius: 2.9,
   damage: 45,

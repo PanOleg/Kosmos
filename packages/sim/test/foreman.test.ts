@@ -192,6 +192,6 @@ test('foreman is always alone, but tougher for a bigger crew', () => {
     step(g, g.state.players.map(idle));
     const f = g.state.enemies.filter((e) => e.alive && e.type === 'foreman');
     expect(f.length).toBe(1);
-    expect(f[0]!.maxHp).toBe(Math.round(900 * [1, 1, 1.6, 2.3, 3][n]!));
+    expect(f[0]!.maxHp).toBe(2200 * n);
   }
 });

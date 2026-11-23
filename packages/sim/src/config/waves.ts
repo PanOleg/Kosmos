@@ -30,8 +30,20 @@ export interface WaveDef {
   hpMul?: number;
 }
 
-/** BALANCE.md: 1 → ×1, 2 → ×1.6, 3 → ×2.3, 4 → ×3. */
-export const PLAYER_COUNT_MUL = [1, 1, 1.6, 2.3, 3];
+/** Кількість ворогів за числом бійців (BALANCE.md): 1 → ×1, 2 → ×1.5, 3 → ×2.3, 4 → ×3.2. */
+export const PLAYER_COUNT_MUL = [1, 1, 1.5, 2.3, 3.2];
+
+/**
+ * Здоров'я босів за числом бійців. Майже лінійно: бос один, і вся команда б'є по ньому разом,
+ * тож множник кількості ворогів для нього замалий.
+ */
+export const BOSS_HP_MUL = [1, 1, 2, 3, 4];
+
+/**
+ * Здоров'я звичайних ворогів за числом бійців: велика команда зосереджує вогонь, тож ворогів
+ * не лише більше — вони трохи міцніші. На босів не діє (у них BOSS_HP_MUL).
+ */
+export const ENEMY_HP_MUL = [1, 1, 1, 1.05, 1.1];
 
 type G = SpawnGroup;
 const g = (type: G['type'], count: number, at: number, airlock: G['airlock']): G => ({
@@ -56,7 +68,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   },
   {
     name: '',
-    pause: 8,
+    pause: 14,
     speedMul: 0.75,
     partsMul: 1,
     pressureBelow: 3,
@@ -71,7 +83,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   },
   {
     name: '',
-    pause: 8,
+    pause: 14,
     speedMul: 1,
     partsMul: 1,
     pressureBelow: 3,
@@ -86,7 +98,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   },
   {
     name: '',
-    pause: 8,
+    pause: 14,
     speedMul: 1,
     partsMul: 1,
     pressureBelow: 4,
@@ -103,7 +115,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   },
   {
     name: '',
-    pause: 8,
+    pause: 14,
     speedMul: 1,
     partsMul: 1,
     pressureBelow: 4,
@@ -122,7 +134,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   // 6 — передих: лише Скаути, деталі ×2, довша пауза.
   {
     name: '',
-    pause: 15,
+    pause: 18,
     speedMul: 1,
     partsMul: 2,
     pressureBelow: 3,
@@ -130,7 +142,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   },
   {
     name: '',
-    pause: 8,
+    pause: 14,
     speedMul: 1,
     partsMul: 1,
     pressureBelow: 3,
@@ -147,7 +159,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   },
   {
     name: '',
-    pause: 8,
+    pause: 14,
     speedMul: 1,
     partsMul: 1,
     pressureBelow: 4,
@@ -164,7 +176,7 @@ export const BALANCE_WAVES: WaveDef[] = [
   },
   {
     name: '',
-    pause: 10,
+    pause: 15,
     speedMul: 1,
     partsMul: 1,
     pressureBelow: 5,
@@ -191,7 +203,7 @@ export const BALANCE_WAVES: WaveDef[] = [
 /** Міні-бос: Прораб + 4 Скаути з центру (BALANCE.md). */
 export const FOREMAN_WAVE: WaveDef = {
   name: 'Прораб',
-  pause: 12,
+  pause: 16,
   speedMul: 1,
   partsMul: 1,
   pressureBelow: 0,
@@ -202,7 +214,7 @@ export const FOREMAN_WAVE: WaveDef = {
 /** Фінал: Ядро станції в реакторній залі (BALANCE.md). */
 export const CORE_WAVE: WaveDef = {
   name: 'Ядро станції',
-  pause: 15,
+  pause: 20,
   speedMul: 1,
   partsMul: 1,
   pressureBelow: 0,
@@ -303,8 +315,8 @@ export const PICKUPS = {
   life: 25,
   /** Розліт деталей при вбивстві, м/с. */
   scatter: 3.5,
-  /** Частка кожного підбору, що ділиться між усіма живими (DECISIONS.md, п. 10). */
-  sharedFraction: 0.25,
+  /** Частка кожного підбору, що ділиться порівну між усіма живими бійцями; решта — тому, хто підібрав. */
+  sharedFraction: 0.8,
   /** Після зачистки хвилі всі деталі злітаються до гравців стільки секунд. */
   vacuum: 2.5,
 };

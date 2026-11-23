@@ -1,6 +1,6 @@
 import { fighterCount } from '../config/classes';
 import { randInt } from '../rng';
-import { PICKUPS, PLAYER_COUNT_MUL } from '../config/waves';
+import { BOSS_HP_MUL, PICKUPS, PLAYER_COUNT_MUL } from '../config/waves';
 import { AIR_TYPES, SWARM } from '../config/enemies';
 import { swarmCount } from '../config/difficulty';
 import { SWARM_GROUPS } from './enemies';
@@ -205,7 +205,7 @@ function spawnGroup(
         if (BOSS_TYPES.has(type)) {
           const n = fighterCount(game.state.players);
           en.hp = en.maxHp = Math.round(
-            en.maxHp * PLAYER_COUNT_MUL[Math.min(n, PLAYER_COUNT_MUL.length - 1)]!,
+            en.maxHp * BOSS_HP_MUL[Math.min(n, BOSS_HP_MUL.length - 1)]!,
           );
         }
         scaleHp(game, en);

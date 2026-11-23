@@ -45,14 +45,15 @@ describe('station core', () => {
     const g = bossFight();
     expect(g.state.boss.phase).toBe(1);
     expect(core(g).x).toBe(0);
-    expect(core(g).maxHp).toBe(1500);
+    expect(core(g).maxHp).toBe(3600);
     expect(g.state.enemies.filter((e) => e.alive && e.type === 'turret').length).toBe(6);
   });
 
   test('hp scales with the crew, not the count', () => {
     const g = bossFight(4);
     expect(g.state.enemies.filter((e) => e.alive && e.type === 'core').length).toBe(1);
-    expect(core(g).maxHp).toBe(4500);
+    // Здоров'я боса — лінійно за числом бійців (BOSS_HP_MUL).
+    expect(core(g).maxHp).toBe(3600 * 4);
   });
 
   test('three phases: overkill refills, transition is invulnerable, turrets go with the dark', () => {

@@ -32,7 +32,7 @@ describe('revive', () => {
     const g = duo('assault', 100);
     const [a, b] = g.state.players;
     const cost = reviveCost(g, a!);
-    // 30% від 100 = 30 > мінімуму 13 на першій хвилі.
+    // 30% від 100 = 30 > мінімуму 5 на першій хвилі.
     expect(cost).toBe(30);
     for (let i = 0; i < 60 * 3 - 2; i++) step(g, [hold(), idle()]);
     expect(b!.down).toBe(true);
@@ -91,14 +91,28 @@ describe('revive', () => {
     expect(kid!.stats.revives).toBe(1);
   });
 
-  test('too few parts — no revive; minimum grows with the wave', () => {
-    const g = duo('assault', 12);
+  test('too few parts — no revive; minimum grows with the wave only up to a cap', () => {
+    const g = duo('assault', 4);
+    // Перша хвиля: мінімум 4 + 1 = 5, а деталей 4.
+    expect(reviveCost(g, g.state.players[0]!)).toBe(5);
     for (let i = 0; i < 60 * 4; i++) step(g, [hold(), idle()]);
     expect(g.state.players[1]!.down).toBe(true);
     g.state.wave.index = 4;
-    // 10 + 3 × 5 = 25.
     g.state.players[0]!.parts = 0;
-    expect(reviveCost(g, g.state.players[0]!)).toBe(25);
+    // 4 + 1 × 5 = 9.
+    expect(reviveCost(g, g.state.players[0]!)).toBe(9);
+    // Далі мінімум не росте: і на Ядрі, і на сороковій хвилі «Без кінця» — 10.
+    g.state.wave.index = 10;
+    expect(reviveCost(g, g.state.players[0]!)).toBe(10);
+    g.state.wave.index = 40;
+    expect(reviveCost(g, g.state.players[0]!)).toBe(10);
+  });
+
+  test('a rich rescuer never pays more than the ceiling', () => {
+    const g = duo('assault', 1000);
+    expect(reviveCost(g, g.state.players[0]!)).toBe(45);
+    const m = duo('medic', 1000);
+    expect(reviveCost(m, m.state.players[0]!)).toBe(23);
   });
 
   test('medic pays half', () => {

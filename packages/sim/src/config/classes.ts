@@ -41,8 +41,8 @@ export const ABILITIES = {
   shield: { radius: 5, hp: 80, duration: 8 },
   /** Медик: поле радіусом 4 м навколо себе, +15 HP/с союзникам 5 с. */
   healField: { radius: 4, perSecond: 15, duration: 5 },
-  /** Технік: ЕМІ радіусом 7 м, глушить ворогів на 3 с. */
-  emp: { radius: 7, stun: 3 },
+  /** Технік: ЕМІ радіусом 7 м, глушить ворогів на 3 с; Прораба — лише на частку цього часу. */
+  emp: { radius: 7, stun: 3, bossStunMul: 1 / 3 },
 };
 
 const deg = Math.PI / 180;
@@ -66,10 +66,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     abilityCooldown: 20,
     weapon: {
       damage: 8,
-      rate: 1.2,
-      range: 6,
+      rate: 1.4,
+      range: 8,
       pellets: 6,
-      spread: 40 * deg,
+      spread: 24 * deg,
       projectileSpeed: 38,
       knockback: 0.5,
     },
@@ -89,10 +89,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   },
   tech: {
     hp: 110,
-    abilityCooldown: 16,
-    arc: { jumps: 2, falloff: 0.7, jumpRange: 4.5 },
+    abilityCooldown: 20,
+    arc: { jumps: 2, falloff: 0.55, jumpRange: 4.5 },
     weapon: {
-      damage: 15,
+      damage: 14,
       rate: 4,
       range: 10,
       pellets: 1,

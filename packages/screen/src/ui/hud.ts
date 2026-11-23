@@ -335,7 +335,7 @@ export class Hud {
         const rows = (['weapon', 'armor', 'ability'] as const)
           .map(
             (id, i) =>
-              `<div class="ln"><span>${i + 1} · ${t.upgradeName[id]}</span>${pips(p.upg[id])}<span class="pr">${price(upgradePrice(p, id))}</span></div>`,
+              `<div class="ln"><span>${i + 1} · ${t.upgradeName[id]}</span>${pips(p.upg[id])}<span class="pr">${price(upgradePrice(p, id, game.config.endless))}</span></div>`,
           )
           .join('');
         return `<div class="col" data-slot="${p.slot}" style="border-color:${color}"><div class="nm"><span style="color:${color}">P${p.slot + 1} ${t.className[p.classId]}</span><span class="pr">⚙ ${wholeParts(p)}</span></div>${rows}<div class="ln heal${!p.medkitBought && p.hp < p.maxHp ? ' want' : ''}"><span>4 · ✚ ${t.medkit}</span><span class="hpv">+${UPGRADES.medkit.heal} ❤</span><span class="pr">${p.medkitBought ? '✓' : price(UPGRADES.medkit.price)}</span></div>${s.players.length === 1 ? `<div class="ln"><span>5 · ${t.extraLife}</span><span></span><span class="pr">${p.lifeBought ? '✓' : price(REVIVE.soloLifePrice)}</span></div>` : ''}</div>`;

@@ -7,13 +7,20 @@ import type { Game } from '../state';
 import { wholeParts } from './upgrades';
 
 /**
- * Ціна підйому для цього рятівника зараз: 30% його деталей, не менше мінімуму хвилі; Медику — половина.
+ * Ціна підйому для цього рятівника зараз: 30% його деталей, не менше мінімуму хвилі (який росте
+ * лише до minCap) і не більше maxCost; Медику — половина.
  * Малюк деталей не збирає, тож піднімає безкоштовно (тримати кнопку 3 с усе одно треба).
  */
 export function reviveCost(game: Game, rescuer: Player): number {
   if (rescuer.classId === 'kid') return 0;
-  const min = REVIVE.minBase + REVIVE.minPerWave * (game.state.wave.index + 1);
-  const cost = Math.max(min, Math.floor(wholeParts(rescuer) * REVIVE.share));
+  const min = Math.min(
+    REVIVE.minCap,
+    REVIVE.minBase + REVIVE.minPerWave * (game.state.wave.index + 1),
+  );
+  const cost = Math.min(
+    REVIVE.maxCost,
+    Math.max(min, Math.floor(wholeParts(rescuer) * REVIVE.share)),
+  );
   return Math.ceil(cost * (rescuer.classId === 'medic' ? REVIVE.medicMul : 1));
 }
 

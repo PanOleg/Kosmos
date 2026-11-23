@@ -442,7 +442,7 @@ export function botInput(
     let best = 0;
     let bestPrice = Infinity;
     UPGRADE_ORDER.forEach((id, i) => {
-      const price = upgradePrice(p, id);
+      const price = upgradePrice(p, id, game.config.endless);
       if (price !== null && price <= wholeParts(p) && price < bestPrice) {
         bestPrice = price;
         best = i + 1;
