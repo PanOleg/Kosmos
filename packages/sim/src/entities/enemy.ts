@@ -60,6 +60,13 @@ export interface Enemy {
   t2: number;
   /** Ворог «відкритий»: у вікні вразливості (визирає, замахується). */
   exposed: boolean;
+  /** Запобіжник від застрягання: точка, від якої міряється поступ (systems/enemies.ts). */
+  stuckX: number;
+  stuckY: number;
+  /** Тики, коли ворог ішов до цілі, але від точки так і не відійшов. */
+  stuckT: number;
+  /** Скільки разів його вже переставляли: кожен наступний раз — далі. */
+  stuckN: number;
 }
 
 export function createEnemyPool(capacity: number): Enemy[] {
@@ -106,6 +113,10 @@ export function createEnemyPool(capacity: number): Enemy[] {
       cd: 0,
       t2: 0,
       exposed: false,
+      stuckX: 0,
+      stuckY: 0,
+      stuckT: 0,
+      stuckN: 0,
     });
   }
   return pool;

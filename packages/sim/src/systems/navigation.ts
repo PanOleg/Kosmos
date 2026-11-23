@@ -245,6 +245,46 @@ export function navUnreachable(nav: NavField, x: number, y: number): boolean {
   return free;
 }
 
+/** Знайдена navNearestOpen точка — центр клітинки. */
+export const navOpen = { x: 0, y: 0 };
+
+/**
+ * Найближча до точки вільна клітинка, з якої поле веде до гравця: не ближче за skip від самої
+ * точки й не ближче за minDist (шляхом) від гравця — щоб не поставити ворога йому на голову.
+ * Шукає в межах reach клітинок; за рівної відстані перемагає перша за порядком обходу.
+ */
+export function navNearestOpen(
+  nav: NavField,
+  x: number,
+  y: number,
+  skip: number,
+  minDist: number,
+  reach: number,
+): boolean {
+  const n = nav.n;
+  const c = navCell(nav, x, y);
+  const cx = c % n;
+  const cy = (c - cx) / n;
+  let best = Infinity;
+  for (let gy = Math.max(0, cy - reach); gy <= Math.min(n - 1, cy + reach); gy++)
+    for (let gx = Math.max(0, cx - reach); gx <= Math.min(n - 1, cx + reach); gx++) {
+      const nc = gy * n + gx;
+      if (nav.blocked[nc]) continue;
+      const d = nav.dist[nc]!;
+      if (d >= INF || d < minDist) continue;
+      const px = -nav.half + (gx + 0.5) * nav.cell;
+      const py = -nav.half + (gy + 0.5) * nav.cell;
+      const d2 = (px - x) ** 2 + (py - y) ** 2;
+      if (d2 < skip * skip || d2 >= best) continue;
+      // Клітинка-острівець без жодного кроку з неї — та сама пастка.
+      if (!hasStep(nav, nc)) continue;
+      best = d2;
+      navOpen.x = px;
+      navOpen.y = py;
+    }
+  return best < Infinity;
+}
+
 /**
  * Заливка зв'язної області з точки за тими самими правилами, що й поле відстаней
  * (сама стартова клітинка рахується, навіть якщо вона «в стіні»). mark[c] = 1 — досяжна.
