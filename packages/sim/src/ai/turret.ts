@@ -21,6 +21,8 @@ export function updateTurret(game: Game, e: Enemy, index: number): void {
   steer.y = 0;
   e.vx = 0;
   e.vy = 0;
+  // Вразлива лише під час замаху й черги: щотіку скидаємо й виставляємо знову нижче.
+  e.exposed = false;
   const p = e.target >= 0 ? game.state.players[e.target] : undefined;
   if (!p || p.down) return;
   const want = Math.atan2(p.y - e.y, p.x - e.x);

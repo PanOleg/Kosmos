@@ -19,6 +19,8 @@ const LOCK_BEFORE = 0.35;
  * на підлозі, — потім б'є сильно й швидко. Рятує високе укриття або підійти ближче.
  */
 export function updateSniper(game: Game, e: Enemy, index: number): void {
+  // Вразливий лише поки цілиться: щотіку скидаємо й виставляємо знову нижче.
+  e.exposed = false;
   const p = e.target >= 0 ? game.state.players[e.target] : undefined;
   if (!p || p.down) return;
   const dx = e.x - p.x;

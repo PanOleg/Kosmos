@@ -1,4 +1,5 @@
-import { queryNear, type StaticWorld } from '../collision/world';
+import { queryNear, raycast, type StaticWorld } from '../collision/world';
+import { isArmored } from '../config/classes';
 import type { GameState } from '../state';
 
 /**
@@ -18,7 +19,13 @@ export interface NavField {
 
 const INF = 1e9;
 
-export function buildNav(world: StaticWorld, inflate: number, cell = 1): NavField {
+/** Запас навколо перешкод у спільному полі ворогів (тіло звичайного ворога). */
+export const NAV_INFLATE = 0.45;
+
+/** Сама сітка прохідності, без відстаней: досить для перевірки зв'язності. */
+export type NavGrid = Pick<NavField, 'cell' | 'half' | 'n' | 'blocked'>;
+
+export function buildGrid(world: StaticWorld, inflate: number, cell = 1): NavGrid {
   const half = world.radius + 1;
   const n = Math.ceil((half * 2) / cell);
   const blocked = new Uint8Array(n * n);
@@ -29,6 +36,11 @@ export function buildNav(world: StaticWorld, inflate: number, cell = 1): NavFiel
       blocked[gy * n + gx] = pointBlocked(world, x, y, inflate) ? 1 : 0;
     }
   }
+  return { cell, half, n, blocked };
+}
+
+export function buildNav(world: StaticWorld, inflate: number, cell = 1): NavField {
+  const { half, n, blocked } = buildGrid(world, inflate, cell);
   return {
     cell,
     half,
@@ -64,7 +76,7 @@ function pointBlocked(w: StaticWorld, x: number, y: number, inflate: number): bo
 
 /** Перерахунок прохідності клітинок у прямокутнику (поставили чи прибрали укриття). */
 export function refreshNavArea(
-  nav: NavField,
+  nav: NavGrid,
   world: StaticWorld,
   inflate: number,
   minX: number,
@@ -85,7 +97,7 @@ export function refreshNavArea(
     }
 }
 
-export function navCell(nav: NavField, x: number, y: number): number {
+export function navCell(nav: NavGrid, x: number, y: number): number {
   let gx = Math.floor((x + nav.half) / nav.cell);
   let gy = Math.floor((y + nav.half) / nav.cell);
   gx = gx < 0 ? 0 : gx >= nav.n ? nav.n - 1 : gx;
@@ -134,16 +146,151 @@ const NX = [1, -1, 0, 0, 1, 1, -1, -1];
 const NY = [0, 0, 1, -1, 1, -1, 1, -1];
 const NC = [1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2];
 
-export function updateNav(nav: NavField, state: GameState): void {
+/**
+ * Джерела поля — ті самі гравці, яких вороги беруть за ціль (pickTarget): Малюк у непробивній
+ * броні стає джерелом, лише коли більше ніхто не стоїть, — інакше натовп збирався б біля нього.
+ * Повертає false, якщо джерел немає (усі лежать) — поле тоді порожнє.
+ *
+ * Гравець у закутку (клітинка «в стіні» або без жодного кроку з неї) сам поля не дав би, і вся
+ * хвиля лишилася б без шляху. Якщо передано світ, джерелами стають і вільні клітинки поруч, до
+ * яких від нього можна дійти по прямій; справді замурований гравець таких не має.
+ */
+export function updateNav(nav: NavField, state: GameState, world?: StaticWorld): boolean {
   nav.dist.fill(INF);
   nav.heapSize = 0;
+  let fighters = false;
+  for (const p of state.players) if (!p.down && !isArmored(p.classId)) fighters = true;
+  let seeded = false;
   for (const p of state.players) {
-    if (p.down) continue;
+    if (p.down || (fighters && isArmored(p.classId))) continue;
     const c = navCell(nav, p.x, p.y);
     nav.dist[c] = 0;
     push(nav, 0, c);
+    seeded = true;
+    if (world && !hasStep(nav, c)) seedAround(nav, world, c, p.x, p.y);
   }
   propagate(nav);
+  return seeded;
+}
+
+/** Чи є з клітинки хоч один крок за правилами поля. */
+function hasStep(nav: NavField, c: number): boolean {
+  const { n, blocked } = nav;
+  const cx = c % n;
+  const cy = (c - cx) / n;
+  for (let k = 0; k < 8; k++) {
+    const x = cx + NX[k]!;
+    const y = cy + NY[k]!;
+    if (x < 0 || y < 0 || x >= n || y >= n) continue;
+    if (blocked[y * n + x]) continue;
+    if (k >= 4 && (blocked[cy * n + x] || blocked[y * n + cx])) continue;
+    return true;
+  }
+  return false;
+}
+
+/** Радіус пошуку вільних клітинок навколо гравця в закутку, у клітинках. */
+const SEED_REACH = 2;
+
+function seedAround(nav: NavField, world: StaticWorld, c: number, px: number, py: number): void {
+  const n = nav.n;
+  const cx = c % n;
+  const cy = (c - cx) / n;
+  for (let gy = cy - SEED_REACH; gy <= cy + SEED_REACH; gy++)
+    for (let gx = cx - SEED_REACH; gx <= cx + SEED_REACH; gx++) {
+      if (gx < 0 || gy < 0 || gx >= n || gy >= n) continue;
+      const nc = gy * n + gx;
+      if (nc === c || nav.blocked[nc]) continue;
+      const x = -nav.half + (gx + 0.5) * nav.cell;
+      const y = -nav.half + (gy + 0.5) * nav.cell;
+      const dx = x - px;
+      const dy = y - py;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= nav.dist[nc]! || d < 1e-6) continue;
+      // Прохід для тіла, а не для променя: центр і два бокові промені.
+      const ox = (-dy / d) * NAV_INFLATE;
+      const oy = (dx / d) * NAV_INFLATE;
+      if (
+        raycast(world, px, py, x, y, false) < 1 ||
+        raycast(world, px + ox, py + oy, x + ox, y + oy, false) < 1 ||
+        raycast(world, px - ox, py - oy, x - ox, y - oy, false) < 1
+      )
+        continue;
+      nav.dist[nc] = d;
+      push(nav, d, nc);
+    }
+}
+
+/**
+ * Чи відрізана точка від усіх джерел поля. Вільна клітинка без відстані — відрізана. Клітинка
+ * «в стіні» (тіло притиснуте до перешкоди або на нього щойно поставили укриття) судиться за
+ * вільними сусідами: відрізана, лише якщо вони є й усі без відстані.
+ */
+export function navUnreachable(nav: NavField, x: number, y: number): boolean {
+  const n = nav.n;
+  const c = navCell(nav, x, y);
+  if (!nav.blocked[c]) return nav.dist[c]! >= INF;
+  const cx = c % n;
+  const cy = (c - cx) / n;
+  let free = false;
+  for (let k = 0; k < 8; k++) {
+    const gx = cx + NX[k]!;
+    const gy = cy + NY[k]!;
+    if (gx < 0 || gy < 0 || gx >= n || gy >= n) continue;
+    const nc = gy * n + gx;
+    if (nav.blocked[nc]) continue;
+    if (nav.dist[nc]! < INF) return false;
+    free = true;
+  }
+  return free;
+}
+
+/**
+ * Заливка зв'язної області з точки за тими самими правилами, що й поле відстаней
+ * (сама стартова клітинка рахується, навіть якщо вона «в стіні»). mark[c] = 1 — досяжна.
+ */
+export function navFlood(nav: NavGrid, x: number, y: number): Uint8Array {
+  const { n, blocked } = nav;
+  const mark = new Uint8Array(n * n);
+  const stack = new Int32Array(n * n);
+  let top = 0;
+  const start = navCell(nav, x, y);
+  mark[start] = 1;
+  stack[top++] = start;
+  while (top > 0) {
+    const c = stack[--top]!;
+    const cx = c % n;
+    const cy = (c - cx) / n;
+    for (let k = 0; k < 8; k++) {
+      const gx = cx + NX[k]!;
+      const gy = cy + NY[k]!;
+      if (gx < 0 || gy < 0 || gx >= n || gy >= n) continue;
+      const nc = gy * n + gx;
+      if (mark[nc] || blocked[nc]) continue;
+      if (k >= 4 && (blocked[cy * n + gx] || blocked[gy * n + cx])) continue;
+      mark[nc] = 1;
+      stack[top++] = nc;
+    }
+  }
+  return mark;
+}
+
+/** Чи дістається залита область до точки: її клітинка або сусідня, з якої в неї є крок. */
+export function navMarked(nav: NavGrid, mark: Uint8Array, x: number, y: number): boolean {
+  const { n, blocked } = nav;
+  const c = navCell(nav, x, y);
+  if (mark[c]) return true;
+  const cx = c % n;
+  const cy = (c - cx) / n;
+  for (let k = 0; k < 8; k++) {
+    const gx = cx + NX[k]!;
+    const gy = cy + NY[k]!;
+    if (gx < 0 || gy < 0 || gx >= n || gy >= n) continue;
+    if (!mark[gy * n + gx]) continue;
+    if (k >= 4 && (blocked[cy * n + gx] || blocked[gy * n + cx])) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Поле відстаней до однієї точки (навігація бота до вибраного ворога). */
