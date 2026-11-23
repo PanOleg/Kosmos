@@ -18,57 +18,70 @@ import { ACHIEVEMENTS, contractOf, liveStreak, type Progress } from '../meta/pro
 
 const css = `
 .lobby { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; gap: 3vw; padding: 0 2vw;
-  background: radial-gradient(ellipse at center, rgba(5,6,10,.35), rgba(5,6,10,.85)); color: #e8ecf4; font-family: 'Inter', system-ui, sans-serif; }
-.lobby .join { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.lobby .title { font-size: 44px; font-weight: 800; letter-spacing: .22em; color: #ffaa22; text-shadow: 0 0 30px rgba(255,90,20,.5); }
-.lobby .sub { opacity: .65; letter-spacing: .08em; margin-top: -6px; }
-.lobby canvas { border-radius: 12px; background: #fff; padding: 10px; }
-.lobby .code { font-size: 54px; font-weight: 800; letter-spacing: .35em; margin-left: .35em; font-variant-numeric: tabular-nums; }
-.lobby .url { opacity: .55; font-size: 13px; }
-.lobby .slots { display: grid; grid-template-columns: repeat(2, 230px); gap: 14px; }
-.lobby .slot { height: 120px; border-radius: 12px; background: rgba(255,255,255,.05); border: 2px dashed rgba(255,255,255,.15);
-  display: flex; flex-direction: column; justify-content: center; padding: 14px 16px; gap: 6px; }
-.lobby .slot.on { border-style: solid; background: rgba(10,12,18,.75); flex-direction: row; align-items: center; gap: 10px;
-  padding: 6px 14px 6px 4px; }
-.lobby .slot .pt { width: 96px; height: 108px; object-fit: contain; flex: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5));
+  background: radial-gradient(ellipse at center, rgba(5,6,10,.35), rgba(5,6,10,.85)); color: #e8ecf4; font-family: 'Inter', system-ui, sans-serif;
+  font-size: calc(16 * var(--u)); }
+.lobby .join { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)); }
+.lobby .title { font-size: calc(44 * var(--u)); font-weight: 800; letter-spacing: .22em; color: #ffaa22; text-shadow: 0 0 calc(30 * var(--u)) rgba(255,90,20,.5); }
+.lobby .sub { opacity: .65; letter-spacing: .08em; margin-top: calc(-6 * var(--u)); }
+/* qrcode ставить полотну інлайновий розмір у px — перекриваємо, щоб QR ріс разом з екраном. */
+.lobby canvas { border-radius: calc(12 * var(--u)); background: #fff; padding: calc(10 * var(--u)); box-sizing: content-box;
+  width: calc(220 * var(--u)) !important; height: calc(220 * var(--u)) !important; image-rendering: pixelated; }
+.lobby .code { font-size: calc(54 * var(--u)); font-weight: 800; letter-spacing: .35em; margin-left: .35em; font-variant-numeric: tabular-nums; }
+.lobby .url { opacity: .55; font-size: calc(13 * var(--u)); }
+.lobby .slots { display: grid; grid-template-columns: repeat(2, calc(230 * var(--u))); gap: calc(14 * var(--u)); }
+.lobby .slot { height: calc(120 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(255,255,255,.05); border: calc(2 * var(--u)) dashed rgba(255,255,255,.15);
+  display: flex; flex-direction: column; justify-content: center; padding: calc(14 * var(--u)) calc(16 * var(--u)); gap: calc(6 * var(--u)); }
+.lobby .slot.on { border-style: solid; background: rgba(10,12,18,.75); flex-direction: row; align-items: center; gap: calc(10 * var(--u));
+  padding: calc(6 * var(--u)) calc(14 * var(--u)) calc(6 * var(--u)) calc(4 * var(--u)); }
+.lobby .slot .pt { width: calc(96 * var(--u)); height: calc(108 * var(--u)); object-fit: contain; flex: none; filter: drop-shadow(0 calc(6 * var(--u)) calc(10 * var(--u)) rgba(0,0,0,.5));
   transform: scale(1.55); transform-origin: 50% 45%; }
-.lobby .slot .tx { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.lobby .slot .n { font-size: 12px; opacity: .55; letter-spacing: .1em; text-transform: uppercase; }
-.lobby .slot .c { font-size: 20px; font-weight: 800; }
-.lobby .slot .s { font-size: 13px; opacity: .8; }
-.lobby .hint { position: absolute; bottom: 18px; left: 0; right: 0; padding: 0 24px; text-align: center; opacity: .55; font-size: 13px;
+.lobby .slot .tx { display: flex; flex-direction: column; gap: calc(6 * var(--u)); min-width: 0; }
+.lobby .slot .n { font-size: calc(12 * var(--u)); opacity: .55; letter-spacing: .1em; text-transform: uppercase; }
+.lobby .slot .c { font-size: calc(20 * var(--u)); font-weight: 800; }
+.lobby .slot .s { font-size: calc(13 * var(--u)); opacity: .8; }
+/* Поля з боків — щоб рядок не заходив під круглі кнопки «?» і діагностики в куті (вони в px). */
+.lobby .hint { position: absolute; bottom: calc(18 * var(--u)); left: 0; right: 0; padding: 0 max(calc(24 * var(--u)), 124px); text-align: center; opacity: .55; font-size: calc(13 * var(--u));
   line-height: 1.5; }
-.lobby .settings { margin-top: 18px; width: 474px; padding: 12px 14px; border-radius: 12px; background: rgba(10,12,18,.7);
-  display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
-.lobby .settings .row { display: flex; align-items: center; gap: 8px; }
+.lobby .settings { margin-top: calc(18 * var(--u)); width: calc(474 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(10,12,18,.7);
+  display: flex; flex-direction: column; gap: calc(10 * var(--u)); font-size: calc(14 * var(--u)); }
+.lobby .settings .row { display: flex; align-items: center; gap: calc(8 * var(--u)); }
 /* Режимів багато: на вузькому екрані переносяться на другий рядок під першим. */
-.lobby .settings .row.wrap { flex-wrap: wrap; row-gap: 6px; }
-.lobby .settings .row.wrap .grp { display: flex; flex-wrap: wrap; gap: 6px 8px; flex: 1; min-width: 0; }
-.lobby .settings .lbl { width: 110px; opacity: .7; }
-.lobby .settings button[data-mod], .lobby .settings button[data-endless] { padding: 5px 6px; font-size: 12px; white-space: nowrap; }
+.lobby .settings .row.wrap { flex-wrap: wrap; row-gap: calc(6 * var(--u)); }
+.lobby .settings .row.wrap .grp { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)) calc(8 * var(--u)); flex: 1; min-width: 0; }
+.lobby .settings .lbl { width: calc(110 * var(--u)); opacity: .7; }
+.lobby .settings button[data-mod], .lobby .settings button[data-endless] { padding: calc(5 * var(--u)) calc(6 * var(--u)); font-size: calc(12 * var(--u)); white-space: nowrap; }
 .lobby .settings button { font: inherit; color: inherit; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
-  border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  border-radius: calc(8 * var(--u)); padding: calc(5 * var(--u)) calc(12 * var(--u)); cursor: pointer; }
 .lobby .settings button.on { background: #ffaa22; color: #14100a; border-color: #ffaa22; font-weight: 700; }
-.lobby .settings .val { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.lobby .settings .val { min-width: calc(44 * var(--u)); text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .lobby .settings input[type=range] { flex: 1; accent-color: #ffaa22; }
-.lobby .settings .adv { display: none; flex-direction: column; gap: 6px; }
+.lobby .settings .adv { display: none; flex-direction: column; gap: calc(6 * var(--u)); }
 .lobby .settings.open .adv { display: flex; }
-.lobby .crew { width: 300px; max-height: 92vh; overflow: hidden; padding: 12px 16px; border-radius: 12px; background: rgba(10,12,18,.7); display: flex;
-  flex-direction: column; gap: 12px; font-size: 14px; }
-.lobby .crew h3 { margin: 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
-.lobby .crew .ct { padding: 10px 12px; border-radius: 10px; background: rgba(255,170,34,.1); border: 1px solid rgba(255,170,34,.35); }
+.lobby .crew { min-width: calc(220 * var(--u)); width: calc(300 * var(--u)); max-height: 92vh; overflow: hidden; padding: calc(12 * var(--u)) calc(16 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(10,12,18,.7); display: flex;
+  flex-direction: column; gap: calc(12 * var(--u)); font-size: calc(14 * var(--u)); }
+.lobby .crew h3 { margin: 0; font-size: calc(13 * var(--u)); letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+.lobby .crew .ct { padding: calc(10 * var(--u)) calc(12 * var(--u)); border-radius: calc(10 * var(--u)); background: rgba(255,170,34,.1); border: 1px solid rgba(255,170,34,.35); }
 .lobby .crew .ct.done { background: rgba(125,255,176,.1); border-color: rgba(125,255,176,.45); }
-.lobby .crew .ct b { display: block; font-size: 15px; margin-top: 3px; }
-.lobby .crew .ct span { font-size: 12px; opacity: .7; }
-.lobby .crew .rec { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; }
+.lobby .crew .ct b { display: block; font-size: calc(15 * var(--u)); margin-top: calc(3 * var(--u)); }
+.lobby .crew .ct span { font-size: calc(12 * var(--u)); opacity: .7; }
+.lobby .crew .rec { display: grid; grid-template-columns: 1fr auto; gap: calc(3 * var(--u)) calc(10 * var(--u)); }
 .lobby .crew .rec span { opacity: .65; }
 .lobby .crew .rec b { font-variant-numeric: tabular-nums; text-align: right; }
-.lobby .crew .board { font-size: 12px; opacity: .85; display: flex; flex-direction: column; gap: 2px; margin-top: -6px; }
-.lobby .crew .ach { display: flex; flex-wrap: wrap; gap: 5px; }
-.lobby .crew .ach i { font-style: normal; font-size: 10px; padding: 2px 6px; border-radius: 99px; background: rgba(255,255,255,.06);
+.lobby .crew .board { font-size: calc(12 * var(--u)); opacity: .85; display: flex; flex-direction: column; gap: calc(2 * var(--u)); margin-top: calc(-6 * var(--u)); }
+.lobby .crew .ach { display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)); }
+.lobby .crew .ach i { font-style: normal; font-size: calc(10 * var(--u)); padding: calc(2 * var(--u)) calc(6 * var(--u)); border-radius: calc(99 * var(--u)); background: rgba(255,255,255,.06);
   opacity: .4; }
 .lobby .crew .ach i.on { opacity: 1; background: rgba(255,170,34,.2); border: 1px solid rgba(255,170,34,.5); }
-.lobby .start { font-size: 18px; font-weight: 700; color: #7dffb0; min-height: 24px; text-align: center; }
+/* Вузьке вікно (менше 1024): панелі «Екіпаж» бракує місця — лишається тільки контракт дня
+   одним рядком угорі; рекорди й досягнення сховані. */
+@media (max-width: 1023px) {
+  .lobby .crew { position: absolute; top: calc(10 * var(--u)); left: 50%; transform: translateX(-50%); width: auto;
+    min-width: 0; max-width: calc(100vw - 48 * var(--u)); max-height: none; padding: 0; background: none; }
+  .lobby .crew > :not(.ct) { display: none; }
+  .lobby .crew .ct { padding: calc(6 * var(--u)) calc(14 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lobby .crew .ct b { display: inline; margin: 0 0 0 calc(8 * var(--u)); }
+}
+.lobby .start { font-size: calc(18 * var(--u)); font-weight: 700; color: #7dffb0; min-height: calc(24 * var(--u)); text-align: center; }
 `;
 
 const STORAGE_KEY = 'horizon-settings';

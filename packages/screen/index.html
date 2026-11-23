@@ -9,6 +9,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Горизонт</title>
     <style>
+      /* Одиниця інтерфейсу: макет намальовано під 1280×720, усе в --u масштабується з вікном
+         (1080p ≈ ×1.5, 4K ≈ ×3) — екран дивляться з дивана. Нижня межа — для малих вікон.
+         Те саме число рахує uiScale() у ui/hud.ts. */
+      :root {
+        --u: clamp(0.8px, min(100vw / 1280, 100vh / 720), 4px);
+      }
       html,
       body {
         margin: 0;
