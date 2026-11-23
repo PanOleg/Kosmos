@@ -15,102 +15,160 @@ import { classColor, hexCss } from '../render/palette';
 import { toX, toZ } from '../render/coords';
 import { t } from './i18n';
 
+/** Розмір макета, під який намальовано HUD: одиниця `--u` = 1px саме на 1280×720. */
+const BASE_W = 1280;
+const BASE_H = 720;
+
+/**
+ * Масштаб інтерфейсу для вікна w×h — те саме, що CSS-змінна `--u` в index.html:
+ * 1080p ≈ ×1.5, 4K ≈ ×3; у малому вікні не падає нижче 0.8, щоб текст лишався читабельним.
+ */
+export function uiScale(w: number, h: number): number {
+  return Math.min(4, Math.max(0.8, Math.min(w / BASE_W, h / BASE_H)));
+}
+
+/**
+ * Де на краю екрана малювати стрілку до цілі поза кадром. nx, ny — координати цілі в NDC
+ * (−1..1, y вгору), behind — ціль за площиною камери. Повертає null, якщо ціль у кадрі;
+ * інакше точку в пікселях (з відступом margin від країв) і кут стрілки (0 = вгору, за годинниковою).
+ */
+export function edgeMarker(
+  nx: number,
+  ny: number,
+  behind: boolean,
+  w: number,
+  h: number,
+  margin: number,
+): { x: number; y: number; angle: number } | null {
+  if (!behind && Math.abs(nx) <= 1 && Math.abs(ny) <= 1) return null;
+  let sx = behind ? -nx : nx;
+  let sy = behind ? -ny : ny;
+  const m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
+  sx /= m;
+  sy /= m;
+  return {
+    x: Math.min(w - margin, Math.max(margin, ((sx + 1) / 2) * w)),
+    y: Math.min(h - margin, Math.max(margin, ((1 - sy) / 2) * h)),
+    angle: Math.atan2(sx, sy),
+  };
+}
+
+// Розміри нижче записані в одиницях макета: «14u» = 14px на 1280×720 і росте разом з вікном
+// (на телевізорі 1080p — 21px, на 4K — 42px). Перед вставкою «u» розгортається в calc(n * var(--u)).
 const css = `
-.hud { position: fixed; inset: 0; pointer-events: none; font-family: 'Inter', system-ui, sans-serif; color: #e8ecf4; z-index: 6; }
-.hud-top { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 360px; text-align: center;
-  padding: 8px 18px 6px; background: linear-gradient(rgba(10,12,18,.88), rgba(10,12,18,.7)); border: 1px solid rgba(255,255,255,.12);
-  border-top: none; border-radius: 0 0 12px 12px; letter-spacing: .08em; }
-.hud-top .wv { font-size: 14px; font-weight: 700; text-transform: uppercase; opacity: .9; }
-.hud-top .pb { height: 6px; margin: 6px 0 4px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; }
-.hud-top .pb > i { display: block; height: 100%; background: #e8323a; box-shadow: 0 0 8px #e8323a; transition: width .2s; }
-.hud-top .boss { margin: 4px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .2em; color: #ffcc40; }
-.hud-top .boss .ph { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
-.hud-top .boss .pb { height: 9px; border: 1px solid rgba(255,204,64,.5); }
-.hud-top .boss .pb > i { background: linear-gradient(90deg, #ffb020, #ffdc60); box-shadow: 0 0 10px #ffb020; }
-.hud-top .big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.hud-top .nx { font-size: 12px; opacity: .8; margin-top: 3px; line-height: 1.35; }
+.hud { position: fixed; inset: 0; pointer-events: none; font-family: 'Inter', system-ui, sans-serif; color: #e8ecf4; z-index: 6;
+  font-size: 16u; }
+.hud-top { position: absolute; top: 0; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: 360u; text-align: center;
+  padding: 8u 16u 6u; background: linear-gradient(rgba(10,12,18,.88), rgba(10,12,18,.7)); border: 1px solid rgba(255,255,255,.12);
+  border-top: none; border-radius: 0 0 12u 12u; letter-spacing: .08em; }
+.hud-top .wv { font-size: 16u; font-weight: 700; text-transform: uppercase; opacity: .9; }
+.hud-top .pb { height: 6u; margin: 6u 0 4u; background: rgba(255,255,255,.12); border-radius: 3u; overflow: hidden; }
+.hud-top .pb > i { display: block; height: 100%; background: #e8323a; box-shadow: 0 0 8u #e8323a; transition: width .2s; }
+.hud-top .boss { margin: 4u 0 2u; font-size: 13u; font-weight: 800; letter-spacing: .2em; color: #ffcc40; }
+.hud-top .boss .ph { font-size: 13u; letter-spacing: .18em; text-transform: uppercase; }
+.hud-top .boss .pb { height: 9u; border: 1px solid rgba(255,204,64,.5); }
+.hud-top .boss .pb > i { background: linear-gradient(90deg, #ffb020, #ffdc60); box-shadow: 0 0 10u #ffb020; }
+.hud-top .big { font-size: 30u; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.hud-top .nx { font-size: 14u; opacity: .85; margin-top: 3u; line-height: 1.35; letter-spacing: .04em; }
 .hud-top .nx b { color: #ffcc40; font-weight: 700; }
-.hud-top .big small { font-size: 12px; font-weight: 600; opacity: .6; margin-left: 6px; letter-spacing: .06em; }
-.hud-card { position: absolute; width: 250px; padding: 8px 10px 8px 64px; min-height: 58px; background: rgba(8,10,16,.72); border-radius: 10px; border-left: 4px solid; font-size: 13px; }
-.hud-card .pt { position: absolute; left: 8px; top: 8px; width: 46px; height: 46px; border-radius: 8px; background: rgba(255,255,255,.06); }
-.hud-card .cls { text-transform: uppercase; }
-.hud-card .row { display: flex; justify-content: space-between; align-items: center; }
-.hud-card .cls { font-weight: 700; letter-spacing: .03em; }
+.hud-top .big small { font-size: 14u; font-weight: 600; opacity: .65; margin-left: 6u; letter-spacing: .06em; }
+.hud-card { position: absolute; box-sizing: border-box; width: 300u; padding: 8u 10u 8u 66u; min-height: 64u; background: rgba(8,10,16,.72);
+  border-radius: 10u; border-left: 4u solid; font-size: 15u; }
+.hud-card .pt { position: absolute; left: 8u; top: 8u; width: 48u; height: 48u; border-radius: 8u; background: rgba(255,255,255,.06); }
+.hud-card .row { display: flex; justify-content: space-between; align-items: center; gap: 6u; white-space: nowrap; }
+.hud-card .cls { font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .hud-card .parts { color: #9ff4ff; font-weight: 700; font-variant-numeric: tabular-nums; display: inline-block; }
 .hud-card .parts.pop { animation: hudpop .25s ease-out; }
 .hud-card.low { animation: hudlow .7s ease-in-out infinite; }
-@keyframes hudlow { 50% { background: rgba(150,16,24,.8); box-shadow: 0 0 18px rgba(255,40,40,.55); } }
+@keyframes hudlow { 50% { background: rgba(150,16,24,.8); box-shadow: 0 0 18u rgba(255,40,40,.55); } }
 @keyframes hudpop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
-.bar { height: 7px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.bar { height: 8u; background: rgba(255,255,255,.12); border-radius: 4u; overflow: hidden; margin-top: 6u; }
 .bar > i { display: block; height: 100%; transition: width .12s; }
-.hud-card .ab { height: 3px; margin-top: 4px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+.hud-card .ab { height: 4u; margin-top: 4u; background: rgba(255,255,255,.08); border-radius: 2u; overflow: hidden; }
 .hud-card .ab > i { display: block; height: 100%; opacity: .55; }
 .hud-card .ab.ready > i { opacity: 1; animation: abpulse 1s ease-in-out infinite; }
 @keyframes abpulse { 50% { opacity: .5; } }
-.shop { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); display: none; gap: 12px; padding: 12px 14px 10px;
-  background: rgba(8,10,16,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; }
+/* Низ екрана — одна колонка: панель покращень завжди стоїть НАД рядом нижніх карток (P3, P4),
+   тож вони не перекриваються за жодного розміру вікна. Без нижніх карток панель сідає на край. */
+.hud-bottom { position: absolute; left: 14u; right: 14u; bottom: 14u; display: flex; flex-direction: column; align-items: center; gap: 10u; }
+.hud-brow { align-self: stretch; display: flex; justify-content: space-between; align-items: flex-end; gap: 14u; }
+.hud-brow .hud-card { position: relative; flex: none; }
+.hud-brow .hud-card.r { margin-left: auto; }
+.shop { box-sizing: border-box; max-width: 100%; display: none; gap: 8u; padding: 10u 14u 8u;
+  background: rgba(8,10,16,.86); border: 1px solid rgba(255,255,255,.12); border-radius: 12u; }
 .shop.on { display: flex; flex-direction: column; }
-.shop .ttl { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; text-align: center; }
-.shop .cols { display: flex; gap: 12px; }
-.shop .col { width: 170px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.05); border-top: 3px solid; font-size: 13px; display: grid; gap: 4px; }
+.shop .ttl { font-size: 15u; letter-spacing: .14em; text-transform: uppercase; opacity: .8; text-align: center; }
+.shop .cols { display: flex; gap: 12u; }
+.shop .col { box-sizing: border-box; width: 200u; flex: 0 1 auto; min-width: 0; padding: 8u 10u; border-radius: 8u; background: rgba(255,255,255,.05);
+  border-top: 3u solid; font-size: 14u; display: grid; gap: 4u; align-content: start; }
 .shop .col.flash { animation: shopflash .5s ease-out; }
 @keyframes shopflash { 0% { background: rgba(255,255,255,.35); } 100% { background: rgba(255,255,255,.05); } }
-.shop .nm { display: flex; justify-content: space-between; font-weight: 700; }
-.shop .ln { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; opacity: .9; }
+.shop .nm { display: flex; justify-content: space-between; gap: 6u; font-weight: 700; white-space: nowrap; }
+.shop .ln { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6u; align-items: center; opacity: .9; white-space: nowrap; }
+.shop .ln > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 /* Лікування: зелений рядок із поточним здоров'ям; підсвічений, коли гравець поранений. */
-.shop .ln.heal { color: #8ff0a4; margin-top: 3px; padding: 2px 6px; margin-left: -6px; margin-right: -6px; border-radius: 6px; }
-.shop .ln.heal { white-space: nowrap; }
+.shop .ln.heal { color: #8ff0a4; margin: 3u -6u 0; padding: 2u 6u; border-radius: 6u; }
 .shop .ln.heal .hpv { font-size: .85em; opacity: .9; }
 .shop .ln.heal.want { background: rgba(63,212,90,.2); opacity: 1; box-shadow: inset 0 0 0 1px rgba(63,212,90,.55); }
-.shop .pp { display: inline-flex; gap: 3px; }
-.shop .pp i { width: 8px; height: 8px; border-radius: 2px; border: 1.5px solid currentColor; }
+.shop .pp { display: inline-flex; gap: 3u; }
+.shop .pp i { box-sizing: border-box; width: 9u; height: 9u; border-radius: 2u; border: 1.5u solid currentColor; }
 .shop .pp i.on { background: currentColor; }
-.shop .pr { font-variant-numeric: tabular-nums; color: #9ff4ff; min-width: 32px; text-align: right; }
-.shop .hint { font-size: 11px; opacity: .5; text-align: center; }
-.hud-card .st { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #ff6a5a; margin-top: 3px; min-height: 0; }
+.shop .pr { font-variant-numeric: tabular-nums; color: #9ff4ff; min-width: 34u; text-align: right; }
+.shop .sh { font-size: 13u; opacity: .55; text-align: center; }
+.hud-card .st { font-size: 13u; font-weight: 800; letter-spacing: .1em; color: #ff6a5a; margin-top: 3u; min-height: 0; }
 .hud-card .st:empty { display: none; }
-.downmark { position: absolute; transform: translate(-50%, -100%); text-align: center; pointer-events: none; }
-.downmark b { display: block; font-size: 16px; font-weight: 800; color: #ff5a4a; text-shadow: 0 0 8px rgba(255,40,20,.8); animation: downpulse .8s ease-in-out infinite; }
-.downmark span { display: block; width: 56px; height: 5px; margin: 3px auto 0; background: rgba(0,0,0,.6); border-radius: 3px; overflow: hidden; }
+/* Мітки над персонажами стоять у (0,0) і їздять через transform: без перерахунку розкладки щокадру. */
+.downmark, .pingmark, .over, .arrow, .pmark { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+.downmark { text-align: center; }
+.downmark b { display: block; font-size: 18u; font-weight: 800; color: #ff5a4a; text-shadow: 0 0 8u rgba(255,40,20,.8); animation: downpulse .8s ease-in-out infinite; }
+.downmark span { display: block; width: 56u; height: 5u; margin: 3u auto 0; background: rgba(0,0,0,.6); border-radius: 3u; overflow: hidden; }
 .downmark i { display: block; height: 100%; width: 0; background: #6aff8a; }
-.downmark.rescuing b { color: #6aff8a; text-shadow: 0 0 8px rgba(60,255,120,.8); animation: none; }
+.downmark.rescuing b { color: #6aff8a; text-shadow: 0 0 8u rgba(60,255,120,.8); animation: none; }
 @keyframes downpulse { 50% { opacity: .5; } }
-.pingmark { position: absolute; transform: translate(-50%, -100%); padding: 4px 12px; border-radius: 99px; font-size: 16px; font-weight: 800;
-  letter-spacing: .08em; color: #0a0c12; background: var(--c, #fff); box-shadow: 0 0 18px var(--c, #fff); display: none; animation: pingpulse .5s ease-in-out infinite; }
-@keyframes pingpulse { 50% { transform: translate(-50%, -100%) scale(1.18); } }
-.over { position: absolute; width: 46px; height: 5px; margin-left: -23px; background: rgba(0,0,0,.55); border-radius: 3px; overflow: hidden; }
+.pingmark { display: none; }
+.pingmark b { display: block; padding: 4u 12u; border-radius: 99u; font-size: 16u; font-weight: 800; white-space: nowrap;
+  letter-spacing: .08em; color: #0a0c12; background: var(--c, #fff); box-shadow: 0 0 18u var(--c, #fff); animation: pingpulse .5s ease-in-out infinite; }
+@keyframes pingpulse { 50% { transform: scale(1.18); } }
+.over { width: 46u; height: 5u; background: rgba(0,0,0,.55); border-radius: 3u; overflow: hidden; }
 .over > i { display: block; height: 100%; }
-.announce { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 46px; font-weight: 800; letter-spacing: .12em;
-  text-transform: uppercase; color: #ffaa22; text-shadow: 0 0 24px rgba(255,90,20,.6); opacity: 0; transition: opacity .25s; }
-.announce small { display: block; font-size: 18px; letter-spacing: .1em; color: #e8ecf4; opacity: .8; margin-top: 6px; }
-.arrow { position: absolute; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 14px solid #ff2a3a;
-  margin: -7px 0 0 -7px; opacity: .85; filter: drop-shadow(0 0 4px rgba(255,80,20,.8)); }
+.announce { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 46u; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: #ffaa22; text-shadow: 0 0 24u rgba(255,90,20,.6); opacity: 0; transition: opacity .25s; }
+.announce small { display: block; font-size: 20u; letter-spacing: .1em; color: #e8ecf4; opacity: .85; margin-top: 6u; }
+.arrow { width: 0; height: 0; border-left: 7u solid transparent; border-right: 7u solid transparent; border-bottom: 14u solid #ff2a3a;
+  margin: -7u 0 0 -7u; opacity: .85; filter: drop-shadow(0 0 4u rgba(255,80,20,.8)); }
+/* Гравець поза кадром: кружок «P2» кольору класу на краю екрана зі стрілкою в його бік; упалий — пульсує. */
+.pmark { width: 44u; height: 44u; margin: -22u 0 0 -22u; display: none; z-index: 2; }
+.pmark b { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: rgba(8,10,16,.88); border: 3u solid var(--c, #fff); color: var(--c, #fff); font-size: 16u; font-weight: 800;
+  box-shadow: 0 0 10u var(--c, #fff); }
+.pmark i { position: absolute; inset: 0; }
+.pmark i::before { content: ''; position: absolute; left: 50%; top: -14u; margin-left: -9u; border-left: 9u solid transparent;
+  border-right: 9u solid transparent; border-bottom: 12u solid var(--c, #fff); }
+.pmark.down b { animation: pmarkdown .7s ease-in-out infinite; }
+@keyframes pmarkdown { 50% { transform: scale(1.22); background: rgba(150,16,24,.9); box-shadow: 0 0 20u #ff3a2a; } }
 .pause { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: center;
   background: rgba(6, 9, 18, .62); backdrop-filter: blur(3px); text-align: center; }
 .pause.on { display: flex; }
-.pause .pt { font-size: 64px; font-weight: 800; letter-spacing: .2em; }
-.pause .ps { font-size: 20px; opacity: .85; margin-top: 10px; letter-spacing: .06em; }
-.pause .ph { font-size: 14px; opacity: .55; margin-top: 26px; letter-spacing: .06em; }
+.pause .pt { font-size: 64u; font-weight: 800; letter-spacing: .2em; }
+.pause .ps { font-size: 20u; opacity: .85; margin-top: 10u; letter-spacing: .06em; }
+.pause .ph { font-size: 15u; opacity: .6; margin-top: 26u; letter-spacing: .06em; }
 .pause.count { background: transparent; backdrop-filter: none; }
-.pause.count .pt { font-size: 120px; letter-spacing: 0; text-shadow: 0 0 30px rgba(0,0,0,.6); }
-.drops { position: absolute; top: 96px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.drops div { background: rgba(10, 14, 26, .75); border: 1px solid rgba(255,255,255,.15); border-radius: 8px; padding: 6px 14px;
-  font-size: 15px; letter-spacing: .04em; }
+.pause.count .pt { font-size: 120u; letter-spacing: 0; text-shadow: 0 0 30u rgba(0,0,0,.6); }
+.drops { position: absolute; top: 100u; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6u; }
+.drops div { background: rgba(10, 14, 26, .75); border: 1px solid rgba(255,255,255,.15); border-radius: 8u; padding: 6u 14u;
+  font-size: 16u; letter-spacing: .04em; }
 .drops b { color: var(--c, #fff); }
-.maptip { position: absolute; top: 118px; left: 50%; transform: translateX(-50%); max-width: 640px; text-align: center;
-  background: rgba(10,14,26,.78); border: 1px solid rgba(255,204,64,.45); border-radius: 10px; padding: 8px 16px;
-  font-size: 15px; line-height: 1.4; opacity: 0; transition: opacity .6s; }
+.maptip { position: absolute; top: 124u; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640u, 92vw);
+  text-align: center; background: rgba(10,14,26,.78); border: 1px solid rgba(255,204,64,.45); border-radius: 10u; padding: 8u 16u;
+  font-size: 16u; line-height: 1.4; opacity: 0; transition: opacity .6s; }
 .maptip.on { opacity: 1; }
-.maptip b { color: #ffcc40; margin-right: 6px; }
-.hint { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .55; transition: opacity 1s; }
-`;
+.maptip b { color: #ffcc40; margin-right: 6u; }
+/* Підказка керування: між нижніми картками, щоб не лягала на них у вузькому вікні. */
+.hud-hint { position: absolute; bottom: 14u; left: 328u; right: 328u; text-align: center; font-size: 14u; opacity: .55; transition: opacity 1s; }
+`.replace(/(-?\d*\.?\d+)u\b/g, 'calc($1 * var(--u))');
 
-const CORNERS: Partial<CSSStyleDeclaration>[] = [
-  { left: '14px', top: '14px' },
-  { right: '14px', top: '14px' },
-  { left: '14px', bottom: '14px' },
-  { right: '14px', bottom: '14px' },
-];
+/** Верхні картки (P1, P2) стоять у кутах; нижні (P3, P4) — у рядку .hud-brow під панеллю покращень. */
+const TOP_SIDES = ['left', 'right'] as const;
 const MAX_ARROWS = 10;
 /** Частка здоров'я, нижче якої картка гравця б'є тривогу. */
 const LOW_HP = 0.3;
@@ -136,6 +194,9 @@ export class Hud {
   private readonly overs: { el: HTMLDivElement; fill: HTMLElement }[] = [];
   private readonly downs: { el: HTMLDivElement; text: HTMLElement; bar: HTMLElement }[] = [];
   private readonly arrows: HTMLDivElement[] = [];
+  private readonly pmarks: { el: HTMLDivElement; arrow: HTMLElement }[] = [];
+  private readonly bottom = document.createElement('div');
+  private readonly bottomRow = document.createElement('div');
   private announceT = 0;
   private readonly pings: { el: HTMLDivElement; t: number }[] = [];
   private readonly tipEl = document.createElement('div');
@@ -161,18 +222,21 @@ export class Hud {
     this.root.className = 'hud';
     this.top.className = 'hud-top';
     this.announceEl.className = 'announce';
-    this.hint.className = 'hint';
+    this.hint.className = 'hud-hint';
     this.hint.textContent = t.controlsHint;
     this.shop.className = 'shop';
     this.pauseEl.className = 'pause';
     this.dropsEl.className = 'drops';
     this.tipEl.className = 'maptip';
+    this.bottom.className = 'hud-bottom';
+    this.bottomRow.className = 'hud-brow';
+    this.bottom.append(this.shop, this.bottomRow);
     this.root.append(
       this.tipEl,
       this.top,
       this.announceEl,
       this.hint,
-      this.shop,
+      this.bottom,
       this.dropsEl,
       this.pauseEl,
     );
@@ -180,9 +244,15 @@ export class Hud {
       const color = hexCss(classColor(p.classId));
       const el = document.createElement('div');
       el.className = 'hud-card';
-      Object.assign(el.style, CORNERS[p.slot % 4], { borderColor: color });
+      el.style.borderColor = color;
+      const corner = p.slot % 4;
+      const side = TOP_SIDES[corner % 2]!;
+      if (corner < 2) {
+        el.style[side] = 'calc(14 * var(--u))';
+        el.style.top = 'calc(14 * var(--u))';
+      } else if (side === 'right') el.classList.add('r');
       el.innerHTML = `${portrait(color)}<div class="row"><span class="cls"><span style="opacity:.6">P${p.slot + 1}</span> <span style="color:${color}">${t.className[p.classId]}</span></span><span class="parts">⚙ 0</span></div><div class="bar"><i style="background:${color};width:100%"></i></div><div class="ab"><i style="background:${color}"></i></div><div class="st"></div>`;
-      this.root.appendChild(el);
+      (corner < 2 ? this.root : this.bottomRow).appendChild(el);
       this.cards.push({
         el,
         hp: el.querySelector('.bar > i')!,
@@ -200,7 +270,8 @@ export class Hud {
       const ping = document.createElement('div');
       ping.className = 'pingmark';
       ping.style.setProperty('--c', color);
-      ping.textContent = `P${p.slot + 1} · ${t.pingHere}`;
+      // Пульсує внутрішній елемент: transform зовнішнього зайнятий позицією.
+      ping.innerHTML = `<b>P${p.slot + 1} · ${t.pingHere}</b>`;
       this.root.appendChild(ping);
       this.pings.push({ el: ping, t: 0 });
       const down = document.createElement('div');
@@ -209,6 +280,12 @@ export class Hud {
       down.style.display = 'none';
       this.root.appendChild(down);
       this.downs.push({ el: down, text: down.querySelector('b')!, bar: down.querySelector('i')! });
+      const pm = document.createElement('div');
+      pm.className = 'pmark';
+      pm.style.setProperty('--c', color);
+      pm.innerHTML = `<i></i><b>P${p.slot + 1}</b>`;
+      this.root.appendChild(pm);
+      this.pmarks.push({ el: pm, arrow: pm.querySelector('i')! });
     }
     for (let i = 0; i < MAX_ARROWS; i++) {
       const a = document.createElement('div');
@@ -267,7 +344,7 @@ export class Hud {
     const flashing = [...this.shop.querySelectorAll('.col.flash')].map(
       (c) => (c as HTMLElement).dataset.slot,
     );
-    this.shop.innerHTML = `<div class="ttl">${t.shopTitle(Math.ceil(s.wave.timer / TICKS_PER_SEC))}</div><div class="cols">${cols}</div><div class="hint">${t.shopHint}</div>`;
+    this.shop.innerHTML = `<div class="ttl">${t.shopTitle(Math.ceil(s.wave.timer / TICKS_PER_SEC))}</div><div class="cols">${cols}</div><div class="sh">${t.shopHint}</div>`;
     for (const slot of flashing)
       this.shop.querySelector(`.col[data-slot="${slot}"]`)?.classList.add('flash');
   }
@@ -317,7 +394,11 @@ export class Hud {
     this.announceT = seconds;
   }
 
-  update(game: Game, camera: THREE.Camera, dt: number): void {
+  /**
+   * alpha — частка тіка між останніми двома кроками симуляції: мітки над гравцями беруть ту саму
+   * інтерпольовану позицію, що й моделі (render/players.ts), інакше тремтять на 50/120 Гц.
+   */
+  update(game: Game, camera: THREE.Camera, dt: number, alpha = 1): void {
     const s = game.state;
     const w = s.wave;
     const def = game.config.waves[w.index];
@@ -373,6 +454,15 @@ export class Hud {
 
     const W = window.innerWidth;
     const H = window.innerHeight;
+    const u = uiScale(W, H);
+    // Камеру щойно посунули, а її матриці оновить лише рендер: без цього мітки відстають на кадр.
+    camera.updateMatrixWorld();
+    const v = this.v;
+    /** Точка світу → пікселі екрана; результат лишається у v (z > 1 — за камерою). */
+    const project = (x: number, h: number, y: number): string => {
+      v.set(toX(x), h, toZ(y)).project(camera);
+      return `translate3d(${(((v.x + 1) / 2) * W).toFixed(2)}px,${(((1 - v.y) / 2) * H).toFixed(2)}px,0)`;
+    };
     for (const p of s.players) {
       const c = this.cards[p.slot]!;
       c.hp.style.width = `${(p.hp / p.maxHp) * 100}%`;
@@ -399,18 +489,17 @@ export class Hud {
           ? t.downFor(Math.ceil(p.bleedT / TICKS_PER_SEC))
           : '';
       if (c.status.textContent !== status) c.status.textContent = status;
+      // Позиція між тіками — та сама, що в моделі гравця.
+      const ix = p.px + (p.x - p.px) * alpha;
+      const iy = p.py + (p.y - p.py) * alpha;
       const o = this.overs[p.slot]!;
-      this.v.set(toX(p.x), 2.4, toZ(p.y)).project(camera);
-      o.el.style.left = `${((this.v.x + 1) / 2) * W}px`;
-      o.el.style.top = `${((1 - this.v.y) / 2) * H}px`;
+      o.el.style.transform = `${project(ix, 2.4, iy)} translate(-50%, 0)`;
       o.fill.style.width = `${(p.hp / p.maxHp) * 100}%`;
       o.el.style.display = p.down ? 'none' : 'block';
       const pg = this.pings[p.slot]!;
       if (pg.t > 0) {
         pg.t -= dt;
-        this.v.set(toX(p.x), 3.3, toZ(p.y)).project(camera);
-        pg.el.style.left = `${((this.v.x + 1) / 2) * W}px`;
-        pg.el.style.top = `${((1 - this.v.y) / 2) * H}px`;
+        pg.el.style.transform = `${project(ix, 3.3, iy)} translate(-50%, -100%)`;
       }
       pg.el.style.display = pg.t > 0 ? 'block' : 'none';
       // Над упалим: відлік і прогрес підйому, якщо хтось піднімає.
@@ -418,40 +507,35 @@ export class Hud {
       const showDown = p.down && !p.out;
       dn.el.style.display = showDown ? 'block' : 'none';
       if (showDown) {
-        this.v.set(toX(p.x), 1.6, toZ(p.y)).project(camera);
-        dn.el.style.left = `${((this.v.x + 1) / 2) * W}px`;
-        dn.el.style.top = `${((1 - this.v.y) / 2) * H}px`;
+        dn.el.style.transform = `${project(ix, 1.6, iy)} translate(-50%, -100%)`;
         const rescuer = s.players.find((q) => q.reviving === p.slot);
         const prog = rescuer ? rescuer.reviveT / (REVIVE.hold * TICKS_PER_SEC) : 0;
         dn.text.textContent = `✚ ${Math.ceil(p.bleedT / TICKS_PER_SEC)}`;
         dn.bar.style.width = `${prog * 100}%`;
         dn.el.classList.toggle('rescuing', !!rescuer);
       }
+      // Камера не віддаляється безмежно: хто не вліз у кадр (живий чи впалий) — тому мітка на краю.
+      const pm = this.pmarks[p.slot]!;
+      project(ix, 1.2, iy);
+      const edge = p.out ? null : edgeMarker(v.x, v.y, v.z > 1, W, H, 40 * u);
+      pm.el.style.display = edge ? 'block' : 'none';
+      if (edge) {
+        pm.el.style.transform = `translate3d(${edge.x.toFixed(2)}px,${edge.y.toFixed(2)}px,0)`;
+        pm.arrow.style.transform = `rotate(${edge.angle.toFixed(3)}rad)`;
+        pm.el.classList.toggle('down', p.down);
+      }
     }
 
     // Стрілки на краях екрана до ворогів поза кадром.
     let n = 0;
-    const margin = 28;
     for (const e of s.enemies) {
       if (!e.alive || n >= MAX_ARROWS) continue;
-      this.v.set(toX(e.x), 0.8, toZ(e.y)).project(camera);
-      let sx = this.v.x;
-      let sy = this.v.y;
-      if (this.v.z <= 1 && Math.abs(sx) <= 1 && Math.abs(sy) <= 1) continue;
-      if (this.v.z > 1) {
-        sx = -sx;
-        sy = -sy;
-      }
-      const m = Math.max(Math.abs(sx), Math.abs(sy)) || 1;
-      sx /= m;
-      sy /= m;
-      const px = Math.min(W - margin, Math.max(margin, ((sx + 1) / 2) * W));
-      const py = Math.min(H - margin, Math.max(margin, ((1 - sy) / 2) * H));
+      v.set(toX(e.x), 0.8, toZ(e.y)).project(camera);
+      const edge = edgeMarker(v.x, v.y, v.z > 1, W, H, 28 * u);
+      if (!edge) continue;
       const a = this.arrows[n++]!;
       a.style.display = 'block';
-      a.style.left = `${px}px`;
-      a.style.top = `${py}px`;
-      a.style.transform = `rotate(${Math.atan2(sx, sy)}rad)`;
+      a.style.transform = `translate3d(${edge.x.toFixed(1)}px,${edge.y.toFixed(1)}px,0) rotate(${edge.angle.toFixed(3)}rad)`;
     }
     for (let i = n; i < MAX_ARROWS; i++) this.arrows[i]!.style.display = 'none';
 

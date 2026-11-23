@@ -4,16 +4,17 @@
  */
 const css = `
 .help { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
-  background: rgba(4,6,12,.82); backdrop-filter: blur(6px); font-family: 'Inter', system-ui, sans-serif; color: #e8ecf4; }
+  background: rgba(4,6,12,.82); backdrop-filter: blur(calc(6 * var(--u))); font-family: 'Inter', system-ui, sans-serif; color: #e8ecf4; }
 .help.on { display: flex; }
-.help .box { width: min(980px, 92vw); max-height: 90vh; overflow: auto; background: rgba(14,18,30,.96);
-  border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 26px 32px; }
-.help h2 { margin: 0 0 14px; font-size: 26px; letter-spacing: .04em; }
-.help .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 34px; }
-.help h3 { margin: 0 0 4px; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: #ffcc40; }
-.help p { margin: 0; font-size: 15px; line-height: 1.5; opacity: .92; }
-.help .cls b { display: inline-block; min-width: 96px; }
-.help .foot { margin-top: 16px; font-size: 13px; opacity: .55; text-align: center; }
+.help .box { width: min(calc(980 * var(--u)), 92vw); max-height: 90vh; overflow: auto; background: rgba(14,18,30,.96);
+  border: 1px solid rgba(255,255,255,.14); border-radius: calc(16 * var(--u)); padding: calc(26 * var(--u)) calc(32 * var(--u)); }
+.help h2 { margin: 0 0 calc(14 * var(--u)); font-size: calc(26 * var(--u)); letter-spacing: .04em; }
+.help .grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(14 * var(--u)) calc(34 * var(--u)); }
+.help h3 { margin: 0 0 calc(4 * var(--u)); font-size: calc(14 * var(--u)); letter-spacing: .12em; text-transform: uppercase; color: #ffcc40; }
+.help p { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.5; opacity: .92; }
+.help .cls b { display: inline-block; min-width: calc(96 * var(--u)); }
+.help .foot { margin-top: calc(16 * var(--u)); font-size: calc(13 * var(--u)); opacity: .55; text-align: center; }
+/* Кнопка лишається в px: поруч стоїть така сама кнопка діагностики (diagView.ts). */
 .helpbtn { position: fixed; right: 18px; bottom: 16px; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
   border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; }
 `;

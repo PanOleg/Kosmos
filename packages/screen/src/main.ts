@@ -839,7 +839,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
   (scene.fog as THREE.FogExp2).density = fogBase * (1 + 5 * stormK);
   cam.update(m.camPoints, live, dt, time);
   m.enemyR.updateBars(g.state.enemies, alpha, cam.camera);
-  m.hud.update(g, cam.camera, dt);
+  m.hud.update(g, cam.camera, dt, alpha);
   m.hud.setPause(lobby.pause, lobby.resumeIn(), m.results ? [] : lobby.dropped(), g);
 }
 
