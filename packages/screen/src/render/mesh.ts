@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { shared } from './dispose';
 
 /**
  * Модель з примітивів, злита в одну геометрію з вершинними кольорами: один draw call.
@@ -49,11 +50,12 @@ export function merge(parts: Part[]): THREE.BufferGeometry {
   return mergeGeometries(geos)!;
 }
 
-export const BOX = new THREE.BoxGeometry(1, 1, 1);
-export const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
-export const SPHERE = new THREE.SphereGeometry(0.5, 12, 8);
-export const CONE4 = new THREE.ConeGeometry(0.5, 1, 4);
-export const CONE = new THREE.ConeGeometry(0.5, 1, 8);
+// Заготовки на всю сесію: наприкінці матчу не звільняються (render/dispose.ts).
+export const BOX = shared(new THREE.BoxGeometry(1, 1, 1));
+export const CYL = shared(new THREE.CylinderGeometry(0.5, 0.5, 1, 10));
+export const SPHERE = shared(new THREE.SphereGeometry(0.5, 12, 8));
+export const CONE4 = shared(new THREE.ConeGeometry(0.5, 1, 4));
+export const CONE = shared(new THREE.ConeGeometry(0.5, 1, 8));
 
 const UP = new THREE.Vector3(0, 1, 0);
 

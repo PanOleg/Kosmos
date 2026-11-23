@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { discard } from './dispose';
 
 /**
  * Пул частинок на одному InstancedMesh: структура масивів, без алокацій після створення.
@@ -154,5 +155,10 @@ export class ParticleSystem {
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
     ic.needsUpdate = true;
+  }
+
+  /** Кінець матчу: знімає меш зі сцени й звільняє його буфери. */
+  dispose(): void {
+    discard([this.mesh]);
   }
 }

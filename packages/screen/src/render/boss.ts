@@ -12,6 +12,7 @@ import {
 import { PALETTE } from './palette';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { toX, toZ } from './coords';
+import { discard } from './dispose';
 
 const P = PALETTE;
 const RUST = 0x5a3a30;
@@ -450,6 +451,7 @@ export class BossRenderer {
   private readonly m4 = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
+  private readonly v2 = new THREE.Vector3();
   private readonly s = new THREE.Vector3(1, 1, 1);
   private dark = 0;
   private flash = 0;
@@ -458,7 +460,7 @@ export class BossRenderer {
   private lastPhase = 0;
 
   constructor(
-    private readonly scene: THREE.Scene,
+    scene: THREE.Scene,
     private readonly map: MapDef,
   ) {
     // Станція лишає Ядро-машину; на решті карт головний бос — звір цієї карти.
@@ -748,7 +750,7 @@ export class BossRenderer {
       const k = Math.min(1, boss.attackT / (CORE.laserAim * 60));
       this.v.set(toX(e.x), 6.3, toZ(e.y));
       this.laser.position.copy(this.v);
-      const tgt = new THREE.Vector3(toX(boss.tx), 0.9, toZ(boss.ty));
+      const tgt = this.v2.set(toX(boss.tx), 0.9, toZ(boss.ty));
       this.laser.lookAt(tgt);
       this.laser.scale.set(1 + k, 1 + k, this.v.distanceTo(tgt));
       (this.laser.material as THREE.MeshBasicMaterial).opacity =
@@ -756,8 +758,10 @@ export class BossRenderer {
     }
   }
 
+  /** Кінець матчу: знімає все зі сцени й звільняє геометрії тіла (зливаються на кожен матч),
+   * матеріали, буфер потоку повітря й карти тіней світильників. */
   dispose(): void {
-    this.scene.remove(this.root, this.zone, this.zoneFill, this.laser, this.lockBeacon);
-    this.scene.remove(this.lockLight, this.streaks, ...this.beams, ...this.torches);
+    discard([this.root, this.zone, this.zoneFill, this.laser, this.lockBeacon]);
+    discard([this.lockLight, this.streaks, ...this.beams, ...this.torches]);
   }
 }

@@ -7,6 +7,7 @@ import { ParticleSystem } from './particles';
 import { PALETTE, classColor } from './palette';
 import type { PlayerView } from './players';
 import { toX, toZ } from './coords';
+import { discard } from './dispose';
 
 /** Сила ефектів в одному місці — найшвидший спосіб крутити відчуття. */
 const FEEL = {
@@ -30,6 +31,8 @@ export class FxDirector {
   hitStop = 0;
   private readonly vignette: HTMLDivElement;
   private vignetteA = 0;
+  /** Що зараз записано в стиль: DOM не чіпаємо, поки значення не змінилось. */
+  private vignetteShown = '0';
   private readonly dashTrail: number[] = [0, 0, 0, 0];
   private readonly flashLight: THREE.PointLight;
   private flashT = 0;
@@ -361,13 +364,20 @@ export class FxDirector {
 
   destroy(): void {
     this.vignette.remove();
+    this.sparks.dispose();
+    this.debris.dispose();
+    discard([this.flashLight]);
   }
 
   update(game: Game, dt: number): void {
     this.sparks.update(dt);
     this.debris.update(dt);
     this.vignetteA = Math.max(0, this.vignetteA - dt * 2.2);
-    this.vignette.style.opacity = this.vignetteA.toFixed(3);
+    const shown = this.vignetteA.toFixed(3);
+    if (shown !== this.vignetteShown) {
+      this.vignetteShown = shown;
+      this.vignette.style.opacity = shown;
+    }
     this.flashT = Math.max(0, this.flashT - dt);
     this.flashLight.intensity = this.flashT > 0 ? 60 * (this.flashT / 0.12) : 0;
     // Шлейф ривка: «привиди» кольору гравця вздовж шляху.

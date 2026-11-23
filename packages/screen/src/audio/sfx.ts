@@ -1,6 +1,9 @@
+import { VoiceLimiter, type VoiceKind } from './voices';
+
 /**
  * Синтезовані звуки на Web Audio. Контекст створюється на першому жесті користувача
  * (вимога браузерів, особливо iOS). Кожен звук — короткоживучі вузли, GC їх прибирає.
+ * Масові звуки бою (влучання, смерті, вибухи, постріли ворогів) обмежені за типом — voices.ts.
  */
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -10,6 +13,7 @@ export class Sfx {
   private fxOn = true;
   private noise!: AudioBuffer;
   private lastShot = new Map<number, number>();
+  private readonly voices = new VoiceLimiter();
   /** Тема карти: у пустелі сигнал хвилі — ріг, шлюзи боса — піщані пориви (п. 50). */
   theme: 'station' | 'desert' = 'station';
 
@@ -63,6 +67,14 @@ export class Sfx {
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  /**
+   * Масовий звук: множник гучності 0..1 або 0 — пропустити (надто часто чи забагато голосів
+   * цього типу). Без контексту звуку однаково не буде — нічого не займаємо.
+   */
+  private voice(kind: VoiceKind): number {
+    return this.ctx ? this.voices.admit(kind, this.ctx.currentTime) : 0;
   }
 
   private env(g: GainNode, t: number, peak: number, attack: number, decay: number): void {
@@ -136,17 +148,21 @@ export class Sfx {
   }
 
   hit(pan: number): void {
-    this.burst('bandpass', 2400, 900, 3, 0.04, 0.22, pan);
+    const k = this.voice('hit');
+    if (k) this.burst('bandpass', 2400, 900, 3, 0.04, 0.22 * k, pan);
   }
 
   kill(pan: number): void {
-    this.tone('sine', 160, 40, 0.22, 0.5, pan);
-    this.burst('lowpass', 2500, 120, 0.8, 0.25, 0.45, pan);
-    this.tone('square', 520, 260, 0.06, 0.08, pan);
+    const k = this.voice('kill');
+    if (!k) return;
+    this.tone('sine', 160, 40, 0.22, 0.5 * k, pan);
+    this.burst('lowpass', 2500, 120, 0.8, 0.25, 0.45 * k, pan);
+    this.tone('square', 520, 260, 0.06, 0.08 * k, pan);
   }
 
   wallImpact(pan: number): void {
-    this.burst('bandpass', 3200, 2000, 5, 0.025, 0.05, pan);
+    const k = this.voice('wallImpact');
+    if (k) this.burst('bandpass', 3200, 2000, 5, 0.025, 0.05 * k, pan);
   }
 
   dash(): void {
@@ -154,16 +170,20 @@ export class Sfx {
   }
 
   windup(pan: number): void {
-    this.tone('sawtooth', 220, 660, 0.3, 0.07, pan);
+    const k = this.voice('windup');
+    if (k) this.tone('sawtooth', 220, 660, 0.3, 0.07 * k, pan);
   }
 
   enemyAttack(pan: number): void {
-    this.burst('bandpass', 900, 300, 2, 0.08, 0.2, pan);
+    const k = this.voice('enemyAttack');
+    if (k) this.burst('bandpass', 900, 300, 2, 0.08, 0.2 * k, pan);
   }
 
   enemyShot(pan: number): void {
-    this.tone('sawtooth', 300, 120, 0.12, 0.12, pan);
-    this.burst('bandpass', 1500, 500, 2, 0.1, 0.18, pan);
+    const k = this.voice('enemyShot');
+    if (!k) return;
+    this.tone('sawtooth', 300, 120, 0.12, 0.12 * k, pan);
+    this.burst('bandpass', 1500, 500, 2, 0.1, 0.18 * k, pan);
   }
 
   playerHit(): void {
@@ -200,8 +220,10 @@ export class Sfx {
   }
 
   explosion(pan: number): void {
-    this.tone('sine', 120, 30, 0.6, 0.7, pan);
-    this.burst('lowpass', 3000, 80, 0.7, 0.7, 0.7, pan);
+    const k = this.voice('explosion');
+    if (!k) return;
+    this.tone('sine', 120, 30, 0.6, 0.7 * k, pan);
+    this.burst('lowpass', 3000, 80, 0.7, 0.7, 0.7 * k, pan);
   }
 
   rocketLaunch(pan: number): void {
@@ -209,8 +231,10 @@ export class Sfx {
   }
 
   weakHit(pan: number): void {
-    this.tone('square', 1200, 600, 0.08, 0.12, pan);
-    this.burst('bandpass', 3000, 1200, 2, 0.06, 0.25, pan);
+    const k = this.voice('weakHit');
+    if (!k) return;
+    this.tone('square', 1200, 600, 0.08, 0.12 * k, pan);
+    this.burst('bandpass', 3000, 1200, 2, 0.06, 0.25 * k, pan);
   }
 
   spiderJump(pan: number): void {
@@ -222,7 +246,8 @@ export class Sfx {
   }
 
   ricochet(pan: number): void {
-    this.tone('triangle', 2400, 1800, 0.08, 0.1, pan);
+    const k = this.voice('ricochet');
+    if (k) this.tone('triangle', 2400, 1800, 0.08, 0.1 * k, pan);
   }
 
   /** Камікадзе зводиться: висхідний вереск — «зараз пікірую». */
