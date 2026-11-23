@@ -83,6 +83,7 @@ const uk = {
   audioName: { music: 'Музика', sfx: 'Звуки', voice: 'Озвучка' } as Record<string, string>,
   audioOn: 'увімкнено',
   audioOff: 'вимкнено',
+  audioHint: 'Натисніть будь-яку клавішу або торкніться екрана, щоб увімкнути звук',
   mapName: { station: 'Станція', desert: 'Пустеля', ice: 'Крига', forest: 'Ліс' } as Record<
     string,
     string

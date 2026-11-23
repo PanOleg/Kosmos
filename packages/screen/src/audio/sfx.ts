@@ -42,6 +42,11 @@ export class Sfx {
     return this.ctx ? { ctx: this.ctx, out: this.out } : null;
   }
 
+  /** Чи звук справді грає: false — ще не було жесту на екрані або браузер призупинив контекст. */
+  get running(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
   constructor() {
     const unlock = () => this.ensure();
     for (const ev of ['keydown', 'pointerdown', 'touchstart'])
