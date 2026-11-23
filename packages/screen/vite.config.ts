@@ -74,8 +74,26 @@ function lanAddress(): string {
 
 const controllerHttp = process.env.CONTROLLER_HTTP === '1';
 
+/**
+ * Бібліотеки — окремими файлами: вони змінюються рідко, тож після оновлення гри браузер бере
+ * з кешу three і peerjs, а заново тягне лише код гри.
+ */
+function vendorChunk(id: string): string | undefined {
+  if (!id.includes('/node_modules/')) return undefined;
+  if (/\/node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?three\//.test(id)) return 'three';
+  if (
+    /\/node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?(peerjs|peerjs-js-binarypack|webrtc-adapter|sdp|eventemitter3)\//.test(
+      id,
+    )
+  )
+    return 'peerjs';
+  return undefined;
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [voiceRecorder()],
+  // three не ділиться на частини й важить ~720 кБ — це очікувано.
+  build: { chunkSizeWarningLimit: 800, rollupOptions: { output: { manualChunks: vendorChunk } } },
   server: {
     host: true,
     port: 5173,
