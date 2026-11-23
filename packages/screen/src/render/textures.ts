@@ -89,27 +89,50 @@ export function floorTiles(): THREE.CanvasTexture {
 }
 
 /**
- * Карта шорсткості всієї арени: калюжі й мокрі смуги дзеркальні (темне = гладке).
- * Саме в них відбиваються червоні лампи, як на макеті hud.jpg.
+ * Калюжі арени: один і той самий розклад (сід 11) для карти шорсткості й для маски відблисків,
+ * щоб світлі плями лягали точно в калюжі. Координати — у полі 512×512 на всю арену.
  */
-export function floorWetness(): THREE.CanvasTexture {
-  const [c, x] = canvas(512, 512);
+function puddles(x: CanvasRenderingContext2D, core: string, mid: string, edge: string): void {
   const r = rng(11);
-  x.fillStyle = 'rgb(150,150,150)';
-  x.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 70; i++) {
     const px = r() * 512;
     const py = r() * 512;
     const rad = 6 + r() * 26;
     const g = x.createRadialGradient(px, py, 0, px, py, rad);
-    g.addColorStop(0, 'rgba(20,20,20,0.95)');
-    g.addColorStop(0.7, 'rgba(40,40,40,0.6)');
-    g.addColorStop(1, 'rgba(150,150,150,0)');
+    g.addColorStop(0, core);
+    g.addColorStop(0.7, mid);
+    g.addColorStop(1, edge);
     x.fillStyle = g;
     x.beginPath();
     x.ellipse(px, py, rad * (1 + r()), rad, r() * Math.PI, 0, Math.PI * 2);
     x.fill();
   }
+}
+
+/**
+ * Карта шорсткості всієї арени: калюжі й мокрі смуги дзеркальні (темне = гладке).
+ * Саме в них відбиваються червоні лампи, як на макеті hud.jpg.
+ */
+export function floorWetness(): THREE.CanvasTexture {
+  const [c, x] = canvas(512, 512);
+  x.fillStyle = 'rgb(150,150,150)';
+  x.fillRect(0, 0, 512, 512);
+  puddles(x, 'rgba(20,20,20,0.95)', 'rgba(40,40,40,0.6)', 'rgba(150,150,150,0)');
+  return texture(c, false);
+}
+
+/**
+ * Маска відблисків мокрої підлоги (decor.ts, floorGlints): біле — калюжа (відблиск на повну),
+ * сіре dry — суха плита (лише слабкий відсвіт). Ті самі UV, що й у floorWetness; вдвічі менша,
+ * бо відблиск м'який.
+ */
+export function floorGlintMask(dry: number): THREE.CanvasTexture {
+  const [c, x] = canvas(256, 256);
+  const d = Math.round(Math.min(1, Math.max(0, dry)) * 255);
+  x.fillStyle = `rgb(${d},${d},${d})`;
+  x.fillRect(0, 0, 256, 256);
+  x.scale(0.5, 0.5);
+  puddles(x, 'rgba(255,255,255,0.95)', 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)');
   return texture(c, false);
 }
 

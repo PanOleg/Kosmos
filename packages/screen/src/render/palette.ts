@@ -36,6 +36,8 @@ export const PALETTE = {
   part: 0x9ff4ff,
   labLight: 0x9fd0ff,
   workLight: 0xffc860,
+  /** Відтінок відблисків на мокрій підлозі за секторами: склад, лабораторія, оранжерея, палуба. */
+  sectorGlint: [0xff3a22, 0x8fc4ff, 0x86e86a, 0xff3a22],
 };
 
 export function classColor(classId: string): number {

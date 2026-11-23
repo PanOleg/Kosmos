@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildDecor } from './decor';
+import { FLOOR_GLINT_NAME, GLINT, buildDecor } from './decor';
 import { contactShadows } from './contact';
 import type { MapDef, Obstacle } from '@horizon/sim';
 import { PALETTE } from './palette';
@@ -45,6 +45,14 @@ export interface ArenaSky {
 /** Пів-сторони ділянки, яку накриває карта тіней навколо точки погляду камери, м. */
 export const SHADOW_HALF = 23;
 const MOON_OFFSET = new THREE.Vector3(-30, 40, 10);
+
+// ---- Ручки для підгонки на око ----
+/** Планета в ілюмінаторі: множник розміру (1 — як було, радіус 48 м). Центр не рухається. */
+const PLANET_SCALE = 1.25;
+/** Частка «дихання» відблисків підлоги разом з аварійними лампами (0 — нерухомі). */
+const GLINT_FLICKER = 0.1;
+/** Скільки відблисків лишається в темряві фази 1 Ядра (лампи-емісиви світять і тоді). */
+const GLINT_DARK = 0.4;
 
 /**
  * Карта тіней ходить за камерою (DECISIONS.md, п. 58): 1024 px на 46 м замість 60–68 м —
@@ -199,6 +207,7 @@ export function buildArena(map: MapDef): ArenaView {
   g.add(stars);
   const planet = makePlanet();
   planet.userData.dynamic = true;
+  planet.scale.setScalar(PLANET_SCALE);
   planet.position.set(-R - 55, -70, 0);
   g.add(planet);
 
@@ -367,8 +376,12 @@ export function buildArena(map: MapDef): ArenaView {
   }
 
   g.add(contactShadows(map, 0.6));
-  // Наповнення відсіків (труби, розмітка, обладнання, трава) — вже злите у три меші.
-  g.add(buildDecor(map));
+  // Наповнення відсіків (труби, розмітка, обладнання, трава, відблиски підлоги) — вже злите
+  // у чотири меші.
+  const decor = buildDecor(map);
+  g.add(decor);
+  const glintMesh = decor.getObjectByName(FLOOR_GLINT_NAME) as THREE.Mesh | undefined;
+  const glintMat = glintMesh ? (glintMesh.material as THREE.MeshBasicMaterial) : null;
 
   // Сотні деталей реквізиту → десятки draw call. Мерехтливі лампи лишаються окремими:
   // їхні матеріали спільні, тож злиття не заважає анімації емісиву.
@@ -402,6 +415,13 @@ export function buildArena(map: MapDef): ArenaView {
       moon.intensity = 1.2 * lit;
       planet.rotation.y = time * 0.01;
       stars.rotation.y = time * 0.002;
+      // Відблиски на мокрій підлозі ледь «дихають» разом з лампами й пригасають у темряві.
+      if (glintMat)
+        glintMat.color.setScalar(
+          GLINT.gain *
+            (1 - GLINT_FLICKER + GLINT_FLICKER * Math.sin(time * 2.1 + 2.2)) *
+            (1 - (1 - GLINT_DARK) * dark),
+        );
       for (const f of flick) {
         // Мерехтіння: повільна хвиля + рідкісні короткі провали.
         const slow = 0.85 + 0.15 * Math.sin(time * 2.1 + f.phase);
