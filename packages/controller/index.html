@@ -10,8 +10,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
+    <!-- «На початковий екран» (iOS) / «Встановити» (Android): пульт на весь екран без рядка
+         адреси. Пульт живе під /controller/ (base у vite.config); у маніфесті шляхи відносні. -->
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Горизонт" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="application-name" content="Горизонт — пульт" />
     <meta name="theme-color" content="#0b1020" />
     <title>Горизонт: пульт</title>
     <style>
@@ -128,13 +135,21 @@
         letter-spacing: 0.06em;
       }
       /* Лобі: вибір класу. */
+      /* Лобі займає всю висоту: заголовок і кнопка — за вмістом, решта — картки. Так на
+         малому телефоні (667×375) п'ять карток із читабельним текстом влазять без прокрутки. */
+      .lobby {
+        justify-content: flex-start;
+        gap: 8px;
+        padding: 8px 0;
+      }
       .classes {
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 8px;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 6px;
         width: 100%;
-        height: 62%;
-        padding: 0 12px;
+        flex: 1;
+        min-height: 0;
+        padding: 0 8px;
       }
       .cls {
         border-radius: 16px;
@@ -142,7 +157,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 4px;
         background: rgba(255, 255, 255, 0.06);
         border: 3px solid transparent;
         transition:
@@ -151,7 +166,8 @@
       }
       .cls {
         overflow: hidden;
-        padding: 4px 2px 8px;
+        min-height: 0;
+        padding: 4px 2px 6px;
       }
       .cls .pt {
         flex: 1;
@@ -165,24 +181,34 @@
       .cls.sel .pt {
         transform: scale(1.08);
       }
+      /* Текст карток — не менше 14 px (читають діти й з малого екрана), на більших росте. */
       .cls .ic {
         font-size: 14px;
       }
       .cls .ab {
-        font-size: 10.5px;
-        line-height: 1.25;
-        opacity: 0.75;
-        padding: 0 6px;
+        font-size: 14px;
+        font-size: clamp(14px, 1.9vw, 18px);
+        line-height: 1.2;
+        opacity: 0.85;
+        padding: 0 3px;
         text-align: center;
+        overflow-wrap: break-word;
       }
       .cls .nm {
         font-weight: 800;
-        font-size: 16px;
-        letter-spacing: 0.04em;
+        font-size: 15px;
+        font-size: clamp(15px, 2.3vw, 22px);
+        letter-spacing: 0.02em;
       }
       .cls .rl {
-        font-size: 12px;
-        opacity: 0.7;
+        font-size: 14px;
+        font-size: clamp(14px, 1.9vw, 18px);
+        line-height: 1.15;
+        opacity: 0.75;
+      }
+      /* Портрет поступається місцем тексту, але не зникає. */
+      .cls .pt {
+        min-height: 44px;
       }
       .cls.sel {
         border-color: #fff;
@@ -201,7 +227,7 @@
         border: 1px solid rgba(255, 255, 255, 0.25);
         background: rgba(0, 0, 0, 0.45);
         color: var(--fg);
-        font-size: 13px;
+        font-size: 14px;
         opacity: 0.75;
       }
       body.diag-btn .diag-open {
@@ -259,12 +285,12 @@
         gap: 14px;
         align-items: center;
         justify-content: center;
-        height: 24%;
+        flex: none;
       }
       .ready {
         min-width: 220px;
         font-size: 22px;
-        padding: 18px 30px;
+        padding: 12px 30px;
         background: rgba(255, 255, 255, 0.18);
       }
       .ready:disabled {
@@ -275,11 +301,16 @@
         color: #08210d;
       }
       /* Матч. */
+      /* Безпечні зони: верхня смужка не лізе під виріз і заокруглені кути. Перший рядок
+         кожної пари — для старих Safari без env()/max(). */
       .top {
         position: absolute;
         left: 0;
+        left: env(safe-area-inset-left);
         right: 0;
+        right: env(safe-area-inset-right);
         top: 0;
+        top: env(safe-area-inset-top);
         height: 44px;
         display: flex;
         align-items: center;
@@ -314,27 +345,37 @@
         top: 0;
         bottom: 0;
       }
+      /* Зона стіка не доходить до фізичного краю: там живуть системні жести (свайп «назад»
+         на iOS, смужка «додому» знизу) і виріз. Дотик у цій мертвій смузі стік не починає. */
       .zone.left {
-        left: 0;
-        width: 50%;
+        left: 12px;
+        left: max(12px, env(safe-area-inset-left));
+        right: 50%;
+        bottom: env(safe-area-inset-bottom);
       }
+      /* Кнопка здібності ловить дотик аж до краю, але сама стоїть у безпечній зоні. */
       .zone.right {
+        left: 50%;
         right: 0;
-        width: 50%;
+        padding-right: env(safe-area-inset-right);
+        padding-bottom: env(safe-area-inset-bottom);
         display: flex;
         align-items: center;
         justify-content: center;
       }
       /* Режим для лівші: рух праворуч, здібність ліворуч (перемикач у меню паузи). */
       body.lefty .zone.left {
-        left: auto;
-        right: 0;
+        left: 50%;
+        right: 12px;
+        right: max(12px, env(safe-area-inset-right));
         border-right: none;
         border-left: 1px dashed rgba(255, 255, 255, 0.14);
       }
       body.lefty .zone.right {
-        right: auto;
         left: 0;
+        right: 50%;
+        padding-right: 0;
+        padding-left: env(safe-area-inset-left);
       }
       .stick-base {
         position: absolute;
@@ -423,7 +464,7 @@
         letter-spacing: 0.2em;
       }
       .ghost span {
-        font-size: 13px;
+        font-size: 14px;
         line-height: 1.4;
         opacity: 0.8;
       }
@@ -618,7 +659,7 @@
         font-variant-numeric: tabular-nums;
       }
       .res-stats span {
-        font-size: 12px;
+        font-size: 14px;
         opacity: 0.7;
         text-transform: uppercase;
         letter-spacing: 0.08em;
@@ -630,7 +671,7 @@
       }
       .res-awards i {
         font-style: normal;
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 700;
         padding: 4px 10px;
         border-radius: 99px;
@@ -662,6 +703,7 @@
         position: absolute;
         left: 50%;
         bottom: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom));
         transform: translateX(-50%);
         max-width: 70%;
         padding: 9px 16px;
@@ -673,6 +715,9 @@
         text-align: center;
         pointer-events: none;
         z-index: 3;
+      }
+      .retry-status {
+        min-height: 1.3em;
       }
       .conn-hint {
         margin-top: 14px;
@@ -731,7 +776,7 @@
         display: none;
       }
       .shop-head {
-        font-size: 13px;
+        font-size: 14px;
         letter-spacing: 0.1em;
         text-transform: uppercase;
         opacity: 0.75;
@@ -825,7 +870,7 @@
       }
       .heal small {
         display: block;
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 600;
         opacity: 0.85;
       }
@@ -846,7 +891,7 @@
         }
       }
       .hp-num {
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 700;
         opacity: 0.85;
         min-width: 3.2em;
@@ -928,7 +973,7 @@
       </div>
     </div>
     <div id="v-lobby" class="view">
-      <div class="center" style="justify-content: space-evenly; padding: 12px 0">
+      <div class="center lobby">
         <div class="muted" id="lobby-title">Оберіть клас</div>
         <div class="classes" id="classes"></div>
         <div class="lobbybar">
@@ -1026,6 +1071,8 @@
       <div class="center">
         <h1>Не вдалося</h1>
         <div id="full-msg" class="muted"></div>
+        <button id="full-retry" class="btn">Спробувати ще</button>
+        <div id="full-status" class="muted retry-status"></div>
       </div>
     </div>
     <div id="paused" class="overlay">

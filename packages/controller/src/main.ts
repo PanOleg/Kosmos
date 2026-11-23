@@ -8,6 +8,7 @@ import {
   encodeInput,
   encodePing,
   type ClassId,
+  type ControllerMessage,
   type PlayerInput,
   type ScreenMessage,
   type ScreenPhase,
@@ -19,9 +20,10 @@ import { ControllerNet } from './net';
 import { LocalNet } from './localNet';
 import type { ClientTransport } from './transport';
 import { Joystick } from './joystick';
+import { InputThrottle, inputSignature } from './inputThrottle';
 import { ClassSelect, CLASS_META } from './classSelect';
 import { diag, onDiag, startUpload, watchPage } from './diag';
-import { blip, hurt, lockPage, onUserGesture, setPlayerColor } from './feedback';
+import { blip, enterFullscreen, hurt, lockPage, onUserGesture, setPlayerColor } from './feedback';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const SEND_HZ = 30;
@@ -34,7 +36,7 @@ const AWARD: Record<string, string> = {
 };
 
 lockPage();
-document.addEventListener('pointerdown', () => void onUserGesture(), { capture: true });
+document.addEventListener('pointerdown', (e) => void onUserGesture(e.target), { capture: true });
 
 type View = 'join' | 'connecting' | 'lobby' | 'match' | 'results' | 'full';
 let view: View | '' = '';
@@ -153,8 +155,7 @@ function run(room: string): void {
   });
   $('ready').addEventListener('click', () => {
     // Повний екран, де браузер дозволяє (Android): адресний рядок не забирає місце в пальців.
-    if (!document.fullscreenElement)
-      void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    void enterFullscreen();
     blip(ready ? 440 : 880, 0.08);
     net.send({ t: 'ready', ready: !ready });
   });
@@ -459,16 +460,62 @@ function run(room: string): void {
     }
   };
 
+  // Відмова екрана (місць немає, матч уже йде) — не глухий кут: пульт сам проситься знову
+  // кожні кілька секунд і показує відлік; кнопка «Спробувати ще» — те саме негайно.
+  // Лінія після відмови лишається відкритою, тож повтор — це ще одне привітання нею ж.
+  const hello = (): ControllerMessage => ({ t: 'hello', v: PROTOCOL_VERSION, token: loadToken() });
+  let fullReason = '';
+  let retryTimer = 0;
+  let retryTries = 0;
+  const stopRetry = () => {
+    window.clearInterval(retryTimer);
+    retryTimer = 0;
+    retryTries = 0;
+  };
+  /** Відлік до наступної спроби; `quiet` — перша секунда лишає напис «Пробую ще раз…». */
+  const scheduleRetry = (quiet = false) => {
+    window.clearInterval(retryTimer);
+    // Перші спроби частіше, далі рідше: матч може тривати довго.
+    let left = retryTries < 5 ? 4 : 10;
+    const tick = () => {
+      if (view !== 'full') return stopRetry();
+      if (left <= 0) return retryNow();
+      $('full-status').textContent = `Наступна спроба через ${left} с`;
+      left--;
+    };
+    retryTimer = window.setInterval(tick, 1000);
+    if (!quiet) tick();
+  };
+  const retryNow = () => {
+    retryTries++;
+    if (net.state === 'open') {
+      $('full-status').textContent = 'Пробую ще раз…';
+      net.send(hello());
+    } else $('full-status').textContent = 'Немає зв’язку з екраном — під’єднуюсь…';
+    // Відповідь «відмова» запустить відлік заново, «прийнято» — зупинить; якщо ж відповідь
+    // загубилась, пульт однаково спробує ще.
+    scheduleRetry(true);
+  };
+  $('full-retry').addEventListener('click', () => {
+    blip(660, 0.06);
+    if (fullReason === 'version') location.reload();
+    else retryNow();
+  });
+
   net.onMessage = (m: ScreenMessage) => {
     switch (m.t) {
       case 'welcome':
         diag.add('пульт', `екран прийняв: гравець ${m.slot + 1}`);
+        stopRetry();
         flushLog();
         slot = m.slot;
         saveToken(m.token);
         break;
-      case 'full':
-        diag.add('пульт', `екран відмовив: ${m.reason}`);
+      case 'full': {
+        // Журнал не засмічуємо: повторні відмови з тієї самої причини не пишемо.
+        if (view !== 'full' || m.reason !== fullReason)
+          diag.add('пульт', `екран відмовив: ${m.reason}`);
+        fullReason = m.reason;
         show('full');
         $('full-msg').textContent =
           m.reason === 'inMatch'
@@ -476,7 +523,14 @@ function run(room: string): void {
             : m.reason === 'version'
               ? 'Оновіть сторінку: версії екрана й пульта різні'
               : 'Усі чотири місця зайняті';
+        // Різні версії повтором не лікуються — лише оновленням сторінки.
+        $('full-retry').textContent = m.reason === 'version' ? 'Оновити сторінку' : 'Спробувати ще';
+        if (m.reason === 'version') {
+          stopRetry();
+          $('full-status').textContent = '';
+        } else scheduleRetry();
         break;
+      }
       case 'lobby': {
         if (m.phase !== phase || !document.querySelector('.view.on')) applyPhase(m.phase);
         if (phase === 'lobby') show('lobby');
@@ -609,19 +663,13 @@ function run(room: string): void {
     }
   };
 
-  net.start(() => ({
-    t: 'hello',
-    v: PROTOCOL_VERSION,
-    token: loadToken(),
-  }));
+  net.start(hello);
 
   // Ввід — повний стан пульта з фіксованою частотою, ненадійним каналом.
   const inp: PlayerInput = { move: { x: 0, y: 0 }, ability: false, dash: false, buy: 0 };
   const packet = new DataView(new ArrayBuffer(INPUT_PACKET_SIZE));
   let seq = 0;
-  let lastSig = NaN;
-  let repeats = 0;
-  let idleTicks = 0;
+  const throttle = new InputThrottle();
   window.setInterval(() => {
     if (net.state !== 'open' || phase !== 'match') return;
     inp.move.x = stick.x;
@@ -635,20 +683,8 @@ function run(room: string): void {
     inp.ability = abilityPressed;
     inp.dash = performance.now() < stick.dashUntil;
     inp.buy = performance.now() < buyUntil ? buyItem : 0;
-    // Трафік (п. 74): незмінний ввід (палець стоїть або відпущений) — 10 разів на секунду
-    // замість 30; будь-яка зміна йде одразу й ще двічі поспіль на випадок втрати пакета.
-    const sig =
-      Math.round(inp.move.x * 40) * 4096 +
-      Math.round(inp.move.y * 40) * 32 +
-      (inp.ability ? 1 : 0) +
-      (inp.dash ? 2 : 0) +
-      inp.buy * 4;
-    if (sig !== lastSig) {
-      lastSig = sig;
-      repeats = 2;
-    } else if (repeats > 0) repeats--;
-    else if (++idleTicks < 3) return;
-    idleTicks = 0;
+    // Трафік (п. 74): незмінний ввід рідше, зміна — одразу й ще двічі (inputThrottle.ts).
+    if (!throttle.shouldSend(inputSignature(inp))) return;
     encodeInput(packet, seq++, inp);
     net.sendPacket(packet.buffer.slice(0) as ArrayBuffer);
   }, 1000 / SEND_HZ);
