@@ -7,7 +7,7 @@ import {
   type ControllerMessage,
   type ScreenMessage,
 } from '@horizon/sim/protocol';
-import { LobbyHost } from '../src/net/lobby';
+import { INPUT_STALE_MS, LobbyHost } from '../src/net/lobby';
 import type { Link } from '../src/net/transport';
 
 class FakeLink implements Link {
@@ -232,9 +232,155 @@ describe('lobby', () => {
     const fresh = join('a-new-tab');
     expect(fresh.last('welcome')?.slot).toBe(1);
     expect(host.botControlled(host.slots[1]!)).toBe(false);
-    // Старий токен більше не діє — два пульти не б'ються за одне місце.
-    expect(fresh.last('welcome')!.token).not.toBe(token);
-    expect(join('a-old', token).last('full')?.reason).toBe('inMatch');
+    // Гість дістає власний токен і з ним повертається на те саме місце.
+    const guestToken = fresh.last('welcome')!.token;
+    expect(guestToken).not.toBe(token);
+    fresh.close();
+    expect(join('a-new-tab-2', guestToken).last('welcome')).toMatchObject({
+      slot: 1,
+      token: guestToken,
+    });
+  });
+
+  /** Матч на трьох: x (0), a (1), b (2). */
+  function trio() {
+    const env = setup();
+    const x = env.join('x');
+    const a = env.join('a');
+    const b = env.join('b');
+    for (const s of env.host.slots) if (s) s.ready = true;
+    const order = env.host.slots.filter((s) => s !== null);
+    env.host.beginMatch(
+      createGame(
+        undefined,
+        1,
+        order.map((s) => ({ classId: s.classId! })),
+      ),
+      order,
+    );
+    return { ...env, x, a, b, tokenA: a.last('welcome')!.token, tokenB: b.last('welcome')!.token };
+  }
+
+  test('newcomer first, owner second: the owner reclaims the seat, the guest is refused', () => {
+    const { host, join, a, tokenA } = trio();
+    a.close();
+    const guest = join('newcomer');
+    expect(guest.last('welcome')?.slot).toBe(1);
+    const guestToken = guest.last('welcome')!.token;
+    // Зв'язок власника зник лише на кілька секунд: він повертається зі своїм токеном.
+    const back = join('a2', tokenA);
+    expect(back.last('welcome')).toMatchObject({ slot: 1, token: tokenA });
+    expect(host.slots[1]!.link).toBe(back);
+    expect(guest.last('full')?.reason).toBe('inMatch');
+    // Токен гостя згас: по колу за місце ніхто не б'ється.
+    expect(join('newcomer2', guestToken).last('full')?.reason).toBe('inMatch');
+    expect(host.slots[1]!.link).toBe(back);
+    // Ввід від гостя, що лишився без місця, героєм не керує.
+    const v = new DataView(new ArrayBuffer(INPUT_PACKET_SIZE));
+    encodeInput(v, 1, { move: { x: 1, y: 0 }, ability: false, dash: false });
+    guest.onUnreliable(v);
+    expect(host.slots[1]!.input.move.x).toBe(0);
+  });
+
+  test('owner first, newcomer second: the newcomer is refused while everyone is online', () => {
+    const { host, join, a, tokenA } = trio();
+    a.close();
+    const back = join('a2', tokenA);
+    expect(back.last('welcome')?.slot).toBe(1);
+    expect(join('newcomer').last('full')?.reason).toBe('inMatch');
+    expect(host.slots[1]!.link).toBe(back);
+  });
+
+  test('a displaced guest moves to another seat without a phone, if there is one', () => {
+    const { host, join, a, b, tokenA, tokenB } = trio();
+    a.close();
+    b.close();
+    const guest = join('newcomer');
+    expect(guest.last('welcome')?.slot).toBe(1);
+    const back = join('a2', tokenA);
+    expect(host.slots[1]!.link).toBe(back);
+    // Гостя пересаджено на місце b — з новим токеном; токен b теж лишається чинним.
+    expect(guest.last('welcome')?.slot).toBe(2);
+    expect(guest.last('full')).toBeUndefined();
+    expect(host.slots[2]!.link).toBe(guest);
+    const backB = join('b2', tokenB);
+    expect(backB.last('welcome')).toMatchObject({ slot: 2, token: tokenB });
+    expect(guest.last('full')?.reason).toBe('inMatch');
+  });
+
+  test('after the match the seat stays with whoever sits on it', () => {
+    const { host, join, a, tokenA } = trio();
+    a.close();
+    const guest = join('newcomer');
+    const guestToken = guest.last('welcome')!.token;
+    host.endMatch();
+    host.backToLobby();
+    // Гість став власником: з його токеном повертаються на те саме місце.
+    guest.close();
+    expect(join('newcomer2', guestToken).last('welcome')?.slot).toBe(1);
+    // Колишній власник у лобі — просто новий гравець на вільному місці.
+    expect(join('a2', tokenA).last('welcome')?.slot).toBe(3);
+    expect(host.slots[1]!.token).toBe(guestToken);
+  });
+
+  test('a repeated hello on the same link keeps the seat and the link', () => {
+    const { host, a, tokenA } = trio();
+    a.onReliable({ t: 'hello', v: PROTOCOL_VERSION, token: tokenA });
+    expect(a.open).toBe(true);
+    expect(host.slots[1]!.link).toBe(a);
+    a.onReliable({ t: 'hello', v: PROTOCOL_VERSION, token: '' });
+    expect(a.sent.filter((m) => m.t === 'welcome').every((m) => m.slot === 1)).toBe(true);
+    expect(host.slots.filter((s) => s?.link === a)).toHaveLength(1);
+  });
+
+  test('input goes neutral when packets stop on an open link, and returns with the next one', () => {
+    const { host, a, advance } = trio();
+    const v = new DataView(new ArrayBuffer(INPUT_PACKET_SIZE));
+    const logs: string[] = [];
+    host.log = (t) => logs.push(t);
+    encodeInput(v, 1, { move: { x: 1, y: 0 }, ability: true, dash: true, buy: 2 });
+    a.onUnreliable(v);
+    // Пульт шле ввід щонайменше 10 разів на секунду: 300 мс тиші — ще не привід.
+    advance(300);
+    host.update();
+    expect(host.slots[1]!.input).toMatchObject({ move: { x: 1, y: 0 }, ability: true });
+    advance(INPUT_STALE_MS - 300 + 1);
+    host.update();
+    expect(host.slots[1]!.input).toEqual({
+      move: { x: 0, y: 0 },
+      ability: false,
+      dash: false,
+      buy: 0,
+    });
+    // Місце лишається за гравцем: лінія відкрита, бот не втручається.
+    advance(10000);
+    host.update();
+    expect(host.slots[1]!.link).toBe(a);
+    expect(host.botControlled(host.slots[1]!)).toBe(false);
+    expect(logs.filter((t) => t.includes('мовчить'))).toHaveLength(1);
+    // Наступний пакет повертає керування.
+    encodeInput(v, 2, { move: { x: 0, y: -1 }, ability: false, dash: false });
+    a.onUnreliable(v);
+    host.update();
+    expect(host.slots[1]!.input.move.y).toBeCloseTo(-1);
+  });
+
+  test('fresh input is never neutralised; the keyboard has no staleness', () => {
+    const { host, a, advance } = trio();
+    const v = new DataView(new ArrayBuffer(INPUT_PACKET_SIZE));
+    for (let i = 1; i <= 20; i++) {
+      encodeInput(v, i, { move: { x: 1, y: 0 }, ability: false, dash: false });
+      a.onUnreliable(v);
+      advance(100);
+      host.update();
+      expect(host.slots[1]!.input.move.x).toBe(1);
+    }
+    const env = setup();
+    const kb = env.host.addLocal('keyboard')!;
+    kb.input.move.x = 1;
+    env.advance(5000);
+    env.host.update();
+    expect(kb.input.move.x).toBe(1);
   });
 
   test('stale unordered input packets are dropped', () => {

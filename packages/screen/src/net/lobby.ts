@@ -57,6 +57,13 @@ export interface Slot {
   forceBot: boolean;
   /** Забарвлення броні — косметика з мета-прогресу. */
   skin: string;
+  /**
+   * Токен пульта-гостя, що сів на це місце посеред матчу без токена. Токен власника (token)
+   * лишається чинним: власник повернеться — місце знову його.
+   */
+  guestToken: string | null;
+  /** Коли прийшов останній пакет вводу, мс. */
+  lastInputAt: number;
 }
 
 const PING_EVERY = 1000;
@@ -66,6 +73,12 @@ const STATUS_HEARTBEAT = 1000;
 /** Через стільки після розриву гравця в матчі веде бот (DECISIONS.md, п. 15). */
 export const BOT_TAKEOVER_MS = 5000;
 const LOBBY_DROP_MS = 20000;
+/**
+ * Пульт шле ввід щонайменше 10 разів на секунду, навіть незмінний (DECISIONS.md, п. 74).
+ * Стільки тиші на відкритій лінії — мережа зникла, а ICE ще цього не помітив (це триває
+ * до ~10 с): останній ввід уже не правда, тож герой зупиняється, а не біжить далі сам.
+ */
+export const INPUT_STALE_MS = 450;
 /** Відлік після паузи: встигнути взяти телефон у руки (DECISIONS.md, п. 42). */
 export const RESUME_MS = 3000;
 /** PauseInfo.by: паузу поставив екран (клавіатура) / сама гра, бо чекає відключеного. */
@@ -149,20 +162,44 @@ export class LobbyHost {
         return;
       }
       // Повернення в свій слот за токеном: клас, колір, деталі й стан лишаються.
-      let slot = this.slots.find((s) => s && s.kind === 'phone' && s.token === m.token) ?? null;
-      if (slot) {
+      // Повторне hello тією самою лінією: місце вже є, другого не даємо й лінію не рвемо.
+      const mine = this.slotOf(link);
+      if (mine) {
+        link.sendReliable({ t: 'welcome', slot: mine.index, token: this.tokenFor(mine, link) });
+        return;
+      }
+      let slot =
+        this.slots.find(
+          (s) => s && s.kind === 'phone' && (s.token === m.token || s.guestToken === m.token),
+        ) ?? null;
+      let token = m.token;
+      if (slot && slot.guestToken === m.token) {
+        // Гість повертається на місце, поки власника немає.
+        this.log(`P${slot.index + 1}: пульт-гість повернувся на місце`);
+        slot.link?.close();
+      } else if (slot) {
         this.log(
           `P${slot.index + 1}: пульт повернувся у свій слот${slot.link ? ' (стара лінія ще була відкрита)' : ''}`,
         );
-        slot.link?.close();
+        // Власник важливіший за гостя, що сів на його місце без токена: гостя пересаджуємо
+        // на інше місце без зв'язку, а якщо такого немає — відмовляємо. Його токен гасне,
+        // тож два пульти не б'ються за одне місце по колу.
+        const guest = slot.guestToken !== null ? slot.link : null;
+        slot.guestToken = null;
+        if (guest) {
+          slot.link = null;
+          this.reseatGuest(guest, slot);
+        } else slot.link?.close();
       } else {
         // Посеред матчу пульт без токена (нова вкладка, інший браузер, приватний режим)
         // сідає на місце гравця, чий пульт зараз без зв'язку: найімовірніше, це він і є.
         if (this.phase !== 'lobby') slot = this.orphan();
         if (slot) {
           this.log(`P${slot.index + 1}: пульт без токена зайняв місце без зв'язку`);
-          // Новий токен: колишній пульт цього місця вже не відбере його назад.
-          slot.token = this.newToken();
+          // Гостьовий токен: токен власника лишається чинним, і якщо той повернеться
+          // (зв'язок зник лише на кілька секунд) — місце знову його. Попередній гість,
+          // якщо був, свій токен утрачає.
+          token = slot.guestToken = this.newToken();
         } else if (this.phase !== 'lobby') {
           link.sendReliable({ t: 'full', reason: 'inMatch' });
           this.log(`відмова пульту: матч уже йде, а токен ${m.token ? 'не знайдено' : 'порожній'}`);
@@ -176,21 +213,11 @@ export class LobbyHost {
             return;
           }
           slot = this.createSlot(free, 'phone', m.token || this.newToken());
+          token = slot.token;
           this.log(`P${slot.index + 1}: новий пульт, клас ${slot.classId ?? '—'}`);
         }
       }
-      slot.link = link;
-      slot.lostAt = null;
-      // Оновлена сторінка пульта рахує пакети вводу знову з нуля: без скидання всі вони
-      // здавалися б «старішими за прийнятий» і керування мовчки не працювало б.
-      slot.lastSeq = -1;
-      slot.input = emptyInput();
-      slot.forceBot = false;
-      this.unwait(slot.index);
-      link.sendReliable({ t: 'welcome', slot: slot.index, token: slot.token });
-      if (this.phase === 'results' && this.summary)
-        link.sendReliable({ t: 'results', summary: this.summary, slot: slot.index });
-      this.markDirty();
+      this.seat(slot, link, token);
       return;
     }
     const s = this.slotOf(link);
@@ -251,6 +278,7 @@ export class LobbyHost {
       if (s.lastSeq >= 0 && !seqNewer(seq, s.lastSeq)) return;
       if (s.lastSeq < 0) this.log(`P${s.index + 1}: пішов ввід із пульта (пакет ${seq})`);
       s.lastSeq = decodeInput(v, s.input);
+      s.lastInputAt = this.now();
     } else if (type === PKT_PING) {
       // Пульт міряє свою затримку: відповідаємо тим самим id.
       encodePing(this.buf, PKT_PONG, v.getUint32(1));
@@ -262,6 +290,51 @@ export class LobbyHost {
         // Згладжування, щоб цифра в налагодженні не стрибала.
         s.rtt = Number.isNaN(s.rtt) ? rtt : s.rtt * 0.8 + rtt * 0.2;
       }
+    }
+  }
+
+  /** Садить лінію на місце й вітає пульт токеном, з яким він зможе повернутися. */
+  private seat(slot: Slot, link: Link, token: string): void {
+    slot.link = link;
+    slot.lostAt = null;
+    // Оновлена сторінка пульта рахує пакети вводу знову з нуля: без скидання всі вони
+    // здавалися б «старішими за прийнятий» і керування мовчки не працювало б.
+    slot.lastSeq = -1;
+    slot.input = emptyInput();
+    slot.forceBot = false;
+    this.unwait(slot.index);
+    link.sendReliable({ t: 'welcome', slot: slot.index, token });
+    if (this.phase === 'results' && this.summary)
+      link.sendReliable({ t: 'results', summary: this.summary, slot: slot.index });
+    this.markDirty();
+  }
+
+  /** Токен, з яким ця лінія сидить на місці: гостьовий, якщо місце тримає гість. */
+  private tokenFor(slot: Slot, link: Link): string {
+    return slot.link === link && slot.guestToken !== null ? slot.guestToken : slot.token;
+  }
+
+  /** Власник забрав своє місце: гостя — на інше місце без зв'язку або відмова. */
+  private reseatGuest(guest: Link, from: Slot): void {
+    const other = this.orphan(from);
+    if (!other) {
+      guest.sendReliable({ t: 'full', reason: 'inMatch' });
+      this.log(`P${from.index + 1}: власник повернувся, гостю місця немає — відмова`);
+      return;
+    }
+    this.log(`P${from.index + 1}: власник повернувся, гостя пересаджено на P${other.index + 1}`);
+    this.seat(other, guest, (other.guestToken = this.newToken()));
+  }
+
+  /**
+   * Матч скінчився: місце лишається за тим, хто на ньому сидить. Гість стає власником,
+   * а токен гостя без зв'язку гасне.
+   */
+  private settleGuests(): void {
+    for (const s of this.slots) {
+      if (!s || s.guestToken === null) continue;
+      if (s.link) s.token = s.guestToken;
+      s.guestToken = null;
     }
   }
 
@@ -279,6 +352,8 @@ export class LobbyHost {
       lostAt: null,
       forceBot: false,
       skin: 'standard',
+      guestToken: null,
+      lastInputAt: -Infinity,
     };
     this.slots[index] = s;
     // Перший вільний клас одразу, щоб можна було просто натиснути «готовий».
@@ -322,10 +397,12 @@ export class LobbyHost {
    * найдавніше), а якщо таких немає — бота. Живих гравців і клавіатуру не чіпаємо.
    */
   /** Слот телефона, що найдовше без зв'язку. */
-  private orphan(): Slot | null {
+  private orphan(except?: Slot): Slot | null {
     return (
       this.slots
-        .filter((s): s is Slot => s !== null && s.kind === 'phone' && s.link === null)
+        .filter(
+          (s): s is Slot => s !== null && s !== except && s.kind === 'phone' && s.link === null,
+        )
         .sort((a, b) => (a.lostAt ?? 0) - (b.lostAt ?? 0))[0] ?? null
     );
   }
@@ -341,6 +418,7 @@ export class LobbyHost {
     );
     const i = victim.index;
     this.slots[i] = null;
+    this.pingAt.delete(victim);
     return i;
   }
 
@@ -356,6 +434,7 @@ export class LobbyHost {
     if (!s) return;
     s.link?.close();
     this.slots[index] = null;
+    this.pingAt.delete(s);
     this.markDirty();
   }
 
@@ -397,6 +476,7 @@ export class LobbyHost {
   /** Матч стартує зі стиснутими слотами: гравець i у грі — i-й зайнятий слот лобі. */
   beginMatch(game: Game, order: Slot[]): void {
     this.game = game;
+    this.settleGuests();
     this.phase = 'match';
     order.forEach((s, i) => (s.index = i));
     this.log(
@@ -421,6 +501,7 @@ export class LobbyHost {
     this.phase = 'lobby';
     this.summary = null;
     this.game = null;
+    this.settleGuests();
     this.clearPause();
     for (const s of this.slots) if (s && s.kind === 'phone') s.ready = false;
     this.markDirty();
@@ -559,6 +640,22 @@ export class LobbyHost {
       for (const s of this.slots)
         if (s && s.kind === 'phone' && s.lostAt !== null && t - s.lostAt > LOBBY_DROP_MS)
           this.remove(s.index);
+    // Лінія ще відкрита, а пакетів вводу немає: мережа зникла, ICE помітить це лише за
+    // кілька секунд. Відпускаємо стік і кнопки до наступного пакета; місце лишається за
+    // гравцем (бот бере його за звичайними правилами — після закриття лінії).
+    for (const s of this.slots)
+      if (
+        s &&
+        s.kind === 'phone' &&
+        s.link &&
+        t - s.lastInputAt > INPUT_STALE_MS &&
+        held(s.input)
+      ) {
+        s.input = emptyInput();
+        this.log(
+          `P${s.index + 1}: ввід із пульта мовчить ${Math.round(t - s.lastInputAt)} мс — відпускаю керування`,
+        );
+      }
     if (this.dirty) {
       this.dirty = false;
       const msg = {
@@ -643,6 +740,11 @@ export class LobbyHost {
         (s.forceBot || this.now() - s.lostAt > BOT_TAKEOVER_MS))
     );
   }
+}
+
+/** Чи тримає ввід хоч щось: стік відхилено або кнопку натиснуто. */
+function held(i: PlayerInput): boolean {
+  return i.move.x !== 0 || i.move.y !== 0 || i.ability || i.dash || i.buy !== 0;
 }
 
 function reviveInfo(g: Game, p: Player): ReviveInfo | null {
