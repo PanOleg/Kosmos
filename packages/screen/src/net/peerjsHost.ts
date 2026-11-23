@@ -15,23 +15,54 @@ export const INPUT_CHANNEL_ID = 100;
  */
 export class PeerJsHost implements HostTransport {
   private peer: Peer | null = null;
+  /** Реєстрація кімнати, якій належить поточний peer (start можуть кликати повторно). */
+  private session: Session | null = null;
   onLink: (link: Link) => void = () => {};
+
+  /**
+   * Після обриву мережі сокет сигналінгу буває мертвим ще з пів хвилини, поки PeerJS
+   * це помітить, — і всі дзвінки пультів за цей час губляться. Мережа повернулась —
+   * перевідкриваємо його одразу; ігрові лінії це не зачіпає.
+   */
+  private readonly onOnline = (): void => {
+    const s = this.session;
+    if (!s || !s.opened || s.peer.destroyed) return;
+    logNet('мережа повернулась — перевідкриваю сигналінг');
+    // Обробник disconnected сам підключить його заново.
+    if (!s.peer.disconnected) s.peer.disconnect();
+  };
+
+  /** Прибирає попередню реєстрацію: peer і відкладене перепідключення. */
+  private drop(): void {
+    const s = this.session;
+    if (!s) return;
+    this.session = null;
+    this.peer = null;
+    window.clearTimeout(s.retry);
+    if (!s.peer.destroyed) s.peer.destroy();
+  }
 
   async start(roomCode: string): Promise<void> {
     const ice = await iceServers();
     return new Promise((resolve, reject) => {
+      this.drop();
+      // Той самий обробник на всі спроби відкрити кімнату (код зайнятий, сервер
+      // недоступний): браузер не додає його вдруге, тож слухачі не накопичуються.
+      window.addEventListener('online', this.onOnline);
       const peer = new Peer(PEER_PREFIX + roomCode, { config: { iceServers: ice } });
       this.peer = peer;
-      let opened = false;
+      const session: Session = { peer, opened: false, retry: 0 };
+      this.session = session;
       peer.on('open', () => {
-        opened = true;
+        session.opened = true;
         logNet(`кімнату ${roomCode} зареєстровано на сервері сигналінгу`);
         resolve();
       });
       peer.on('error', (err) => {
-        logErr(opened ? 'сигналінг' : `реєстрація кімнати ${roomCode}`, err);
-        if (!opened) {
-          peer.destroy();
+        logErr(session.opened ? 'сигналінг' : `реєстрація кімнати ${roomCode}`, err);
+        if (!session.opened) {
+          if (this.session === session) this.drop();
+          else peer.destroy();
           reject(
             (err as { type?: string }).type === 'unavailable-id'
               ? new RoomTakenError(roomCode)
@@ -42,16 +73,12 @@ export class PeerJsHost implements HostTransport {
       // Втрата сигналінг-сервера не рве вже встановлені з'єднання; лише нові не прийдуть.
       peer.on('disconnected', () => {
         logNet('сервер сигналінгу від’єднався: нові пульти не зайдуть, поки не повернеться');
-        setTimeout(() => peer.disconnected && !peer.destroyed && peer.reconnect(), 1000);
-      });
-      // Після обриву мережі сокет сигналінгу буває мертвим ще з пів хвилини, поки PeerJS
-      // це помітить, — і всі дзвінки пультів за цей час губляться. Мережа повернулась —
-      // перевідкриваємо його одразу; ігрові лінії це не зачіпає.
-      window.addEventListener('online', () => {
-        if (peer !== this.peer || peer.destroyed || !opened) return;
-        logNet('мережа повернулась — перевідкриваю сигналінг');
-        // Обробник disconnected вище сам підключить його заново.
-        if (!peer.disconnected) peer.disconnect();
+        // Один відкладений виклик: кілька disconnected поспіль не множать перепідключень.
+        window.clearTimeout(session.retry);
+        session.retry = window.setTimeout(
+          () => peer.disconnected && !peer.destroyed && peer.reconnect(),
+          1000,
+        );
       });
       peer.on('connection', (conn) => this.accept(conn));
     });
@@ -64,6 +91,8 @@ export class PeerJsHost implements HostTransport {
     exposeLanCandidates(conn.peerConnection);
     let unreliable: RTCDataChannel | null = null;
     let closed = false;
+    let limbo = 0;
+    let relayProbe = 0;
     const link: Link = {
       id: conn.peer,
       get open() {
@@ -86,12 +115,15 @@ export class PeerJsHost implements HostTransport {
       if (closed) return;
       closed = true;
       logNet(`${who}: лінію закрито — ${why}`);
+      // Відкладені перевірки цієї лінії більше не потрібні.
+      window.clearTimeout(limbo);
+      window.clearTimeout(relayProbe);
       unreliable?.close();
       link.onClose();
     };
     conn.on('open', () => {
       logNet(`${who}: канал відкрито`);
-      window.setTimeout(
+      relayProbe = window.setTimeout(
         () => void viaRelay(conn.peerConnection).then((r) => (link.relay = r)),
         1500,
       );
@@ -112,10 +144,10 @@ export class PeerJsHost implements HostTransport {
       // disconnected буває хвилинами без переходу у failed (через ретранслятор) — тоді слот
       // у лобі висів би «на зв'язку» й займав місце. Чекаємо 5 с на відновлення й закриваємо.
       const pc = conn.peerConnection;
-      let limbo = 0;
       pc.addEventListener('iceconnectionstatechange', () => {
         const s = pc.iceConnectionState;
         window.clearTimeout(limbo);
+        if (closed) return;
         if (s === 'failed' || s === 'closed') finish(`ICE ${s}`);
         else if (s === 'disconnected')
           limbo = window.setTimeout(() => {
@@ -134,9 +166,16 @@ export class PeerJsHost implements HostTransport {
   }
 
   stop(): void {
-    this.peer?.destroy();
-    this.peer = null;
+    this.drop();
+    window.removeEventListener('online', this.onOnline);
   }
+}
+
+interface Session {
+  peer: Peer;
+  opened: boolean;
+  /** Таймер відкладеного перепідключення до сигналінгу. */
+  retry: number;
 }
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;

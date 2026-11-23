@@ -25,7 +25,12 @@ export class LocalHost implements HostTransport {
     ch.onmessage = (e: MessageEvent<LocalFrame>) => {
       const f = e.data;
       if (f.k === 'hello') {
-        this.links.get(f.from)?.onClose();
+        // Той самий пульт прийшов знову: стара лінія закрита остаточно й більше не шле.
+        const old = this.links.get(f.from);
+        if (old && !old.closed) {
+          old.closed = true;
+          old.onClose();
+        }
         const link = {
           id: f.from,
           closed: false,
@@ -47,6 +52,7 @@ export class LocalHost implements HostTransport {
           close: () => {
             if (link.closed) return;
             link.closed = true;
+            if (this.links.get(f.from) === link) this.links.delete(f.from);
             ch.postMessage({ k: 'bye', from: HOST_ID } satisfies LocalFrame);
             link.onClose();
           },
@@ -61,6 +67,8 @@ export class LocalHost implements HostTransport {
       else if (f.k === 'unrel' && f.to === HOST_ID) link.onUnreliable(new DataView(f.data));
       else if (f.k === 'bye') {
         link.closed = true;
+        // Закриті лінії не накопичуються: кожне оновлення вкладки пульта — новий id.
+        this.links.delete(f.from);
         link.onClose();
       }
     };
@@ -68,7 +76,9 @@ export class LocalHost implements HostTransport {
   }
 
   stop(): void {
+    if (this.ch) this.ch.onmessage = null;
     this.ch?.close();
     this.ch = null;
+    this.links.clear();
   }
 }
