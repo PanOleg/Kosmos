@@ -54,8 +54,43 @@ export function blip(freq: number, dur: number, gain = 0.15): void {
   o.stop(t + dur + 0.02);
 }
 
+type FsDocument = Document & { webkitFullscreenElement?: Element | null };
+
+/** Сторінка вже на весь екран: у браузері або запущена з домашнього екрана як застосунок. */
+export function isFullscreen(): boolean {
+  const d = document as FsDocument;
+  if (d.fullscreenElement || d.webkitFullscreenElement) return true;
+  if ((navigator as Navigator & { standalone?: boolean }).standalone) return true;
+  return (
+    window.matchMedia?.('(display-mode: fullscreen), (display-mode: standalone)').matches ?? false
+  );
+}
+
+/** Гравець набирає текст (код кімнати): повний екран зараз закрив би клавіатуру на Android. */
+function isTyping(target: EventTarget | null): boolean {
+  const field = (el: unknown): boolean =>
+    el instanceof HTMLElement &&
+    (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+  return field(target) || field(document.activeElement);
+}
+
+/** Повний екран і альбомна орієнтація — лише коли ще не на весь екран і не під час набору. */
+export async function enterFullscreen(target: EventTarget | null = null): Promise<void> {
+  if (isFullscreen() || isTyping(target)) return;
+  const el = document.documentElement;
+  if (!el.requestFullscreen) return;
+  try {
+    await el.requestFullscreen({ navigationUI: 'hide' });
+    await (
+      screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
+    ).lock?.('landscape');
+  } catch {
+    // iOS не дає ні fullscreen, ні lock — тоді показуємо підказку «поверніть телефон».
+  }
+}
+
 /** Усе, що браузер дозволяє лише з жесту користувача: звук, повний екран, орієнтація, wake lock. */
-export async function onUserGesture(): Promise<void> {
+export async function onUserGesture(target: EventTarget | null = null): Promise<void> {
   if (!audio) {
     const Ctx =
       window.AudioContext ??
@@ -64,17 +99,7 @@ export async function onUserGesture(): Promise<void> {
   }
   if (audio.state === 'suspended') await audio.resume().catch(() => {});
   await requestWakeLock();
-  const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
-  if (!document.fullscreenElement && el.requestFullscreen) {
-    try {
-      await el.requestFullscreen({ navigationUI: 'hide' });
-      await (
-        screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
-      ).lock?.('landscape');
-    } catch {
-      // iOS не дає ні fullscreen, ні lock — тоді показуємо підказку «поверніть телефон».
-    }
-  }
+  await enterFullscreen(target);
 }
 
 async function requestWakeLock(): Promise<void> {
