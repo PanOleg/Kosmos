@@ -4,6 +4,7 @@ import type { MapDef, Obstacle } from '@horizon/sim';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { toX, toZ } from './coords';
 import { PALETTE } from './palette';
+import { shared } from './dispose';
 import { floorGlintMask } from './textures';
 
 /**
@@ -132,7 +133,7 @@ function inSector(a: number, mid: number, half: number): boolean {
 }
 
 /** Плаский квадрат 1×1 у площині підлоги, нормаль угору: наліпка за 2 трикутники замість 12. */
-const FLAT = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const FLAT = shared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
 
 /** Пласка смуга фарби або кабелю від a до b завширшки w (лежить горизонтально). */
 function strip(color: number, a: V3, b: V3, w: number): Part {

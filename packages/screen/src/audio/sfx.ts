@@ -291,11 +291,13 @@ export class Sfx {
     this.burst('highpass', 3000, 6000, 0.5, 0.6, 0.12);
   }
 
-  barrierHit(): void {
+  /** Щит Інженера прийняв удар. */
+  shieldHit(): void {
     this.tone('triangle', 700, 500, 0.08, 0.1);
   }
 
-  barrierBreak(): void {
+  /** Щит Інженера розбито. */
+  shieldBreak(): void {
     this.burst('bandpass', 3000, 400, 1.5, 0.4, 0.3);
   }
 

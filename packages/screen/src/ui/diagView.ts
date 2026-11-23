@@ -18,8 +18,9 @@ const css = `
 .diag button { padding: 9px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25);
   background: rgba(255,255,255,.08); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
 .diag .note { font-size: 13px; opacity: .7; }
-.diagbtn { position: fixed; right: 66px; bottom: 16px; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; }
+/* Кнопка — в одиницях --u, у парі з «?» (help.ts): right = 18 + 40 + 8. */
+.diagbtn { position: fixed; right: calc(66 * var(--u)); bottom: calc(16 * var(--u)); z-index: 30; width: calc(40 * var(--u)); height: calc(40 * var(--u)); padding: 0; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font-size: calc(18 * var(--u)); font-weight: 800; cursor: pointer; }
 `;
 
 export class DiagView {

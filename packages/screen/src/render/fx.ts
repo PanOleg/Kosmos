@@ -241,7 +241,7 @@ export class FxDirector {
         this.sparks.burst(14, X, 1.6, Z, 1, 0, 4, Math.PI * 2, 0.4, 0.16, 0x6aa0ff);
         break;
       case 'shieldBreak':
-        this.sfx.barrierBreak();
+        this.sfx.shieldBreak();
         this.sparks.burst(20, X, 1.6, Z, 1, 0, 7, Math.PI * 2, 0.4, 0.16, 0x6aa0ff);
         break;
       case 'armor':
@@ -308,7 +308,7 @@ export class FxDirector {
           0.12,
           e.b === 1 ? 0xffb060 : 0xd9a6ff,
         );
-        if (e.b === 1) this.sfx.barrierHit();
+        if (e.b === 1) this.sfx.shieldHit();
         break;
       case 'revived':
         this.sfx.revive();

@@ -200,14 +200,9 @@ let currentMapId = buildConfig(lobbyView.settings).map.id;
 let arena = makeArena(lobbyView.settings);
 lobbyView.onSettingsChange = (s) => {
   if (match || buildConfig(s).map.id === currentMapId) return;
-  scene.remove(arena.group);
-  arena.group.traverse((o) => {
-    const m = o as THREE.Mesh;
-    m.geometry?.dispose();
-    const mat = m.material;
-    if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-    else mat?.dispose();
-  });
+  // Стара арена: геометрії, матеріали, текстури й карти тіней цієї побудови. Спільне між
+  // аренами (матеріали й кеші рівня модуля) позначене shared() і лишається.
+  discard([arena.group]);
   arena = makeArena(s);
   currentMapId = buildConfig(s).map.id;
   // Нова арена компілює шейдери — це не привід знижувати якість.
@@ -855,7 +850,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
   stormK += ((stormPhase(g) === 2 ? 1 : 0) - stormK) * Math.min(1, dt * 1.5);
   (scene.fog as THREE.FogExp2).density = fogBase * (1 + 5 * stormK);
   cam.update(m.camPoints, live, dt, time);
-  m.enemyR.updateBars(g.state.enemies, alpha, cam.camera);
+  m.enemyR.updateBars(g.state.enemies, alpha, cam.camera, window.innerWidth, window.innerHeight);
   m.hud.update(g, cam.camera, dt, alpha);
   m.hud.setPause(lobby.pause, lobby.resumeIn(), m.results ? [] : lobby.dropped(), g);
 }

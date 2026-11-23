@@ -14,9 +14,11 @@ const css = `
 .help p { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.5; opacity: .92; }
 .help .cls b { display: inline-block; min-width: calc(96 * var(--u)); }
 .help .foot { margin-top: calc(16 * var(--u)); font-size: calc(13 * var(--u)); opacity: .55; text-align: center; }
-/* Кнопка лишається в px: поруч стоїть така сама кнопка діагностики (diagView.ts). */
-.helpbtn { position: fixed; right: 18px; bottom: 16px; z-index: 30; width: 40px; height: 40px; border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; }
+/* Кутові кнопки — в одиницях --u, як решта інтерфейсу. Поруч ліворуч стоїть така сама кнопка
+   діагностики (diagView.ts): її right = 18 + 40 + 8; рядок підказки лобі (lobby.ts, .hint) має
+   бічні поля 124u, тож під кнопки не заходить. Міняти всі три місця разом. */
+.helpbtn { position: fixed; right: calc(18 * var(--u)); bottom: calc(16 * var(--u)); z-index: 30; width: calc(40 * var(--u)); height: calc(40 * var(--u)); padding: 0; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font-size: calc(20 * var(--u)); font-weight: 800; cursor: pointer; }
 `;
 
 const html = `<div class="box">

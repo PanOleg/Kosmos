@@ -115,6 +115,39 @@ describe('звільнення ресурсів GPU', () => {
     expect(owned.filter(({ r, c }) => c.n > 0 && isShared(r))).toEqual([]);
   });
 
+  test("смужки здоров'я: метри світу зблизька, не тонші за 3u здалеку, за камерою цього кадру", () => {
+    const scene = new THREE.Scene();
+    const game = createGame();
+    const r = new EnemyRenderer(scene, game.state.enemies.length);
+    const e = game.state.enemies[spawnEnemy(game, 'gunner', 0, 0)]!;
+    e.hp = e.maxHp / 2;
+    e.px = e.x;
+    e.py = e.y;
+    const cam = new THREE.PerspectiveCamera(45, 16 / 9, 0.5, 400);
+    const fill = scene.children.filter(
+      (o) => (o as THREE.InstancedMesh).isInstancedMesh && o.renderOrder === 10,
+    )[1] as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    const scl = new THREE.Vector3();
+    /** Товщина заливки на екрані в px для камери на відстані d від ворога. */
+    const thickness = (d: number, w: number, h: number): number => {
+      // Камеру посунули, але матриці не оновлювали — як у кадрі перед рендером.
+      cam.position.set(0, 2.4 + d, 0);
+      cam.lookAt(0, 2.4, 0);
+      r.updateBars(game.state.enemies, 1, cam, w, h);
+      expect(fill.count).toBe(1);
+      fill.getMatrixAt(0, m);
+      scl.setFromMatrixScale(m);
+      return (scl.y / d) * (h / 2) * cam.projectionMatrix.elements[5]!;
+    };
+    // Зблизька на 720p — розмір у метрах світу: 0.1 м ≈ 4.5 px.
+    expect(thickness(19.5, 1280, 720)).toBeCloseTo(4.46, 1);
+    // Здалеку смужка не тоншає нижче 3u; на 4K u = 3.
+    expect(thickness(60, 1280, 720)).toBeCloseTo(3, 3);
+    expect(thickness(120, 3840, 2160)).toBeCloseTo(9, 3);
+    r.dispose();
+  });
+
   test('discard знімає зі сцени', () => {
     const scene = new THREE.Scene();
     const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());

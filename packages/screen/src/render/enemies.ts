@@ -30,6 +30,7 @@ import { PALETTE } from './palette';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { models, type ModelInstance } from './models';
 import { toX, toZ } from './coords';
+import { uiScale } from '../ui/hud';
 import { discard, disposeTree, shared } from './dispose';
 
 /**
@@ -797,6 +798,11 @@ const sniperAimTicks = Math.round(SNIPER.aim * TICKS_PER_SEC);
 const craneWarnTicks = Math.round(FOREMAN.strikeWarn * TICKS_PER_SEC);
 const turretWindupTicks = Math.round(TURRET.windup * TICKS_PER_SEC);
 
+/** Товщина заливки смужки здоров'я, м. */
+const BAR_FILL_H = 0.1;
+/** Найменша товщина заливки на екрані, одиниць інтерфейсу (1u = 1px на 1280×720). */
+const BAR_MIN_PX = 3;
+
 export class EnemyRenderer {
   private readonly views: (EnemyVisual | null)[] = [];
   private readonly gens: number[] = [];
@@ -855,11 +861,30 @@ export class EnemyRenderer {
     }
   }
 
-  /** Окремо від update: потрібна орієнтація камери, а смужки мають бути поверх усього. */
-  updateBars(enemies: Enemy[], alpha: number, camera: THREE.Camera): void {
+  /**
+   * Окремо від update: потрібна орієнтація камери, а смужки мають бути поверх усього.
+   * Викликати після руху камери в цьому кадрі. Розмір — у метрах світу (смужка «належить»
+   * ворогу), але не тонший за BAR_MIN_PX одиниць інтерфейсу (`--u`, uiScale у hud.ts): на
+   * віддаленій камері й на 4K смужка лишається читабельною разом з рештою HUD.
+   * viewW×viewH — розмір вікна в CSS-пікселях.
+   */
+  updateBars(
+    enemies: Enemy[],
+    alpha: number,
+    camera: THREE.PerspectiveCamera,
+    viewW: number,
+    viewH: number,
+  ): void {
     let n = 0;
     const q = camera.quaternion;
     const W = 0.9;
+    // Камеру щойно посунули, а матриці оновить лише рендер: беремо позицію й напрям цього кадру.
+    camera.updateMatrixWorld();
+    const cm = camera.matrixWorld.elements;
+    // Пікселів на метр на відстані 1 м від камери (projectionMatrix[5] = 1 / tan(fov / 2)).
+    const pxAt1 = (viewH / 2) * camera.projectionMatrix.elements[5]!;
+    // Найменша товщина заливки в метрах на відстані 1 м.
+    const minFill = (BAR_MIN_PX * uiScale(viewW, viewH)) / pxAt1;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i]!;
       // Ядро має власну смугу в HUD.
@@ -874,13 +899,25 @@ export class EnemyRenderer {
             ? 2.0
             : 2.4 + e.alt;
       this.pos.set(toX(x), h, toZ(y));
-      this.m4.compose(this.pos, q, this.scl.set(W + 0.06, 0.16, 1));
+      // Глибина вздовж погляду камери (вона дивиться вздовж −Z своєї матриці).
+      const depth =
+        (cm[12]! - this.pos.x) * cm[8]! +
+        (cm[13]! - this.pos.y) * cm[9]! +
+        (cm[14]! - this.pos.z) * cm[10]!;
+      const k = Math.max(1, (minFill * depth) / BAR_FILL_H);
+      const bgW = (W + 0.06) * k;
+      this.m4.compose(this.pos, q, this.scl.set(bgW, 0.16 * k, 1));
       this.barBg.setMatrixAt(n, this.m4);
       // Лівий край заливки = лівий край фону; зсув уздовж правого вектора камери.
-      this.pos.x -= ((W / 2) * this.m4.elements[0]!) / (W + 0.06);
-      this.pos.y -= ((W / 2) * this.m4.elements[1]!) / (W + 0.06);
-      this.pos.z -= ((W / 2) * this.m4.elements[2]!) / (W + 0.06);
-      this.m4.compose(this.pos, q, this.scl.set(W * Math.max(0, e.hp / e.maxHp), 0.1, 1));
+      const half = ((W / 2) * k) / bgW;
+      this.pos.x -= half * this.m4.elements[0]!;
+      this.pos.y -= half * this.m4.elements[1]!;
+      this.pos.z -= half * this.m4.elements[2]!;
+      this.m4.compose(
+        this.pos,
+        q,
+        this.scl.set(W * k * Math.max(0, e.hp / e.maxHp), BAR_FILL_H * k, 1),
+      );
       this.barFill.setMatrixAt(n, this.m4);
       n++;
     }

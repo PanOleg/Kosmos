@@ -5,6 +5,7 @@ import type { MapDef, Obstacle } from '@horizon/sim';
 import { PALETTE } from './palette';
 import { toX, toZ } from './coords';
 import { batchStatic } from './mesh';
+import { shared } from './dispose';
 import {
   airlockDoor,
   containerSide,
@@ -86,6 +87,9 @@ export function buildArena(map: MapDef): ArenaView {
   const g = new THREE.Group();
   const R = map.radius;
   const flick: FlickerLight[] = [];
+  // Номери контейнерів щоразу з B-01: та сама арена після повернення з іншої карти, і кеш
+  // текстур бортів справді спільний між побудовами, а не росте.
+  containerSeq = 0;
 
   // Підлога: металеві плити 2×2 м з швами (як на концепті hud.jpg), чотири сектори різного відтінку.
   const tiles = floorTiles();
@@ -438,58 +442,76 @@ function angleIn(a: number, start: number, length: number): boolean {
   return d <= length;
 }
 
-const containerGeo = new THREE.BoxGeometry(1, 1, 1);
+// Усе на рівні модуля нижче — спільне між побудовами арени (зміна карти в лобі): позначене
+// shared(), тож disposeTree старої арени його не чіпає. Створене в buildArena — звільняється.
+const containerGeo = shared(new THREE.BoxGeometry(1, 1, 1));
 const containerTex = new Map<string, THREE.Texture>();
 let containerSeq = 0;
-const screenRed = screenTexture('#ff5a3a');
-const screenBlue = screenTexture('#7cc8ff');
-const darkMetal = new THREE.MeshStandardMaterial({
-  color: 0x2a2d33,
-  metalness: 0.6,
-  roughness: 0.45,
-});
-const trimMat = new THREE.MeshStandardMaterial({ color: 0xd0a020, metalness: 0.4, roughness: 0.5 });
+const screenRed = shared(screenTexture('#ff5a3a'));
+const screenBlue = shared(screenTexture('#7cc8ff'));
+const darkMetal = shared(
+  new THREE.MeshStandardMaterial({
+    color: 0x2a2d33,
+    metalness: 0.6,
+    roughness: 0.45,
+  }),
+);
+const trimMat = shared(
+  new THREE.MeshStandardMaterial({ color: 0xd0a020, metalness: 0.4, roughness: 0.5 }),
+);
 const rimStripe = (() => {
   const t = hazardStripe();
   t.wrapS = THREE.RepeatWrapping;
   t.repeat.set(0.6, 1);
-  return t;
+  return shared(t);
 })();
-const rimMat = new THREE.MeshStandardMaterial({
-  color: 0x9a9aa0,
-  map: rimStripe,
-  metalness: 0.4,
-  roughness: 0.55,
-});
-const tableTop = new THREE.MeshStandardMaterial({
-  color: 0x8a909c,
-  metalness: 0.7,
-  roughness: 0.3,
-});
-const planterMat = new THREE.MeshStandardMaterial({ color: PALETTE.planter, roughness: 0.9 });
-const dividerMat = new THREE.MeshStandardMaterial({
-  color: 0x5a5e68,
-  map: wallPanels(),
-  roughness: 0.6,
-  metalness: 0.45,
-});
-const dividerLight = new THREE.MeshStandardMaterial({
-  color: PALETTE.emergencyRed,
-  emissive: PALETTE.emergencyRed,
-  emissiveIntensity: 1.8,
-});
+const rimMat = shared(
+  new THREE.MeshStandardMaterial({
+    color: 0x9a9aa0,
+    map: rimStripe,
+    metalness: 0.4,
+    roughness: 0.55,
+  }),
+);
+const tableTop = shared(
+  new THREE.MeshStandardMaterial({
+    color: 0x8a909c,
+    metalness: 0.7,
+    roughness: 0.3,
+  }),
+);
+const planterMat = shared(
+  new THREE.MeshStandardMaterial({ color: PALETTE.planter, roughness: 0.9 }),
+);
+const dividerMat = shared(
+  new THREE.MeshStandardMaterial({
+    color: 0x5a5e68,
+    map: shared(wallPanels()),
+    roughness: 0.6,
+    metalness: 0.45,
+  }),
+);
+const dividerLight = shared(
+  new THREE.MeshStandardMaterial({
+    color: PALETTE.emergencyRed,
+    emissive: PALETTE.emergencyRed,
+    emissiveIntensity: 1.8,
+  }),
+);
 
 const screenMats = new Map<THREE.Texture, THREE.MeshStandardMaterial>();
 /** Матеріал екрана кешується за текстурою: однакові матеріали зливаються в один draw call. */
 function screenMat(tex: THREE.Texture): THREE.MeshStandardMaterial {
   let m = screenMats.get(tex);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color: 0x000000,
-      emissive: 0xffffff,
-      emissiveMap: tex,
-      emissiveIntensity: 1.3,
-    });
+    m = shared(
+      new THREE.MeshStandardMaterial({
+        color: 0x000000,
+        emissive: 0xffffff,
+        emissiveMap: tex,
+        emissiveIntensity: 1.3,
+      }),
+    );
     screenMats.set(tex, m);
   }
   return m;
@@ -529,7 +551,7 @@ function makeObstacle(o: Obstacle): THREE.Object3D {
       const label = `B-${String(++containerSeq).padStart(2, '0')}`;
       let tex = containerTex.get(label);
       if (!tex) {
-        tex = containerSide(label);
+        tex = shared(containerSide(label));
         containerTex.set(label, tex);
       }
       const idx = Math.abs(Math.round(o.x * 7 + o.y * 3)) % PALETTE.container.length;
@@ -652,10 +674,10 @@ function makeObstacle(o: Obstacle): THREE.Object3D {
   return grp;
 }
 
-const plantMats = [0x3f8a3c, 0x4f9a4a, 0x2f7034, 0x5aa850].map(
-  (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true }),
+const plantMats = [0x3f8a3c, 0x4f9a4a, 0x2f7034, 0x5aa850].map((c) =>
+  shared(new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true })),
 );
-const leafGeo = new THREE.IcosahedronGeometry(1, 0);
+const leafGeo = shared(new THREE.IcosahedronGeometry(1, 0));
 
 function plant(size: number, seed: number): THREE.Object3D {
   const g = new THREE.Group();

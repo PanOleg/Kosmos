@@ -117,6 +117,8 @@ export class LobbyHost {
   /** Гравець покликав напарників («Сюди!»): індекс гравця в матчі. */
   onPing: (slot: number) => void = () => {};
   private readonly pingAt = new Map<Slot, number>();
+  /** Відмови, уже записані в журнал після останньої зміни лобі (див. refuse). */
+  private readonly refused = new Set<string>();
   /** Подія для журналу діагностики (main.ts): хто прийшов, кому відмовили, хто зник. */
   log: (text: string) => void = () => {};
   /** Пульт надіслав рядки свого журналу. */
@@ -144,6 +146,17 @@ export class LobbyHost {
     };
   }
 
+  /**
+   * Відмова пульту в журнал. Пульт сам повторює спробу кожні кілька секунд новою лінією, тож
+   * ту саму відмову (причина й деталі) пишемо один раз, доки в лобі щось не зміниться
+   * (markDirty: хтось сів, пішов, змінилась фаза) — тоді наступна відмова знову новина.
+   */
+  private refuse(text: string): void {
+    if (this.refused.has(text)) return;
+    this.refused.add(text);
+    this.log(`відмова пульту: ${text}`);
+  }
+
   private slotOf(link: Link): Slot | null {
     for (const s of this.slots) if (s && s.link === link) return s;
     return null;
@@ -151,6 +164,7 @@ export class LobbyHost {
 
   private markDirty(): void {
     this.dirty = true;
+    this.refused.clear();
     this.onChange();
   }
 
@@ -158,7 +172,7 @@ export class LobbyHost {
     if (m.t === 'hello') {
       if (m.v !== PROTOCOL_VERSION) {
         link.sendReliable({ t: 'full', reason: 'version' });
-        this.log(`відмова пульту: версія протоколу ${String(m.v)}, потрібна ${PROTOCOL_VERSION}`);
+        this.refuse(`версія протоколу ${String(m.v)}, потрібна ${PROTOCOL_VERSION}`);
         return;
       }
       // Повернення в свій слот за токеном: клас, колір, деталі й стан лишаються.
@@ -202,14 +216,14 @@ export class LobbyHost {
           token = slot.guestToken = this.newToken();
         } else if (this.phase !== 'lobby') {
           link.sendReliable({ t: 'full', reason: 'inMatch' });
-          this.log(`відмова пульту: матч уже йде, а токен ${m.token ? 'не знайдено' : 'порожній'}`);
+          this.refuse(`матч уже йде, а токен ${m.token ? 'не знайдено' : 'порожній'}`);
           return;
         } else {
           let free = this.slots.findIndex((s) => s === null);
           if (free < 0) free = this.evictForNewcomer();
           if (free < 0) {
             link.sendReliable({ t: 'full', reason: 'full' });
-            this.log('відмова пульту: усі чотири місця зайняті');
+            this.refuse('усі чотири місця зайняті');
             return;
           }
           slot = this.createSlot(free, 'phone', m.token || this.newToken());

@@ -131,6 +131,30 @@ describe('lobby', () => {
     expect(log.some((l) => l.startsWith('P1:') && l.includes('утрачено'))).toBe(true);
   });
 
+  test('a retrying refused controller is logged once until the lobby changes', () => {
+    const { host, join } = setup();
+    const log: string[] = [];
+    host.log = (t) => log.push(t);
+    const a = join('a');
+    for (const id of ['b', 'c', 'd']) join(id);
+    const refusals = () => log.filter((l) => l.startsWith('відмова пульту')).length;
+    // Пульт без місця повторює спробу кожні кілька секунд — щоразу новою лінією.
+    for (let i = 0; i < 5; i++) expect(join(`e${i}`).last('full')?.reason).toBe('full');
+    expect(refusals()).toBe(1);
+    // Інша причина — окремий рядок, теж один.
+    for (let i = 0; i < 3; i++) {
+      const l = new FakeLink(`old${i}`);
+      host.attach(l);
+      l.onReliable({ t: 'hello', v: PROTOCOL_VERSION - 1, token: '' });
+    }
+    expect(refusals()).toBe(2);
+    // У лобі щось змінилось (гравець натиснув «Готовий»): наступна відмова знову новина.
+    a.onReliable({ t: 'ready', ready: true });
+    join('e9');
+    join('e10');
+    expect(refusals()).toBe(3);
+  });
+
   test('a full lobby frees an offline phone (oldest first) or a bot for a newcomer', () => {
     const { host, join, advance } = setup();
     const a = join('a');

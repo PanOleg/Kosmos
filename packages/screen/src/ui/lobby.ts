@@ -39,8 +39,8 @@ const css = `
 .lobby .slot .n { font-size: calc(12 * var(--u)); opacity: .55; letter-spacing: .1em; text-transform: uppercase; }
 .lobby .slot .c { font-size: calc(20 * var(--u)); font-weight: 800; }
 .lobby .slot .s { font-size: calc(13 * var(--u)); opacity: .8; }
-/* Поля з боків — щоб рядок не заходив під круглі кнопки «?» і діагностики в куті (вони в px). */
-.lobby .hint { position: absolute; bottom: calc(18 * var(--u)); left: 0; right: 0; padding: 0 max(calc(24 * var(--u)), 124px); text-align: center; opacity: .55; font-size: calc(13 * var(--u));
+/* Поля з боків — щоб рядок не заходив під круглі кнопки «?» і діагностики в куті (40u кожна, help.ts і diagView.ts: разом 106u від краю). */
+.lobby .hint { position: absolute; bottom: calc(18 * var(--u)); left: 0; right: 0; padding: 0 calc(124 * var(--u)); text-align: center; opacity: .55; font-size: calc(13 * var(--u));
   line-height: 1.5; }
 .lobby .settings { margin-top: calc(18 * var(--u)); width: calc(474 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(10,12,18,.7);
   display: flex; flex-direction: column; gap: calc(10 * var(--u)); font-size: calc(14 * var(--u)); }

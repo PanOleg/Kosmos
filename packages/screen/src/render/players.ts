@@ -500,7 +500,7 @@ export class PlayerView {
   }
 }
 
-/** Напівпрозорий шестикутний щит-соти за спиною Інженера; та сама форма згодом стане бар'єром. */
+/** Напівпрозорий шестикутний щит-соти за спиною Інженера — суто ознака класу на моделі. */
 function hexShield(color: number): THREE.Object3D {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({

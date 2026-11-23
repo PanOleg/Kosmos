@@ -4,6 +4,7 @@ import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { toX, toZ } from './coords';
 import { SHADOW_HALF, followShadow, type ArenaView } from './arena';
 import { contactShadows } from './contact';
+import { shared } from './dispose';
 
 /**
  * Пустельний аванпост (DECISIONS.md, п. 49): світла денна карта. Пісок із брижами, дюни й скелі
@@ -18,8 +19,8 @@ const P = (x: number, y: number, h: number): V3 => [toX(x), h, toZ(y)];
 let SAND = 0xe2bd86;
 const SUN_OFFSET = new THREE.Vector3(-25, 45, 18);
 /** Груба куля для дюн, мішків і острівців: з пласким затіненням різниці не видно, трикутників утричі менше. */
-const LOW = new THREE.SphereGeometry(0.5, 8, 5);
-const BAG = new THREE.SphereGeometry(0.5, 6, 4);
+const LOW = shared(new THREE.SphereGeometry(0.5, 8, 5));
+const BAG = shared(new THREE.SphereGeometry(0.5, 6, 4));
 const DESERT = {
   rock: [0xa8714a, 0x8f5e3e, 0xb98a5c, 0x9c6844],
   dune: [0xdcb37a, 0xd4a96e, 0xe6c290],
@@ -857,7 +858,7 @@ function drillRig(rad: number, h: number): THREE.Object3D {
   return grp;
 }
 
-const ICO = new THREE.IcosahedronGeometry(0.5, 0);
+const ICO = shared(new THREE.IcosahedronGeometry(0.5, 0));
 
 /** Світне дерево: темний стовбур, пласка крона з трьох «хмар» і ліхтарики-плоди під нею. */
 function glowTree(
