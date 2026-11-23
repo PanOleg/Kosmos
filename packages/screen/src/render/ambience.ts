@@ -125,7 +125,9 @@ export function createAmbience(mapId: string): Ambience {
     group,
     update(time, dt, storm) {
       const k = 1 + storm * 4;
-      const [wx, wy, wz] = look.wind;
+      const wx = look.wind[0];
+      const wy = look.wind[1];
+      const wz = look.wind[2];
       for (let i = 0; i < look.count; i++) {
         const j = i * 3;
         const sway = Math.sin(time * 1.3 + phase[i]!) * 0.25;

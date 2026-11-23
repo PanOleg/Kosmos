@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Prop, Rocket } from '@horizon/sim';
 import { PALETTE } from './palette';
 import { toX, toZ } from './coords';
+import { discard } from './dispose';
 
 interface RocketView {
   zone: THREE.Mesh;
@@ -86,6 +87,12 @@ export class RocketRenderer {
       v.missile.lookAt(nx, ny, nz);
     }
   }
+
+  /** Кінець матчу: знімає зони й ракети зі сцени, звільняє геометрії й матеріали. */
+  dispose(): void {
+    for (const v of this.views) discard([v.zone, v.fill, v.missile]);
+    this.views.length = 0;
+  }
 }
 
 /**
@@ -151,5 +158,11 @@ export class PropRenderer {
       v.root.rotation.y = p.rot;
       v.root.scale.set(1, 0.05 + 0.95 * (1 - (1 - v.grow) ** 3), 1);
     }
+  }
+
+  /** Кінець матчу: знімає стіни зі сцени, звільняє геометрії й матеріали. */
+  dispose(): void {
+    for (const v of this.views) discard([v.root]);
+    this.views.length = 0;
   }
 }

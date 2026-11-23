@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TICKS_PER_SEC, type Pickup } from '@horizon/sim';
 import { PALETTE } from './palette';
+import { discard } from './dispose';
 
 /** Деталі: світлі шестерні (як іконка в HUD), обертаються й підстрибують; перед зникненням блимають. */
 export class PickupRenderer {
@@ -49,6 +50,11 @@ export class PickupRenderer {
     }
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Кінець матчу: знімає меш зі сцени й звільняє його буфери. */
+  dispose(): void {
+    discard([this.mesh]);
   }
 }
 

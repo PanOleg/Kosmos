@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { shared } from './dispose';
 
 /**
  * Готові glTF-моделі замість примітивів (DECISIONS.md, п. 24; вимоги — docs/models/README.md).
@@ -79,7 +80,9 @@ function bakeStatic(
       : list.length === 1
         ? list[0]!
         : mergeGeometries(list)!;
-  return { hull: merge(hull), glow: merge(glow), meshes, entry };
+  // Кеш живе всю сесію: наприкінці матчу ці геометрії не звільняються (render/dispose.ts).
+  for (const m of meshes) shared(m.geometry);
+  return { hull: shared(merge(hull)), glow: shared(merge(glow)), meshes, entry };
 }
 
 interface Loaded {
@@ -170,6 +173,14 @@ export const models = {
             if (m.isMesh) {
               m.castShadow = true;
               m.receiveShadow = true;
+              // Геометрії й текстури оригіналу ділять усі екземпляри: наприкінці матчу
+              // звільняються лише клони матеріалів і скелети (render/dispose.ts).
+              shared(m.geometry);
+              for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+                shared(mat);
+                for (const v of Object.values(mat) as unknown[])
+                  if (v && (v as THREE.Texture).isTexture) shared(v as THREE.Texture);
+              }
             }
           });
           loaded.set(id, {

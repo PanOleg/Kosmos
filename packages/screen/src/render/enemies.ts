@@ -30,6 +30,7 @@ import { PALETTE } from './palette';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { models, type ModelInstance } from './models';
 import { toX, toZ } from './coords';
+import { discard, disposeTree, shared } from './dispose';
 
 /**
  * Вороги кутасті, теплих кольорів, з яскравим «оком» — протилежність округлим світлим гравцям.
@@ -430,18 +431,27 @@ function geometryOf(type: EnemyType): { hull: THREE.BufferGeometry; glow: THREE.
   return GROUND_GEO[type];
 }
 
-const shadowGeo = new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2);
-const shadowMat = new THREE.MeshBasicMaterial({
-  color: 0x000000,
-  transparent: true,
-  opacity: 0.45,
-  depthWrite: false,
-});
+// Геометрії й матеріал на рівні модуля — спільні на всю сесію: наприкінці матчу
+// не звільняються (render/dispose.ts).
+for (const g of [scoutGeo, gunnerGeo, ...Object.values(GROUND_GEO), ...Object.values(DRONE_GEO)]) {
+  shared(g.hull);
+  shared(g.glow);
+}
+
+const shadowGeo = shared(new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2));
+const shadowMat = shared(
+  new THREE.MeshBasicMaterial({
+    color: 0x000000,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  }),
+);
 
 // Одинична довжина вздовж +Z від початку координат, масштабується на відстань до цілі.
-const laserGeo = new THREE.BoxGeometry(0.09, 0.09, 1).translate(0, 0, 0.5);
+const laserGeo = shared(new THREE.BoxGeometry(0.09, 0.09, 1).translate(0, 0, 0.5));
 
-const ringGeo = new THREE.RingGeometry(0.75, 1, 32).rotateX(-Math.PI / 2);
+const ringGeo = shared(new THREE.RingGeometry(0.75, 1, 32).rotateX(-Math.PI / 2));
 
 /** instanced — корпус і око малює EnemyInstances (матч); false — власні меші (галерея). */
 export function buildEnemyVisual(type: EnemyType, instanced = false): EnemyVisual {
@@ -643,6 +653,7 @@ function walkOf(type: EnemyType): (typeof WALK)[EnemyType] {
 class EnemyInstances {
   private readonly hulls = new Map<EnemyType, Batch>();
   private readonly glows = new Map<EnemyType, Batch>();
+  private readonly all: Batch[] = [];
   private readonly shadows: THREE.InstancedMesh;
   private readonly hullMat = withInstanceEmissive(
     new THREE.MeshStandardMaterial({
@@ -702,6 +713,7 @@ class EnemyInstances {
     this.scene.add(mesh);
     b = { mesh, emissive, anim };
     map.set(type, b);
+    this.all.push(b);
     return b;
   }
 
@@ -743,20 +755,35 @@ class EnemyInstances {
   }
 
   end(): void {
-    for (const map of [this.hulls, this.glows])
-      for (const b of map.values()) {
-        const n = this.counts.get(b.mesh) ?? 0;
-        b.mesh.count = n;
-        b.mesh.visible = n > 0;
-        if (n > 0) {
-          b.mesh.instanceMatrix.needsUpdate = true;
-          b.emissive.needsUpdate = true;
-          if (b.anim) b.anim.needsUpdate = true;
-        }
+    // Плаский список партій: без нового масиву й ітераторів Map щокадру.
+    for (let i = 0; i < this.all.length; i++) {
+      const b = this.all[i]!;
+      const n = this.counts.get(b.mesh) ?? 0;
+      b.mesh.count = n;
+      b.mesh.visible = n > 0;
+      if (n > 0) {
+        b.mesh.instanceMatrix.needsUpdate = true;
+        b.emissive.needsUpdate = true;
+        if (b.anim) b.anim.needsUpdate = true;
       }
+    }
     this.shadows.count = this.nShadow;
     this.shadows.visible = this.nShadow > 0;
     this.shadows.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Кінець матчу: клони геометрій типів (з атрибутами на екземпляр), буфери InstancedMesh
+   * і два матеріали. Тінь-пляма (геометрія й матеріал) спільна — звільняється лише її буфер.
+   */
+  dispose(): void {
+    discard(this.all.map((b) => b.mesh));
+    discard([this.shadows]);
+    this.all.length = 0;
+    this.hulls.clear();
+    this.glows.clear();
+    this.hullMat.dispose();
+    this.glowMat.dispose();
   }
 }
 
@@ -773,6 +800,12 @@ const turretWindupTicks = Math.round(TURRET.windup * TICKS_PER_SEC);
 export class EnemyRenderer {
   private readonly views: (EnemyVisual | null)[] = [];
   private readonly gens: number[] = [];
+  /**
+   * Запас виглядів за типом. Комірка пулу ворогів, що змінила тип, не будує вигляд заново
+   * (клон скелета й матеріалів посеред хвилі — ривок кадру), а бере вільний того самого типу;
+   * старий іде в запас. Вигляди в запасі зняті зі сцени.
+   */
+  private readonly spare = new Map<EnemyType, EnemyVisual[]>();
   // Смужки здоров'я над пораненими ворогами (як на концепті hud.jpg): фон + заливка.
   private readonly barBg: THREE.InstancedMesh;
   private readonly barFill: THREE.InstancedMesh;
@@ -862,6 +895,56 @@ export class EnemyRenderer {
     if (v) v.flash = 1;
   }
 
+  /** Вигляд у запас свого типу: зі сцени знімається, ресурси лишаються до кінця матчу. */
+  private release(v: EnemyVisual): void {
+    this.scene.remove(v.root);
+    let list = this.spare.get(v.type);
+    if (!list) {
+      list = [];
+      this.spare.set(v.type, list);
+    }
+    list.push(v);
+  }
+
+  /** Вільний вигляд типу із запасу або новий, якщо запас порожній. */
+  private acquire(type: EnemyType): EnemyVisual {
+    const v = this.spare.get(type)?.pop() ?? buildEnemyVisual(type, true);
+    // Стан попереднього ворога не має перейти до нового.
+    v.flash = 0;
+    v.spawnT = 0;
+    v.walkAmp = 0;
+    v.ring.visible = false;
+    v.laser.visible = false;
+    if (v.bubble) v.bubble.visible = false;
+    this.scene.add(v.root);
+    return v;
+  }
+
+  /** Скільки виглядів створено за матч (у комірках і в запасі) — для тестів і налагодження. */
+  get visualCount(): number {
+    let n = 0;
+    for (const v of this.views) if (v) n++;
+    for (const list of this.spare.values()) n += list.length;
+    return n;
+  }
+
+  /**
+   * Кінець матчу: звільняє вигляди (і в комірках, і в запасі — останні не в сцені, тож прибирання
+   * сцени їх не знайшло б), смужки здоров'я й спільні InstancedMesh типів.
+   */
+  dispose(): void {
+    for (let i = 0; i < this.views.length; i++) {
+      const v = this.views[i];
+      if (v) discardVisual(v);
+      this.views[i] = null;
+      this.gens[i] = -1;
+    }
+    for (const list of this.spare.values()) for (const v of list) discardVisual(v);
+    this.spare.clear();
+    discard([this.barBg, this.barFill]);
+    this.instances.dispose();
+  }
+
   update(enemies: Enemy[], players: Player[], alpha: number, dt: number, time: number): void {
     this.updateViews(enemies, players, alpha, dt, time);
     // Трансформи й кольори готові — переносимо в спільні InstancedMesh.
@@ -888,10 +971,9 @@ export class EnemyRenderer {
         continue;
       }
       if (!v || v.type !== e.type) {
-        if (v) this.scene.remove(v.root);
-        v = buildEnemyVisual(e.type, true);
+        if (v) this.release(v);
+        v = this.acquire(e.type);
         this.views[i] = v;
-        this.scene.add(v.root);
       }
       if (this.gens[i] !== e.gen) {
         this.gens[i] = e.gen;
@@ -1080,6 +1162,15 @@ export class EnemyRenderer {
       continue_flash(v, e, dt, speed, windup);
     }
   }
+}
+
+function discardVisual(v: EnemyVisual): void {
+  v.root.removeFromParent();
+  disposeTree(v.root);
+  // В інстансованому режимі ці матеріали не висять на мешах — лише носії кольору.
+  v.hullMat.dispose();
+  v.glowMat.dispose();
+  v.model?.mixer?.stopAllAction();
 }
 
 /** Спалах влучання й анімація моделі — спільний хвіст оновлення для всіх типів. */

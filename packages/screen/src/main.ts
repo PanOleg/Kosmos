@@ -47,6 +47,7 @@ import { PostFx } from './render/post';
 import { AbilityRenderer } from './render/abilities';
 import { PropRenderer, RocketRenderer } from './render/hazards';
 import { BossRenderer } from './render/boss';
+import { discard, logGpuMemory } from './render/dispose';
 import { models } from './render/models';
 import { Hud } from './ui/hud';
 import { showResults, type ResultsView } from './ui/results';
@@ -452,17 +453,18 @@ function startMatch(): void {
 
 function endMatch(): void {
   if (!match) return;
-  const keep = new Set<THREE.Object3D>([arena.group]);
-  for (const o of [...scene.children]) {
-    if (keep.has(o)) continue;
-    scene.remove(o);
-    // Матеріали — свої в кожного вигляду; геометрії моделей спільні між матчами, їх не чіпаємо.
-    o.traverse((c) => {
-      const mat = (c as THREE.Mesh).material;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-      else mat?.dispose();
-    });
-  }
+  // Кожен рендерер звільняє своє: геометрії, матеріали, текстури, буфери InstancedMesh
+  // (у three це не робиться само — без цього пам'ять відеокарти росла б з кожним матчем).
+  // Спільне між матчами (кеш моделей, заготовки) позначене shared() і лишається.
+  for (const v of match.playerViews) v.dispose();
+  match.enemyR.dispose();
+  match.bulletR.dispose();
+  match.pickupR.dispose();
+  match.rocketR.dispose();
+  match.propR.dispose();
+  match.bossR.dispose();
+  // Решта сцени матчу (здібності та все, що не має власного dispose) — тим самим обходом.
+  for (const o of [...scene.children]) if (o !== arena.group) discard([o]);
   arena.setDarkness(0);
   arena.setReactorVisible(true);
   scene.environmentIntensity = envBase;
@@ -472,6 +474,7 @@ function endMatch(): void {
   match.hud.destroy();
   match.results?.remove();
   match = null;
+  if (DEBUG) logGpuMemory(renderer);
   lobby.backToLobby();
   lobbyView.show(true);
   help.setButtonVisible(true);

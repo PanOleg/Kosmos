@@ -5,6 +5,7 @@ import { BOX, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { models, type ModelInstance } from './models';
 import { TRACER } from './projectiles';
 import { toX, toZ } from './coords';
+import { discard, shared } from './dispose';
 
 /**
  * Силуети класів за концептами: темна броня, пластини й візор кольору класу.
@@ -178,13 +179,16 @@ function buildClass(classId: ClassId): {
 /** Візуально більший за хітбокс (0.5 м): з дивана на телевізорі інакше губиться. */
 const VISUAL_SCALE = 1.35;
 
-const BLOB_GEO = new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2);
-const BLOB_MAT = new THREE.MeshBasicMaterial({
-  color: 0x000000,
-  transparent: true,
-  opacity: 0.38,
-  depthWrite: false,
-});
+// Спільні на всю сесію: наприкінці матчу не звільняються (render/dispose.ts).
+const BLOB_GEO = shared(new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2));
+const BLOB_MAT = shared(
+  new THREE.MeshBasicMaterial({
+    color: 0x000000,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+  }),
+);
 
 /** Косметичні забарвлення (DECISIONS.md, п. 48): множник кольору, металевість, шорсткість. */
 const SKIN_LOOK: Record<string, { tint: [number, number, number]; metal: number; rough: number }> =
@@ -239,6 +243,8 @@ export class PlayerView {
     let model = modelCache.get(classId);
     if (!model) {
       model = buildClass(classId);
+      shared(model.hull);
+      shared(model.glow);
       modelCache.set(classId, model);
     }
     this.suitMat = new THREE.MeshStandardMaterial({
@@ -486,6 +492,11 @@ export class PlayerView {
       );
       this.drone.rotation.y = time * 2;
     }
+  }
+
+  /** Кінець матчу: знімає гравця зі сцени й звільняє його матеріали та власні геометрії. */
+  dispose(): void {
+    discard([this.root]);
   }
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TEAM_PLAYER, type ClassId, type Projectile } from '@horizon/sim';
 import { PALETTE } from './palette';
+import { discard } from './dispose';
 
 /** Трасери за класом (концепт hud.jpg). Червоний — лише ворожий. */
 export const TRACER: Record<ClassId, number> = {
@@ -82,5 +83,10 @@ export class ProjectileRenderer {
     this.player.instanceMatrix.needsUpdate = true;
     if (this.player.instanceColor) this.player.instanceColor.needsUpdate = true;
     this.enemy.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Кінець матчу: знімає меші зі сцени й звільняє їхні буфери. */
+  dispose(): void {
+    discard([this.player, this.enemy]);
   }
 }
