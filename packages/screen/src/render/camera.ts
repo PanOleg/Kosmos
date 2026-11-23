@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addTrauma } from './feel';
 
 /**
  * Одна спільна камера: дивиться на центр мас гравців під кутом ~58°,
@@ -21,9 +22,13 @@ export class GameCamera {
     return this.focus;
   }
 
-  /** 0..1, квадратичне згасання дає «удар», а не постійне дрижання. */
-  shake(amount: number): void {
-    this.trauma = Math.min(1, this.trauma + amount);
+  /**
+   * 0..1, квадратичне згасання дає «удар», а не постійне дрижання.
+   * cap — стеля для дрібних подій (постріли, влучання): камера спільна на всіх гравців,
+   * тож вони не мають накопичуватись у постійну тряску.
+   */
+  shake(amount: number, cap = 1): void {
+    this.trauma = addTrauma(this.trauma, amount, cap);
   }
 
   update(points: { x: number; z: number }[], count: number, dt: number, time: number): void {

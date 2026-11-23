@@ -54,6 +54,10 @@ import { dayNumber, loadProgress, recordMatch, saveProgress } from './meta/progr
 import { LobbyView } from './ui/lobby';
 import { t } from './ui/i18n';
 import { CLASS_IDS, LobbyHost, PAUSE_BY_SCREEN, type Slot } from './net/lobby';
+import { AutoQuality, estimateRefresh, qualitySettings } from './quality';
+import { ErrorGate } from './frameGuard';
+import { keepScreenAwake } from './wake';
+import { AudioHint, needsAudioHint } from './ui/audioHint';
 import { PeerJsHost } from './net/peerjsHost';
 import { LocalHost } from './net/localHost';
 import { RoomTakenError } from './net/transport';
@@ -119,7 +123,8 @@ if (DEBUG) Object.assign(window as unknown as Record<string, unknown>, { sfx, mu
 const debug = new DebugOverlay();
 // ?lowfx — без постобробки, для слабких ноутбуків.
 const LOWFX = params.has('lowfx');
-const post = new PostFx(renderer, scene, cam.camera, !LOWFX);
+// let: автоякість може повернути постобробку, а PostFx.disable() звільняє її назавжди.
+let post = new PostFx(renderer, scene, cam.camera, !LOWFX);
 renderer.info.autoReset = false;
 if (DEBUG) {
   // Замір вартості кадру: N рендерів підряд, readPixels змушує GPU доробити все до кінця.
@@ -155,6 +160,10 @@ watchPage('екран');
 let currentRoom = '';
 startUpload('screen', () => currentRoom);
 const diagView = new DiagView();
+// Екран не гасне посеред матчу, хоч до нього ніхто не торкається (керують з телефонів).
+const keepAwake = keepScreenAwake();
+// Звук чекає на жест саме на екрані — кажемо про це, поки він мовчить.
+const audioHint = new AudioHint();
 lobby.log = (text) => diag.add('лобі', text);
 lobby.onLog = (slot, lines) => diag.addForeign(`П${slot + 1}`, lines);
 
@@ -200,6 +209,8 @@ lobbyView.onSettingsChange = (s) => {
   });
   arena = makeArena(s);
   currentMapId = buildConfig(s).map.id;
+  // Нова арена компілює шейдери — це не привід знижувати якість.
+  quality?.settleNow();
 };
 
 // Мета-прогрес екіпажу (DECISIONS.md, п. 48): рекорди, досягнення, щоденний контракт.
@@ -347,6 +358,9 @@ function startMatch(): void {
     order.map((s) => ({ classId: s.classId! })),
   );
   lobby.beginMatch(game, order);
+  keepAwake();
+  // Перші кадри матчу — компіляція шейдерів і нові меші; автоякість їх не рахує.
+  quality?.settleNow();
   const sources = order.map((s): InputSource => {
     if (s.kind === 'keyboard') return new KeyboardInput(keyboardLayout.get(s) ?? LAYOUT_WASD);
     if (s.kind === 'bot') return new BotSource(s.index);
@@ -681,44 +695,52 @@ function handleMatchEvents(m: Match): void {
 
 let last = performance.now();
 let acc = 0;
-// Автоякість (DECISIONS.md, п. 44): постійно міряємо кадр у вікнах по 2 с; якщо повільніше за
-// ~45 fps — крок униз і пауза 3 с на перевірку. Назад не піднімаємо: інакше якість «гойдалася б»
-// разом із кількістю ворогів. Рівні: 1 — без bloom/MSAA, роздільність 1; 2 — без тіней;
-// 3 — роздільність 0.75. Перше вікно після старту/зміни пропускаємо: там компіляція шейдерів.
-let qLevel = LOWFX ? 1 : 0;
-let qTime = 0;
-let qFrames = 0;
-let qSkip = 1;
-function autoQuality(dt: number): void {
-  // ?hifx — завжди повна якість (запис відео, вкладка в фоні на старті).
-  if (qLevel >= 3 || params.has('hifx')) return;
-  qTime += dt;
-  qFrames++;
-  if (qTime < (qSkip > 0 ? 3 : 2)) return;
-  const avg = qTime / qFrames;
-  qTime = 0;
-  qFrames = 0;
-  if (qSkip > 0) {
-    qSkip--;
-    return;
+// Автоякість (DECISIONS.md, п. 44): логіка й пояснення — у quality.ts. Тут лише застосування
+// рівня. ?hifx — завжди повна якість (запис відео); ?lowfx — починаємо без постобробки й вище
+// не піднімаємось.
+const HIFX = params.has('hifx');
+/** null — поки міряємо ритм дисплея або з ?hifx. */
+let quality: AutoQuality | null = null;
+/** Джерела світла, яким автоякість вимкнула тіні, — щоб повернути саме їм. */
+const shadowsOff = new Set<THREE.Light>();
+function applyQuality(level: number): void {
+  const want = qualitySettings(level, window.devicePixelRatio);
+  if (!want.post && post.enabled) post.disable();
+  if (want.pixelRatio !== renderer.getPixelRatio()) {
+    renderer.setPixelRatio(want.pixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    post.setSize(window.innerWidth, window.innerHeight);
   }
-  if (avg <= 1 / 45) return;
-  qLevel++;
-  qSkip = 1;
-  if (qLevel === 1) {
-    post.disable();
-    renderer.setPixelRatio(1);
-  } else if (qLevel === 2) {
-    // Без проходу тіней кожен об'єкт малюється один раз, а не двічі.
-    renderer.shadowMap.enabled = false;
-    scene.traverse((o) => {
-      if ((o as THREE.Light).isLight) (o as THREE.Light).castShadow = false;
-    });
-  } else renderer.setPixelRatio(0.75);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  console.info(`[quality] кадр ${(avg * 1000).toFixed(1)} мс — рівень ${qLevel}`);
+  if (want.shadows !== renderer.shadowMap.enabled) {
+    renderer.shadowMap.enabled = want.shadows;
+    if (!want.shadows) {
+      // Без проходу тіней кожен об'єкт малюється один раз, а не двічі.
+      scene.traverse((o) => {
+        const l = o as THREE.Light;
+        if (l.isLight && l.castShadow) {
+          l.castShadow = false;
+          shadowsOff.add(l);
+        }
+      });
+    } else {
+      for (const l of shadowsOff) l.castShadow = true;
+      shadowsOff.clear();
+      // Шейдери зібрані без тіней — перезбираємо (арену могли змінити, поки тіней не було).
+      scene.traverse((o) => {
+        const mat = (o as THREE.Mesh).material;
+        if (Array.isArray(mat)) mat.forEach((x) => (x.needsUpdate = true));
+        else if (mat) mat.needsUpdate = true;
+      });
+    }
+  }
+  if (want.post && !post.enabled && !LOWFX) {
+    // Після роздільності: буфери постобробки беруть розмір з рендерера.
+    post = new PostFx(renderer, scene, cam.camera, true);
+    post.setBloom(...arena.sky.bloom);
+    post.setGrade(arena.sky.grade);
+  }
 }
-(window as unknown as { quality: () => number }).quality = () => qLevel;
+(window as unknown as { quality: () => number }).quality = () => quality?.level ?? 0;
 let lobbyRenderAt = 0;
 
 function frameLobby(now: number, dt: number): void {
@@ -749,11 +771,10 @@ function frameMatch(m: Match, now: number, dt: number): void {
   // Пауза й відлік після неї: симуляція стоїть, рендер живе (DECISIONS.md, п. 42).
   const running = lobby.running();
   if (!running) acc = 0;
-  // Хіт-стоп: симуляція стоїть кілька кадрів, рендер і частинки — ні.
-  else if (m.fx.hitStop > 0) m.fx.hitStop = Math.max(0, m.fx.hitStop - dt);
-  else acc += dt;
+  // Хіт-стоп (лише великі моменти, render/feel.ts): симуляція стоїть, рендер і частинки — ні.
+  else acc += m.fx.stop.consume(dt);
   let steps = 0;
-  while (acc >= DT && steps < 6 && m.fx.hitStop <= 0) {
+  while (acc >= DT && steps < 6 && m.fx.stop.left <= 0) {
     for (let i = 0; i < m.inputs.length; i++) m.sources[i]?.read(m.inputs[i]!);
     step(g, m.inputs);
     handleMatchEvents(m);
@@ -865,29 +886,91 @@ function musicLevel(): MusicLevel {
   return match.game.config.waves[w.index]?.boss ? 'boss' : 'fight';
 }
 
+/** Чи йде бій: лише такий час показує автоякості, що запас справді є. */
+function inFight(): boolean {
+  return !!match && !match.results && lobby.running() && musicLevel() !== 'calm';
+}
+
+// Помилка в кадрі не має зупиняти гру назавжди: наступний кадр замовляємо першим, помилку
+// пишемо в журнал зв'язку — але ту саму не частіше ніж раз на 5 с.
+const frameErrors = new ErrorGate();
+function frameError(where: string, err: unknown): void {
+  const n = frameErrors.pass(
+    `${where}: ${err instanceof Error ? err.message : String(err)}`,
+    performance.now(),
+  );
+  if (n === null) return;
+  logErr(n > 1 ? `${where} (×${n})` : where, err);
+  console.error(err);
+}
+
+/** Скільки тривала робота попереднього кадру, с. */
+let frameCost = 0;
+
 function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const t0 = performance.now();
+  const rawDt = Math.max(0, (now - last) / 1000);
   // Обмеження кадру: після вкладки у фоні не наздоганяємо сотні кроків.
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.1, rawDt);
   last = now;
-  if (document.visibilityState === 'visible') autoQuality(dt);
-  lobby.update();
-  music.tick();
-  music.setLevel(musicLevel());
-  // Пауза й відлік — голосом.
-  const paused = !!match && lobby.pause !== null;
-  const counting = !!match && !paused && lobby.resumeIn() > 0;
-  if (paused && !wasPaused) voice.say('pause', 2);
-  if (counting && !wasCounting) voice.say('countdown', 3);
-  wasPaused = paused;
-  wasCounting = counting;
-  music.setMuffled(!!match && (lobby.pause !== null || lobby.resumeIn() > 0 || !!match.results));
-  if (match) frameMatch(match, now, dt);
-  else frameLobby(now, dt);
-  arena.update(now / 1000, cam.focusPoint);
-  ambience?.update(now / 1000, dt, stormK);
-  renderer.info.reset();
-  post.render();
-  debug.frame(dt, renderer, debugLine());
+  try {
+    if (quality && document.visibilityState === 'visible') {
+      const level = quality.frame(rawDt, frameCost, inFight());
+      if (level !== null) {
+        applyQuality(level);
+        diag.add(
+          'якість',
+          `кадр ${(quality.lastAvg * 1000).toFixed(1)} мс при бюджеті ${(quality.budget * 1000).toFixed(1)} мс — рівень ${level}`,
+        );
+      }
+    }
+    audioHint.set(needsAudioHint(sfx.running, audioPrefs));
+    lobby.update();
+    music.tick();
+    music.setLevel(musicLevel());
+    // Пауза й відлік — голосом.
+    const paused = !!match && lobby.pause !== null;
+    const counting = !!match && !paused && lobby.resumeIn() > 0;
+    if (paused && !wasPaused) voice.say('pause', 2);
+    if (counting && !wasCounting) voice.say('countdown', 3);
+    wasPaused = paused;
+    wasCounting = counting;
+    music.setMuffled(!!match && (lobby.pause !== null || lobby.resumeIn() > 0 || !!match.results));
+    if (match) frameMatch(match, now, dt);
+    else frameLobby(now, dt);
+  } catch (err) {
+    frameError('кадр', err);
+  }
+  // Окремо: збій логіки не має лишати екран чорним, і навпаки.
+  try {
+    arena.update(now / 1000, cam.focusPoint);
+    ambience?.update(now / 1000, dt, stormK);
+    renderer.info.reset();
+    post.render();
+    debug.frame(dt, renderer, debugLine());
+  } catch (err) {
+    frameError('рендер', err);
+  }
+  frameCost = (performance.now() - t0) / 1000;
+}
+
+// Спершу — ритм дисплея: кілька порожніх кадрів без рендера приходять рівно з його частотою
+// (30 / 50 / 60 / 120 Гц), і далі автоякість порівнює кадри саме з нею. Менше ніж пів секунди.
+const CALIBRATION_FRAMES = 24;
+const calibration: number[] = [];
+let calibrationLast = 0;
+function calibrate(now: number): void {
+  if (calibrationLast) calibration.push((now - calibrationLast) / 1000);
+  calibrationLast = now;
+  if (calibration.length < CALIBRATION_FRAMES) {
+    requestAnimationFrame(calibrate);
+    return;
+  }
+  const refresh = estimateRefresh(calibration);
+  quality = new AutoQuality(refresh, LOWFX ? 1 : 0);
+  diag.add('якість', `дисплей ~${Math.round(1 / refresh)} Гц`);
+  last = now;
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+requestAnimationFrame(HIFX ? frame : calibrate);

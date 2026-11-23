@@ -7,17 +7,7 @@ import { ParticleSystem } from './particles';
 import { PALETTE, classColor } from './palette';
 import type { PlayerView } from './players';
 import { toX, toZ } from './coords';
-
-/** Сила ефектів в одному місці — найшвидший спосіб крутити відчуття. */
-const FEEL = {
-  shotShake: 0.025,
-  hitShake: 0.03,
-  killShake: 0.16,
-  playerHitShake: 0.45,
-  killHitStop: 0.055,
-  maxHitStop: 0.1,
-  playerHitStop: 0.08,
-};
+import { FEEL, HitStop } from './feel';
 
 /**
  * Переводить події симуляції у зворотний зв'язок: частинки, спалахи, звук, тремтіння, хіт-стоп.
@@ -26,8 +16,8 @@ const FEEL = {
 export class FxDirector {
   readonly sparks: ParticleSystem;
   readonly debris: ParticleSystem;
-  /** Секунди, протягом яких симуляція стоїть (рендер і частинки йдуть далі). */
-  hitStop = 0;
+  /** Зупинка симуляції на великих моментах (рендер і частинки йдуть далі) — див. feel.ts. */
+  readonly stop = new HitStop();
   private readonly vignette: HTMLDivElement;
   private vignetteA = 0;
   private readonly dashTrail: number[] = [0, 0, 0, 0];
@@ -84,7 +74,7 @@ export class FxDirector {
       case 'shot': {
         this.players[e.a]?.fire();
         this.sfx.shot(e.a, this.pan(e.x));
-        this.cam.shake(FEEL.shotShake);
+        this.cam.shake(FEEL.shotShake, FEEL.smallShakeCap);
         // Гільза-іскра вбік.
         this.sparks.burst(2, X, 0.9, Z, e.x2, -e.y2, 6, 0.8, 0.08, 0.12, PALETTE.playerShot);
         break;
@@ -92,15 +82,15 @@ export class FxDirector {
       case 'hit': {
         this.enemies.hit(e.a);
         this.sfx.hit(this.pan(e.x));
-        this.cam.shake(FEEL.hitShake);
+        this.cam.shake(FEEL.hitShake, FEEL.smallShakeCap);
         // Іскри летять далі за напрямком кулі.
         this.sparks.burst(6, X, 0.8, Z, e.x2, -e.y2, 9, 1.4, 0.18, 0.14, 0xfff2c0);
         break;
       }
       case 'kill': {
         this.sfx.kill(this.pan(e.x));
-        this.cam.shake(FEEL.killShake);
-        this.hitStop = Math.min(FEEL.maxHitStop, this.hitStop + FEEL.killHitStop);
+        this.cam.shake(FEEL.killShake, FEEL.killShakeCap);
+        this.stop.small();
         this.sparks.burst(22, X, 0.7, Z, 1, 0, 12, Math.PI * 2, 0.35, 0.22, PALETTE.enemyEye);
         this.sparks.burst(10, X, 0.7, Z, 1, 0, 5, Math.PI * 2, 0.5, 0.35, PALETTE.workLight);
         this.debris.burst(
@@ -148,7 +138,7 @@ export class FxDirector {
       case 'explosion': {
         this.sfx.explosion(this.pan(e.x));
         this.cam.shake(0.55);
-        this.hitStop = Math.max(this.hitStop, 0.05);
+        this.stop.small();
         this.sparks.burst(40, X, 1, Z, 1, 0, 14, Math.PI * 2, 0.45, 0.3, 0xffb050);
         this.sparks.burst(20, X, 0.6, Z, 1, 0, 6, Math.PI * 2, 0.8, 0.5, 0xff3a1a);
         this.debris.burst(10, X, 1.2, Z, 1, 0, 8, Math.PI * 2, 1.4, 0.16, PALETTE.enemyDark);
@@ -174,7 +164,7 @@ export class FxDirector {
         // Слабке місце: великий помаранчевий спалах і окремий звук — «саме так і треба».
         this.enemies.hit(e.a);
         this.sfx.weakHit(this.pan(e.x));
-        this.cam.shake(0.06);
+        this.cam.shake(FEEL.weakHitShake, FEEL.smallShakeCap);
         this.sparks.burst(12, X, 1.2, Z, e.x2, -e.y2, 11, 1.2, 0.25, 0.2, 0xffa030);
         break;
       }
@@ -184,7 +174,7 @@ export class FxDirector {
       case 'craneHit': {
         this.sfx.craneHit(this.pan(e.x));
         this.cam.shake(0.7);
-        this.hitStop = Math.max(this.hitStop, 0.06);
+        this.stop.small();
         this.debris.burst(16, X, 0.3, Z, 1, 0, 7, Math.PI * 2, 1.2, 0.2, 0x6a6058);
         this.sparks.burst(24, X, 0.3, Z, 1, 0, 9, Math.PI * 2, 0.35, 0.25, 0xffb050);
         this.flashLight.position.x = X;
@@ -195,7 +185,7 @@ export class FxDirector {
       case 'bossPhase':
         this.sfx.bossPhase();
         this.cam.shake(0.9);
-        this.hitStop = Math.max(this.hitStop, 0.12);
+        this.stop.big(FEEL.bossPhaseHitStop);
         this.sparks.burst(50, X, 4, Z, 1, 0, 12, Math.PI * 2, 0.7, 0.35, 0xff5a3a);
         this.flashLight.position.x = X;
         this.flashLight.position.z = Z;
@@ -232,7 +222,7 @@ export class FxDirector {
       case 'bossDown': {
         this.sfx.bossDown();
         this.cam.shake(1);
-        this.hitStop = Math.max(this.hitStop, 0.15);
+        this.stop.big(FEEL.bossDownHitStop);
         this.sparks.burst(60, X, 1.5, Z, 1, 0, 16, Math.PI * 2, 0.6, 0.35, 0xffb050);
         this.debris.burst(20, X, 1.5, Z, 1, 0, 9, Math.PI * 2, 1.8, 0.25, 0xe8b020);
         this.flashLight.position.x = X;
@@ -292,8 +282,8 @@ export class FxDirector {
       case 'playerHit': {
         this.players[e.a]?.hitFlash();
         this.sfx.playerHit();
-        this.cam.shake(FEEL.playerHitShake);
-        this.hitStop = Math.max(this.hitStop, FEEL.playerHitStop);
+        // Без хіт-стопу: чотирьох гравців б'ють часто, а зупинка — спільна на всіх.
+        this.cam.shake(FEEL.playerHitShake, FEEL.playerHitShakeCap);
         this.vignetteA = Math.min(1, this.vignetteA + 0.6);
         this.sparks.burst(10, X, 1, Z, X - toX(e.x2), Z - toZ(e.y2), 7, 1.5, 0.25, 0.15, 0xff3020);
         break;
@@ -334,7 +324,8 @@ export class FxDirector {
         break;
       case 'playerDown':
         this.sfx.playerDown();
-        this.cam.shake(0.6);
+        this.cam.shake(FEEL.playerDownShake);
+        this.stop.big(FEEL.playerDownHitStop);
         this.vignetteA = 1;
         break;
       case 'dash':
