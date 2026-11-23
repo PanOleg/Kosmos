@@ -23,12 +23,18 @@ export function placeProp(game: Game, x: number, y: number, rot: number): boolea
   return true;
 }
 
-/** Наприкінці хвилі з Прорабом укриття розсипаються (DECISIONS.md, п. 36). */
-export function clearProps(game: Game): void {
+/**
+ * Наприкінці хвилі з Прорабом укриття розсипаються (DECISIONS.md, п. 36). Якщо задано точку
+ * й радіус — лише ті, чий центр у цьому радіусі (запобіжник від застрягання). Повертає кількість.
+ */
+export function clearProps(game: Game, x = 0, y = 0, reach = Infinity): number {
   const props = game.state.props;
+  let gone = 0;
   for (let slot = 0; slot < props.length; slot++) {
     const p = props[slot]!;
     if (!p.alive) continue;
+    if ((p.x - x) ** 2 + (p.y - y) ** 2 > reach * reach) continue;
+    gone++;
     const o = game.world.obstacles[game.world.dynamicBase + slot]!;
     const box = [o.minX, o.minY, o.maxX, o.maxY] as const;
     clearDynamic(game.world, slot);
@@ -36,4 +42,5 @@ export function clearProps(game: Game): void {
     p.alive = false;
     emit(game.events, 'propGone', p.x, p.y, 0, 0, slot);
   }
+  return gone;
 }

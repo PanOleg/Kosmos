@@ -4,6 +4,7 @@ import {
   step,
   spawnEnemy,
   buildWaves,
+  botInput,
   emptyInput,
   threatOf,
   ENEMIES,
@@ -14,7 +15,7 @@ import {
 } from '../src/index';
 import { raycast } from '../src/collision/world';
 import { spawnProjectile } from '../src/systems/combat';
-import { steer, steerTo } from '../src/systems/enemies';
+import { steer, steerTo, unstuckStats } from '../src/systems/enemies';
 import { navCell, navUnreachable, updateNav } from '../src/systems/navigation';
 import { placeProp } from '../src/systems/props';
 import { foremanScoutCap, wallSeals } from '../src/ai/foreman';
@@ -164,6 +165,84 @@ describe('sealed nav field (foreman walls)', () => {
     }
     expect(cut).toBe(0);
     expect(most).toBeLessThan(80);
+  });
+});
+
+describe('anti-stuck: a wedged ground enemy never holds the wave', () => {
+  /** Кишеня між перегородкою й кашпо на станції (сід 6): поле «бачить» шлях, тіло — ні. */
+  const POCKET = { x: -12.98, y: -13.76 };
+  const fired = () => unstuckStats.crumbled + unstuckStats.moved;
+
+  test('wedged with no cover around: relocated to a cell with a path and walks to the player', () => {
+    const g = setup(['assault']);
+    put(g, 0, -5.87, -7.86);
+    const e = g.state.enemies[spawnEnemy(g, 'scout', POCKET.x, POCKET.y)]!;
+    // Умова помилки: шість секунд тисне в кут і нікуди не дівається.
+    run(g, 60 * 6 - 5);
+    expect(Math.hypot(e.x - POCKET.x, e.y - POCKET.y)).toBeLessThan(0.6);
+    const moved = unstuckStats.moved;
+    run(g, 10);
+    expect(unstuckStats.moved).toBe(moved + 1);
+    expect(navUnreachable(g.nav, e.x, e.y)).toBe(false);
+    expect(g.nav.blocked[navCell(g.nav, e.x, e.y)]).toBe(0);
+    run(g, 60 * 6);
+    expect(Math.hypot(e.x + 5.87, e.y + 7.86)).toBeLessThan(2.5);
+  });
+
+  test('wedged next to foreman cover: the cover nearby crumbles first, the far one stays', () => {
+    const g = setup(['assault']);
+    put(g, 0, -5.87, -7.86);
+    placeProp(g, -9.89, -13.99, 3.31);
+    placeProp(g, 14, 14, 0);
+    const e = g.state.enemies[spawnEnemy(g, 'scout', POCKET.x, POCKET.y)]!;
+    const before = { ...unstuckStats };
+    run(g, 60 * 3 + 5);
+    expect(unstuckStats.crumbled).toBe(before.crumbled + 1);
+    expect(unstuckStats.moved).toBe(before.moved);
+    expect(propsAlive(g)).toBe(1);
+    expect(g.state.props.find((p) => p.alive)!.x).toBe(14);
+    run(g, 60 * 10);
+    expect(Math.hypot(e.x + 5.87, e.y + 7.86)).toBeLessThan(2.5);
+  });
+
+  test('enemies that stand still by design are left alone', () => {
+    const g = setup(['assault']);
+    put(g, 0, -20, 0);
+    // Укриття у відкритому полі поруч: якби запобіжник спрацював хибно, воно б розсипалось.
+    placeProp(g, -14, 6, 0);
+    const shell = g.state.enemies[spawnEnemy(g, 'shell', -10, 0)]!;
+    spawnEnemy(g, 'gunner', -8, 4);
+    spawnEnemy(g, 'gunner', -8, -4);
+    spawnEnemy(g, 'repairer', -6, 0);
+    spawnEnemy(g, 'spider', -12, -6);
+    spawnEnemy(g, 'turret', -16, 6);
+    const stunned = g.state.enemies[spawnEnemy(g, 'scout', 5, 12)]!;
+    // Натовп Скаутів довкола гравця: задні не можуть підійти, але це не пастка.
+    for (let k = 0; k < 14; k++) spawnEnemy(g, 'scout', -24 + (k % 5), 4 + Math.floor(k / 5));
+    const before = fired();
+    const at = { x: stunned.x, y: stunned.y };
+    run(g, 60 * 40, () => {
+      stunned.stun = 10;
+      for (const e of g.state.enemies) if (e.alive) e.hp = e.maxHp;
+    });
+    expect(fired()).toBe(before);
+    expect(propsAlive(g)).toBe(1);
+    // Заглушеного могли хіба що трохи посунути сусіди — переставляти його ніхто не мав.
+    expect(Math.hypot(stunned.x - at.x, stunned.y - at.y)).toBeLessThan(1);
+    expect(stunned.stuckN).toBe(0);
+    expect(shell.stuckN).toBe(0);
+  });
+
+  test('solo medic bot, seed 2: the foreman wave is cleared (a Scout pinned at the reactor rim)', () => {
+    const g = createGame(undefined, 2, [{ classId: 'medic' }]);
+    const inputs = [emptyInput()];
+    let ticks = 0;
+    while (g.state.phase === 'playing' && g.state.wave.index <= 5 && ticks++ < 60 * 600) {
+      botInput(g, 0, inputs[0]!);
+      step(g, inputs);
+    }
+    expect(g.state.phase).toBe('playing');
+    expect(g.state.wave.index).toBe(6);
   });
 });
 

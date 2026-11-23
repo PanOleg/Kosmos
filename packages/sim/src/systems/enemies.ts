@@ -10,7 +10,14 @@ import { DT } from '../math';
 import { randRange } from '../rng';
 import type { Game } from '../state';
 import { updateScout } from '../ai/scout';
-import { sampleNav, navDir, navUnreachable, updateNav } from './navigation';
+import {
+  sampleNav,
+  navDir,
+  navOpen,
+  navNearestOpen,
+  navUnreachable,
+  updateNav,
+} from './navigation';
 import { clearProps } from './props';
 import { updateGunner } from '../ai/gunner';
 import { updateWasp } from '../ai/wasp';
@@ -35,6 +42,32 @@ const DRONE_GROUNDED_ALT = 0.4;
 export const steer = { x: 0, y: 0 };
 
 const NAV_EVERY = 10;
+
+/**
+ * Запобіжник від застрягання наземних ворогів. Поле навігації може «бачити» шлях там, де тіло
+ * фізично затиснуте (кишеня між укриттям Прораба й стіною, клітинка «в стіні»): ворог вічно
+ * тисне в кут, а хвиля не закінчується. Тому міряємо справжній поступ: якщо ворог іде до цілі
+ * (steerTo), але за STUCK_TICKS так і не відійшов від точки на STUCK_MOVE — він застряг.
+ * Спершу розсипаються укриття Прораба поруч; не допомогло (або їх немає) — ще за STUCK_TICKS
+ * ворога переставляє на найближчу вільну клітинку зі шляхом до гравця, щоразу далі, а
+ * наостанок — до шлюзу. Хто стоїть за задумом (в укритті, на опорі, заглушений, у замаху),
+ * до цілі не йде й сюди не потрапляє; хто має вільну пряму до гравця — теж (то натовп, не пастка).
+ */
+export const STUCK_TICKS = 180;
+export const STUCK_MOVE = 0.5;
+/** Укриття, центр якого не далі за стільки метрів від застряглого, розсипається. */
+export const STUCK_PROP_REACH = 5;
+/** Крок, на який росте мінімальна відстань кожної наступної перестановки, м. */
+const STUCK_HOP = 3;
+/** Після стількох перестановок — одразу до шлюзу. */
+const STUCK_HOPS = 4;
+/** Не ближче за стільки метрів шляху від гравця. */
+const STUCK_KEEP_AWAY = 4;
+/** Скільки разів запобіжник спрацював (для тестів і діагностики; на симуляцію не впливає). */
+export const unstuckStats = { crumbled: 0, moved: 0 };
+
+/** steerTo цього тику вів ворога до цілі, до якої ще далеко. */
+let seeking = false;
 
 export function spawnEnemy(game: Game, type: EnemyType, x: number, y: number, group = -1): number {
   const s = game.state;
@@ -83,6 +116,10 @@ export function spawnEnemy(game: Game, type: EnemyType, x: number, y: number, gr
     e.ally = -1;
     e.cd = 0;
     e.t2 = 0;
+    e.stuckX = x;
+    e.stuckY = y;
+    e.stuckT = 0;
+    e.stuckN = 0;
     s.enemiesAlive++;
     emit(game.events, 'spawn', x, y, 0, 0, i);
     return i;
@@ -145,8 +182,11 @@ export function steerTo(game: Game, e: Enemy, tx: number, ty: number): void {
     const l = Math.sqrt(dx * dx + dy * dy) || 1;
     steer.x = dx / l;
     steer.y = dy / l;
+    // Біля самої точки ворог тупцює на місці — це не застрягання.
+    seeking = l > 1;
     return;
   }
+  seeking = true;
   if (sampleNav(game.nav, e.x, e.y)) {
     steer.x = navDir.x;
     steer.y = navDir.y;
@@ -176,6 +216,66 @@ function propsSealPath(game: Game): boolean {
     if (navUnreachable(game.nav, e.x, e.y)) return true;
   }
   return false;
+}
+
+/**
+ * Облік поступу наземного ворога після руху цього тику (див. STUCK_TICKS).
+ * Усе детерміновано: лише стан ворога, поле навігації й геометрія.
+ */
+function trackStuck(game: Game, e: Enemy): void {
+  const dx = e.x - e.stuckX;
+  const dy = e.y - e.stuckY;
+  if (dx * dx + dy * dy > STUCK_MOVE * STUCK_MOVE) {
+    e.stuckX = e.x;
+    e.stuckY = e.y;
+    e.stuckT = 0;
+    return;
+  }
+  if (!seeking || e.stagger > 0) return;
+  if (++e.stuckT % STUCK_TICKS !== 0) return;
+  // Вільна пряма до гравця: заважають хіба що свої ж (натовп), і гравець його дістане.
+  const p = e.target >= 0 ? game.state.players[e.target] : undefined;
+  if (!p || p.down || canWalk(game, e.x, e.y, p.x, p.y, e.radius)) {
+    e.stuckT = 0;
+    return;
+  }
+  if (clearProps(game, e.x, e.y, STUCK_PROP_REACH) > 0) {
+    unstuckStats.crumbled++;
+    // Ще STUCK_TICKS на те, щоб вийти самому; далі — перестановка.
+    e.stuckT = STUCK_TICKS;
+    return;
+  }
+  if (e.stuckT < STUCK_TICKS * 2) return;
+  let x = e.x;
+  let y = e.y;
+  if (
+    e.stuckN < STUCK_HOPS &&
+    navNearestOpen(game.nav, e.x, e.y, e.stuckN * STUCK_HOP, STUCK_KEEP_AWAY, 12)
+  ) {
+    x = navOpen.x;
+    y = navOpen.y;
+  } else {
+    // Остання надія: шлюз, найближчий до ворога, — звідти дорога є завжди.
+    let best = Infinity;
+    for (const a of game.config.map.airlocks) {
+      const l = Math.hypot(a.x, a.y) || 1;
+      const ax = a.x - (a.x / l) * 1.5;
+      const ay = a.y - (a.y / l) * 1.5;
+      const d = (ax - e.x) ** 2 + (ay - e.y) ** 2;
+      if (d < best) {
+        best = d;
+        x = ax;
+        y = ay;
+      }
+    }
+  }
+  const r = resolveCircle(game.world, x, y, e.radius);
+  e.x = e.px = e.stuckX = r.x;
+  e.y = e.py = e.stuckY = r.y;
+  e.vx = e.vy = 0;
+  e.stuckT = 0;
+  e.stuckN++;
+  unstuckStats.moved++;
 }
 
 function pickTarget(game: Game, e: Enemy): number {
@@ -228,6 +328,7 @@ export function updateEnemies(game: Game): void {
 
     steer.x = 0;
     steer.y = 0;
+    seeking = false;
     // Заглушений ЕМІ: стоїть, не атакує, вразливий (автоприціл бере його охочіше).
     if (e.stun > 0 && e.type !== 'core') {
       e.stun--;
@@ -352,6 +453,8 @@ export function updateEnemies(game: Game): void {
       const r = resolveCircle(game.world, e.x + e.vx * DT, e.y + e.vy * DT, e.radius);
       e.x = r.x;
       e.y = r.y;
+      // Турель стоїть за задумом; Павук, що дереться до опори, має власний запобіжник.
+      if (e.type !== 'turret' && !(e.type === 'spider' && e.cover >= 0)) trackStuck(game, e);
     }
   }
 }
