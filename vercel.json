@@ -10,7 +10,7 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
     {
-      "source": "/(models|voice|classes|controller/classes)/(.*)",
+      "source": "/(models|voice|classes|textures|controller/classes)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

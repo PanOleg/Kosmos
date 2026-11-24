@@ -1,9 +1,48 @@
 import * as THREE from 'three';
+import { shared } from './dispose';
 
 /**
- * Процедурні текстури станції (ассетів немає). Малюються один раз на canvas.
+ * Процедурні текстури станції. Малюються один раз на canvas.
  * Більшість — сірі: колір дає матеріал, тож одна текстура служить усім відтінкам.
+ * Намальовані текстури (public/textures, з docs/art-in через scripts/art/process_textures.py)
+ * підміняють процедурні там, де є файл і браузер; під node (тести) лишаються процедурні.
  */
+
+const PAINTED_DIR = `${import.meta.env?.BASE_URL ?? '/'}textures/`;
+const paintedCache = new Map<string, THREE.Texture>();
+
+/**
+ * Намальована безшовна плитка. Вантажиться у фоні: поки файла немає, поверхня просто без малюнка
+ * (колір матеріалу). Спільна між побудовами арени, тому shared() — disposeTree її не чіпає.
+ * null — немає браузерного Image (тести): викликач бере процедурну текстуру.
+ */
+export function paintedTile(name: string, repeat: number): THREE.Texture | null {
+  if (typeof Image === 'undefined') return null;
+  const key = `${name}:${repeat}`;
+  let t = paintedCache.get(key);
+  if (!t) {
+    t = shared(new THREE.TextureLoader().load(`${PAINTED_DIR}${name}.webp`));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeat, repeat);
+    t.anisotropy = 4;
+    paintedCache.set(key, t);
+  }
+  return t;
+}
+
+let containerPaint: HTMLImageElement | null = null;
+const containerWaiting: (() => void)[] = [];
+/** Сіра намальована основа борту контейнера; fn викликається, коли картинка готова. */
+function withContainerPaint(fn: (img: HTMLImageElement) => void): void {
+  if (typeof Image === 'undefined') return;
+  if (containerPaint?.complete && containerPaint.naturalWidth > 0) return fn(containerPaint);
+  containerWaiting.push(() => fn(containerPaint!));
+  if (containerPaint) return;
+  containerPaint = new Image();
+  containerPaint.onload = () => containerWaiting.splice(0).forEach((f) => f());
+  containerPaint.src = `${PAINTED_DIR}container-side.webp`;
+}
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -147,21 +186,31 @@ export function containerSide(label: string): THREE.CanvasTexture {
     x.fillStyle = 'rgba(255,255,255,0.12)';
     x.fillRect(i + 5, 0, 2, 128);
   }
-  x.strokeStyle = '#3c3c3c';
-  x.lineWidth = 10;
-  x.strokeRect(0, 0, 256, 128);
-  x.font = 'bold 34px monospace';
-  x.fillStyle = 'rgba(240,240,240,0.75)';
-  x.textAlign = 'center';
-  x.textBaseline = 'middle';
-  x.fillText(label, 128, 66);
-  // Потерта фарба знизу.
-  const g = x.createLinearGradient(0, 90, 0, 128);
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.35)');
-  x.fillStyle = g;
-  x.fillRect(0, 90, 256, 38);
-  return texture(c);
+  const finish = (): void => {
+    x.strokeStyle = '#3c3c3c';
+    x.lineWidth = 10;
+    x.strokeRect(0, 0, 256, 128);
+    x.font = 'bold 34px monospace';
+    x.fillStyle = 'rgba(240,240,240,0.75)';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText(label, 128, 66);
+    // Потерта фарба знизу.
+    const g = x.createLinearGradient(0, 90, 0, 128);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.35)');
+    x.fillStyle = g;
+    x.fillRect(0, 90, 256, 38);
+  };
+  finish();
+  const t = texture(c);
+  // Намальований гофр замість процедурного, щойно картинка завантажиться; рама й номер — зверху.
+  withContainerPaint((img) => {
+    x.drawImage(img, 0, 0, img.naturalWidth / 2, img.naturalHeight / 4, 0, 0, 256, 128);
+    finish();
+    t.needsUpdate = true;
+  });
+  return t;
 }
 
 /** Панелі стіни: шви, решітки вентиляції, жовто-чорна смуга внизу. */

@@ -10,6 +10,7 @@ import {
   airlockDoor,
   containerSide,
   floorTiles,
+  paintedTile,
   floorWetness,
   hazardStripe,
   reactorBands,
@@ -83,6 +84,19 @@ interface FlickerLight {
 const WEST_START = (Math.PI * 3) / 4;
 const WEST_LEN = Math.PI / 2;
 
+/**
+ * Намальована підлога: сектори за годинниковою (північ, схід, південь, захід) і реакторна зала.
+ * metres — скільки метрів арени вкриває одна плитка текстури; gain — множник яскравості (лінійний)
+ * (текстури різні за світлотою, а сектори мають лишатися темними, як на концепті hud.jpg).
+ */
+const FLOOR_PAINT = [
+  { name: 'floor-metal', metres: 16, gain: 1.0 },
+  { name: 'floor-lab', metres: 16, gain: 0.42 },
+  { name: 'floor-greenhouse', metres: 12, gain: 1.15 },
+  { name: 'floor-deck', metres: 16, gain: 1.0 },
+  { name: 'floor-reactor', metres: 12, gain: 1.0 },
+] as const;
+
 export function buildArena(map: MapDef): ArenaView {
   const g = new THREE.Group();
   const R = map.radius;
@@ -98,6 +112,8 @@ export function buildArena(map: MapDef): ArenaView {
   // Калюжі на всю арену: темне в карті = гладке, там відбиваються лампи.
   const wet = floorWetness();
   const sectorColors = [PALETTE.floor, PALETTE.floorLab, PALETTE.floorGreen, PALETTE.floorDeck];
+  // Намальовані плитки секторів (docs/art-in): колір уже в картинці, матеріал лише задає яскравість.
+  const painted = FLOOR_PAINT.map((p) => paintedTile(p.name, (2 * R) / p.metres));
   for (let s = 0; s < 4; s++) {
     // Сектор s центрований на куті π/2 − s·π/2 (північ, схід, південь, захід).
     const mid = Math.PI / 2 - (s * Math.PI) / 2;
@@ -106,8 +122,8 @@ export function buildArena(map: MapDef): ArenaView {
     const m = new THREE.Mesh(
       geo,
       new THREE.MeshStandardMaterial({
-        color: sectorColors[s],
-        map: tiles,
+        color: painted[s] ? new THREE.Color().setScalar(FLOOR_PAINT[s]!.gain) : sectorColors[s],
+        map: painted[s] ?? tiles,
         roughnessMap: wet,
         roughness: 1,
         metalness: 0.5,
@@ -119,8 +135,8 @@ export function buildArena(map: MapDef): ArenaView {
   const center = new THREE.Mesh(
     new THREE.CircleGeometry(10, 48).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({
-      color: PALETTE.floorCenter,
-      map: tiles,
+      color: painted[4] ? new THREE.Color().setScalar(FLOOR_PAINT[4]!.gain) : PALETTE.floorCenter,
+      map: painted[4] ?? tiles,
       roughnessMap: wet,
       roughness: 0.9,
       metalness: 0.55,

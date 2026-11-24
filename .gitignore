@@ -9,3 +9,5 @@ coverage
 .env*
 scripts/voice/raw
 docs/horizon-chatgpt-pack.zip
+# Сирі картинки з ChatGPT (≈60 МБ) лишаються локально; у гру йдуть оброблені з public/textures
+docs/art-in/*.png
