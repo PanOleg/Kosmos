@@ -2,7 +2,8 @@
 
 Запуск: python3 scripts/art/cut_sheets.py
 Вихід: docs/art-in/views/<назва>-<front|side|back|quarter>.png — по одній фігурі на файл.
-Такі картинки приймають сервіси «зображення → 3D-модель» і з них робляться портрети класів.
+Такі картинки приймають сервіси «зображення → 3D-модель».
+Портрети класів (docs/art-in/portrait-*.png) → packages/*/public/classes/<клас>.png.
 """
 
 from collections import deque
@@ -81,5 +82,27 @@ def main() -> None:
         print(f"{name}: 4 вигляди, висота {top[1] - top[0]} px")
 
 
+
+def portraits() -> None:
+    """Портрети класів (docs/art-in/portrait-*.png) → прозоре тло, 512×512, для пульта й лобі."""
+    for src in sorted(SRC.glob("portrait-*.png")):
+        name = src.stem[9:]
+        a = np.asarray(Image.open(src).convert("RGB")).astype(np.int16)
+        fg = ~background_mask(a)
+        ys, xs = np.where(fg)
+        alpha = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
+        rgba = Image.fromarray(a.astype(np.uint8)).convert("RGBA")
+        rgba.putalpha(alpha)
+        fig = rgba.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+        k = 480 / max(fig.size)
+        fig = fig.resize((round(fig.width * k), round(fig.height * k)), Image.LANCZOS)
+        out = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+        out.paste(fig, ((512 - fig.width) // 2, (512 - fig.height) // 2), fig)
+        for pkg in ("screen", "controller"):
+            out.save(ROOT / "packages" / pkg / "public" / "classes" / f"{name}.png", optimize=True)
+        print(f"портрет {name}: {fig.size}")
+
+
 if __name__ == "__main__":
     main()
+    portraits()
