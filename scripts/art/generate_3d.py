@@ -1,32 +1,66 @@
-"""Пробна генерація 3D-моделі з аркуша через відкриті демо (без акаунта)."""
-import shutil, sys, time, traceback
-from gradio_client import Client, handle_file
+"""Генерує 3D-модель із картинок через відкрите демо TRELLIS на Hugging Face.
 
-name = sys.argv[1]
-which = sys.argv[2]
-V = f"/Users/ok/PhpstormProjects/Games/Kosmos/docs/art-in/views/{name}-"
-OUT = "/Users/ok/PhpstormProjects/Games/Kosmos/docs/art-in/models/"
-t0 = time.time()
-try:
-    if which == "trellis":
-        c = Client("trellis-community/TRELLIS", verbose=False)
-        c.predict(api_name="/start_session")
-        img = c.predict(image=handle_file(V + "front.png"), api_name="/preprocess_image")
-        r = c.predict(image=handle_file(img if isinstance(img, str) else img["path"]), multiimages=[], seed=7,
-                      ss_guidance_strength=7.5, ss_sampling_steps=12, slat_guidance_strength=3.0,
-                      slat_sampling_steps=12, multiimage_algo="stochastic", mesh_simplify=0.95,
-                      texture_size=1024, api_name="/generate_and_extract_glb")
-        glb = r[2] if isinstance(r[2], str) else r[1]
-    elif which == "hunyuan":
-        c = Client("tencent/Hunyuan3D-2", verbose=False)
-        r = c.predict(caption=None, image=handle_file(V + "front.png"), mv_image_front=None, mv_image_back=None,
-                      mv_image_left=None, mv_image_right=None, steps=30, guidance_scale=5.0, seed=1234,
-                      octree_resolution=256, check_box_rembg=True, num_chunks=8000, randomize_seed=False,
-                      api_name="/generation_all")
-        print("raw", r[:2], r[3])
-        glb = r[1] if isinstance(r[1], str) else r[1]["value"] if isinstance(r[1], dict) and "value" in r[1] else r[1]
-    dst = OUT + f"{name}-{which}.glb"
+Запуск: python scripts/art/generate_3d.py <назва_виходу> <картинка> [ще картинки того ж персонажа...]
+Потрібні gradio_client і вхід `hf auth login` (без токена — близько однієї моделі на добу).
+Одна картинка — звичайна генерація; кілька (спереду, збоку, ззаду) — точніша спина й боки.
+Вихід: docs/art-in/models/<назва>.glb. Далі — scripts/art/optimize_glb.py.
+"""
+
+import shutil
+import sys
+import time
+from pathlib import Path
+
+from gradio_client import Client, handle_file
+from huggingface_hub import get_token
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "docs" / "art-in" / "models"
+
+
+def main() -> None:
+    name, images = sys.argv[1], sys.argv[2:]
+    OUT.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    try:
+        c = Client("trellis-community/TRELLIS", verbose=False, token=get_token())
+    except TypeError:
+        c = Client("trellis-community/TRELLIS", verbose=False, hf_token=get_token())
+    c.predict(api_name="/start_session")
+
+    def path(x):
+        return x if isinstance(x, str) else x["path"]
+
+    first = path(c.predict(image=handle_file(images[0]), api_name="/preprocess_image"))
+    multi = []
+    if len(images) > 1:
+        pre = c.predict(
+            images=[{"image": handle_file(p), "caption": None} for p in images],
+            api_name="/preprocess_images",
+        )
+        multi = [{"image": handle_file(path(g["image"])), "caption": None} for g in pre]
+    r = c.predict(
+        image=handle_file(first),
+        multiimages=multi,
+        seed=7,
+        ss_guidance_strength=7.5,
+        ss_sampling_steps=12,
+        slat_guidance_strength=3.0,
+        slat_sampling_steps=12,
+        multiimage_algo="stochastic",
+        mesh_simplify=0.95,
+        texture_size=1024,
+        api_name="/generate_and_extract_glb",
+    )
+    glb = next(x for x in (r[2], r[1]) if isinstance(x, str) and x.endswith(".glb"))
+    dst = OUT / f"{name}.glb"
     shutil.copy(glb, dst)
-    print("OK", which, dst, round(time.time() - t0), "с")
-except Exception as e:
-    print("FAIL", which, type(e).__name__, str(e)[:400])
+    print(f"OK {name}: {dst.stat().st_size // 1024} кБ за {round(time.time() - t0)} с")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:  # noqa: BLE001 — показуємо причину відмови сервісу одним рядком
+        print("FAIL", sys.argv[1], type(e).__name__, str(e)[:300])
+        sys.exit(1)

@@ -1,16 +1,19 @@
 {
   "scout": {
     "height": 1.62,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "gunner": {
     "height": 1.455,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "wasp": {
-    "height": 0.3503,
+    "height": 0.54,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "kamikaze": {
     "height": 0.45,
@@ -29,7 +32,8 @@
   },
   "shell": {
     "height": 2.51,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "spider": {
     "height": 0.835,

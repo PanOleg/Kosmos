@@ -20,6 +20,8 @@ export interface ModelEntry {
    * корпус з кольорами вершин. Початок координат моделі — центр тіла: зсуваємо лише по висоті.
    */
   static?: boolean;
+  /** Разом зі static: корпус із текстурою моделі (uv + map), а не лише з кольорами вершин. */
+  textured?: boolean;
   /** Статична: 'feet' (типово) — ставимо на підлогу; 'center' — дрон, висоту дає код. */
   origin?: 'feet' | 'center';
   /** Явний масштаб замість підгонки під height (моделі, змодельовані в одиницях гри). */
@@ -38,13 +40,19 @@ export interface StaticMesh {
 export interface StaticParts {
   hull: THREE.BufferGeometry;
   glow: THREE.BufferGeometry;
+  /** Текстура корпусу (запис маніфесту з "textured"): тоді в hull є uv і гладкі нормалі моделі. */
+  map: THREE.Texture | null;
   meshes: StaticMesh[];
   entry: ModelEntry;
 }
 
 const staticParts = new Map<string, StaticParts>();
 
-/** Лише позиція, нормаль і колір (RGB): так геометрії однакові з примітивами й зливаються. */
+/**
+ * Лише позиція, нормаль і колір (RGB): так геометрії однакові з примітивами й зливаються.
+ * Для "textured" (згенеровані моделі, scripts/art/bake_enemy.py) лишаються ще uv і нормалі
+ * самої моделі, а текстура корпусу йде в map: тип ворога однаково малює один InstancedMesh.
+ */
 function bakeStatic(
   scene: THREE.Object3D,
   scale: number,
@@ -55,6 +63,7 @@ function bakeStatic(
   scene.updateMatrixWorld(true);
   const hull: THREE.BufferGeometry[] = [];
   const glow: THREE.BufferGeometry[] = [];
+  let map: THREE.Texture | null = null;
   const m = new THREE.Matrix4().makeScale(scale, scale, scale);
   m.premultiply(new THREE.Matrix4().makeTranslation(0, lift * scale, 0));
   scene.traverse((o) => {
@@ -68,9 +77,18 @@ function bakeStatic(
     const c = src.getAttribute('color');
     if (c) for (let i = 0; i < n; i++) col.set([c.getX(i), c.getY(i), c.getZ(i)], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(m, mesh.matrixWorld));
-    g.computeVertexNormals();
     const isGlow = /glow/i.test(mesh.name);
+    const srcN = src.getAttribute('normal');
+    if (entry.textured && srcN) g.setAttribute('normal', srcN.clone());
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(m, mesh.matrixWorld));
+    if (!(entry.textured && srcN)) g.computeVertexNormals();
+    if (entry.textured) {
+      // uv потрібні всім частинам, інакше mergeGeometries відмовиться зливати.
+      const uv = src.getAttribute('uv');
+      g.setAttribute('uv', uv ? uv.clone() : new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+      const tex = (mesh.material as THREE.MeshStandardMaterial).map;
+      if (!isGlow && tex && !map) map = shared(tex);
+    }
     (isGlow ? glow : hull).push(g);
     meshes.push({ name: mesh.name, geometry: g, glow: isGlow });
   });
@@ -82,7 +100,7 @@ function bakeStatic(
         : mergeGeometries(list)!;
   // Кеш живе всю сесію: наприкінці матчу ці геометрії не звільняються (render/dispose.ts).
   for (const m of meshes) shared(m.geometry);
-  return { hull: shared(merge(hull)), glow: shared(merge(glow)), meshes, entry };
+  return { hull: shared(merge(hull)), glow: shared(merge(glow)), map, meshes, entry };
 }
 
 interface Loaded {

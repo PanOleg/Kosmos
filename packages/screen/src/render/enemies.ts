@@ -420,7 +420,11 @@ export function setEnemySet(set: string): void {
   enemySet = set;
 }
 
-function geometryOf(type: EnemyType): { hull: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
+function geometryOf(type: EnemyType): {
+  hull: THREE.BufferGeometry;
+  glow: THREE.BufferGeometry;
+  map?: THREE.Texture | null;
+} {
   // Статична модель з Blender (public/models) замінює примітиви, якщо завантажена.
   const model =
     (enemySet ? models.staticParts(`${enemySet}/${type}`) : null) ?? models.staticParts(type);
@@ -454,6 +458,9 @@ const laserGeo = shared(new THREE.BoxGeometry(0.09, 0.09, 1).translate(0, 0, 0.5
 
 const ringGeo = shared(new THREE.RingGeometry(0.75, 1, 32).rotateX(-Math.PI / 2));
 
+/** Текстури згенерованих моделей темніші за світлу броню з брусків: піднімаємо, щоб читались. */
+const TEXTURED_GAIN = 1.1;
+
 /** instanced — корпус і око малює EnemyInstances (матч); false — власні меші (галерея). */
 export function buildEnemyVisual(type: EnemyType, instanced = false): EnemyVisual {
   const root = new THREE.Group();
@@ -475,6 +482,12 @@ export function buildEnemyVisual(type: EnemyType, instanced = false): EnemyVisua
     body.add(model.root);
   } else if (!instanced) {
     const geo = geometryOf(type);
+    if (geo.map) {
+      // Згенерована модель із текстурою (галерея): гладкі нормалі моделі, без грановки.
+      hullMat.map = geo.map;
+      hullMat.flatShading = false;
+      hullMat.color.setScalar(TEXTURED_GAIN);
+    }
     const hull = new THREE.Mesh(geo.hull, hullMat);
     const glow = new THREE.Mesh(geo.glow, glowMat);
     hull.castShadow = true;
@@ -673,6 +686,8 @@ class EnemyInstances {
         true,
       )
     : withInstanceEmissive(new THREE.MeshStandardMaterial({ color: 0xffb0a0, emissive: 0x000000 }));
+  /** Матеріали текстурованих типів: створені тут, тож і звільняються тут. */
+  private readonly typeMats: THREE.Material[] = [];
   private nShadow = 0;
   private readonly counts = new Map<THREE.InstancedMesh, number>();
 
@@ -692,11 +707,23 @@ class EnemyInstances {
     let b = map.get(type);
     if (b) return b;
     const geo = geometryOf(type);
-    const mesh = new THREE.InstancedMesh(
-      glow ? geo.glow : geo.hull,
-      glow ? this.glowMat : this.hullMat,
-      this.capacity,
-    );
+    let mat = glow ? this.glowMat : this.hullMat;
+    if (!glow && geo.map) {
+      // Згенерована модель із текстурою: свій матеріал на тип (виклик малювання однаково один).
+      mat = withInstanceEmissive(
+        new THREE.MeshStandardMaterial({
+          map: geo.map,
+          vertexColors: true,
+          roughness: 0.55,
+          metalness: 0.3,
+          emissive: 0x000000,
+        }),
+        true,
+      );
+      mat.color.copy(this.hullMat.color).multiplyScalar(TEXTURED_GAIN);
+      this.typeMats.push(mat);
+    }
+    const mesh = new THREE.InstancedMesh(glow ? geo.glow : geo.hull, mat, this.capacity);
     const emissive = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3);
     emissive.setUsage(THREE.DynamicDrawUsage);
     mesh.geometry = mesh.geometry.clone();
@@ -785,6 +812,8 @@ class EnemyInstances {
     this.glows.clear();
     this.hullMat.dispose();
     this.glowMat.dispose();
+    for (const m of this.typeMats) m.dispose();
+    this.typeMats.length = 0;
   }
 }
 
