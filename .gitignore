@@ -8,3 +8,4 @@ coverage
 .vercel
 .env*
 scripts/voice/raw
+docs/horizon-chatgpt-pack.zip

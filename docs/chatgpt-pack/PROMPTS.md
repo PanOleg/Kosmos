@@ -19,7 +19,7 @@ The same character is drawn four times, standing side by side in one horizontal 
 4. three-quarter front view
 
 STYLE
-Stylised hard-surface sci-fi game art matching the attached concept sheets: chunky readable shapes, clean bevelled edges, slight paint wear on plate edges, semi-realistic materials, dark charcoal base with one strong accent colour. Not cartoon, not anime, not photorealistic.
+Stylised hard-surface sci-fi game art matching the concept sheets in this folder: chunky readable shapes, clean bevelled edges, slight paint wear on plate edges, semi-realistic materials, dark charcoal base with one strong accent colour. Not cartoon, not anime, not photorealistic.
 
 STRICT RULES
 - Orthographic drawing, no perspective distortion, camera at mid-body height.
@@ -96,7 +96,7 @@ STRICT RULES
 - Flat even lighting: no cast shadows, no light pools, no lamp glow, no highlights, no vignette. Only the surface's own colours and fine surface shading.
 - The pattern fills the whole image edge to edge and tiles perfectly on all four sides: nothing may be cut in a visible way at an edge, and no unique eye-catching feature that would reveal the repetition.
 - No text, no numbers, no logos, no signs, no objects lying on the surface.
-- Style: hand-painted stylised sci-fi matching the attached concept art (`map.jpg`, `hud.jpg`) — dark, desaturated, crisp panel lines, slight wear.
+- Style: hand-painted stylised sci-fi matching the concept art in this folder (`map.jpg`, `hud.jpg`) — dark, desaturated, crisp panel lines, slight wear.
 ```
 
 ### Station
