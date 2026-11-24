@@ -11,3 +11,5 @@ scripts/voice/raw
 docs/horizon-chatgpt-pack.zip
 # Сирі картинки з ChatGPT (≈60 МБ) лишаються локально; у гру йдуть оброблені з public/textures
 docs/art-in/*.png
+docs/horizon-chatgpt-round2.zip
+docs/art-in/views/

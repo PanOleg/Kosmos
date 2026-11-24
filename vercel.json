@@ -19,7 +19,7 @@
       ]
     },
     {
-      "source": "/((?!assets/|controller/assets/|models/|voice/|classes/|controller/classes/|api/).*)",
+      "source": "/((?!assets/|controller/assets/|models/|voice/|classes/|textures/|controller/classes/|api/).*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
     }
   ]

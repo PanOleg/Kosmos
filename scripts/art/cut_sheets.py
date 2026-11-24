@@ -1,0 +1,85 @@
+"""Ріже аркуші персонажів (docs/art-in/sheet-*.png) на окремі вигляди з прозорим тлом.
+
+Запуск: python3 scripts/art/cut_sheets.py
+Вихід: docs/art-in/views/<назва>-<front|side|back|quarter>.png — по одній фігурі на файл.
+Такі картинки приймають сервіси «зображення → 3D-модель» і з них робляться портрети класів.
+"""
+
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "docs" / "art-in"
+OUT = SRC / "views"
+NAMES = ["front", "side", "back", "quarter"]
+TOL = 20  # наскільки піксель може відрізнятися від тла, щоб лишатися тлом
+
+
+def background_mask(a: np.ndarray) -> np.ndarray:
+    """Тло — те, що з'єднане з краєм картинки й близьке за кольором до сусіднього пікселя тла."""
+    h, w = a.shape[:2]
+    bg = np.zeros((h, w), bool)
+    ref = np.median(a[[0, -1]].reshape(-1, 3), axis=0)
+    near = np.abs(a - ref).max(axis=2) < TOL
+    q = deque()
+    for x in range(w):
+        q.append((0, x))
+        q.append((h - 1, x))
+    for y in range(h):
+        q.append((y, 0))
+        q.append((y, w - 1))
+    while q:
+        y, x = q.popleft()
+        if y < 0 or x < 0 or y >= h or x >= w or bg[y, x] or not near[y, x]:
+            continue
+        bg[y, x] = True
+        q.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+    return bg
+
+
+def runs(on: np.ndarray, min_len: int, min_gap: int) -> list[tuple[int, int]]:
+    """Суцільні відрізки, де on істинне; короткі розриви зливаються."""
+    out: list[tuple[int, int]] = []
+    start = None
+    for i, v in enumerate(list(on) + [False]):
+        if v and start is None:
+            start = i
+        elif not v and start is not None:
+            if out and start - out[-1][1] < min_gap:
+                out[-1] = (out[-1][0], i)
+            else:
+                out.append((start, i))
+            start = None
+    return [r for r in out if r[1] - r[0] >= min_len]
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    for src in sorted(SRC.glob("sheet-*.png")):
+        name = src.stem[6:]
+        a = np.asarray(Image.open(src).convert("RGB")).astype(np.int16)
+        fg = ~background_mask(a)
+        rows = runs(fg.sum(axis=1) > 3, 40, 12)
+        if not rows:
+            print(f"{name}: порожньо")
+            continue
+        top = max(rows, key=lambda r: r[1] - r[0])  # ряд фігур — найвищий блок
+        cols = runs(fg[top[0] : top[1]].sum(axis=0) > 2, 30, 14)
+        if len(cols) != 4:
+            print(f"{name}: знайдено {len(cols)} фігур замість 4 — пропущено")
+            continue
+        alpha = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
+        rgba = Image.fromarray(a.astype(np.uint8)).convert("RGBA")
+        rgba.putalpha(alpha)
+        for view, (x0, x1) in zip(NAMES, cols):
+            pad = 8
+            box = (max(0, x0 - pad), max(0, top[0] - pad), min(a.shape[1], x1 + pad), min(a.shape[0], top[1] + pad))
+            rgba.crop(box).save(OUT / f"{name}-{view}.png")
+        print(f"{name}: 4 вигляди, висота {top[1] - top[0]} px")
+
+
+if __name__ == "__main__":
+    main()
