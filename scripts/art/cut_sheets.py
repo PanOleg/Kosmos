@@ -103,6 +103,31 @@ def portraits() -> None:
         print(f"портрет {name}: {fig.size}")
 
 
+
+def weapons() -> None:
+    """Зброя класу — перший предмет у нижньому ряду аркуша → views/<клас>-weapon.png (вид збоку)."""
+    for name in ("assault", "engineer", "medic", "tech", "kid"):
+        a = np.asarray(Image.open(SRC / f"sheet-{name}.png").convert("RGB")).astype(np.int16)
+        fg = ~background_mask(a)
+        rows = runs(fg.sum(axis=1) > 3, 40, 12)
+        top = max(rows, key=lambda r: r[1] - r[0])
+        low = [r for r in rows if r[0] >= top[1]]
+        if not low:
+            print(f"зброя {name}: нижнього ряду немає")
+            continue
+        y0, y1 = low[0]
+        x0, x1 = runs(fg[y0:y1].sum(axis=0) > 2, 30, 14)[0]
+        ys = np.where(fg[y0:y1, x0:x1].any(axis=1))[0]
+        y0, y1 = y0 + ys.min(), y0 + ys.max() + 1
+        alpha = Image.fromarray((fg * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
+        rgba = Image.fromarray(a.astype(np.uint8)).convert("RGBA")
+        rgba.putalpha(alpha)
+        pad = 6
+        rgba.crop((x0 - pad, y0 - pad, x1 + pad, y1 + pad)).save(OUT / f"{name}-weapon.png")
+        print(f"зброя {name}: {x1 - x0}×{y1 - y0} px")
+
+
 if __name__ == "__main__":
     main()
     portraits()
+    weapons()

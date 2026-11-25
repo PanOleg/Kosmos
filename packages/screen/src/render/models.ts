@@ -151,6 +151,11 @@ export const models = {
     return loaded.has(id) || staticParts.has(id);
   },
 
+  /** Запис маніфесту завантаженої скінованої моделі; null — немає. */
+  entry(id: string): ModelEntry | null {
+    return loaded.get(id)?.entry ?? null;
+  },
+
   /** Статична модель ворога замість примітивів; null — немає. */
   staticParts(id: string): StaticParts | null {
     return staticParts.get(id) ?? null;
@@ -205,7 +210,12 @@ export const models = {
             gltf,
             entry,
             scale,
-            offset: new THREE.Vector3(-center.x, -box.min.y, -center.z),
+            // Явний масштаб — модель уже в метрах гри зі ступнями в нулі (scripts/art/rig_class.py):
+            // центрувати за габаритом не можна, бо зброя стирчить уперед і зсунула б тіло назад.
+            offset:
+              entry.scale !== undefined
+                ? new THREE.Vector3()
+                : new THREE.Vector3(-center.x, -box.min.y, -center.z),
           });
         } catch (err) {
           console.warn(`[models] ${id}.glb не завантажено, лишаються примітиви`, err);

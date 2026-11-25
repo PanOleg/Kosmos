@@ -52,8 +52,9 @@
     "static": true
   },
   "assault": {
-    "height": 2.05,
-    "muzzle": [0.1, 0.95, 0.5]
+    "height": 2.0,
+    "scale": 1,
+    "muzzle": [-0.16, 1.236, 1.14]
   },
   "engineer": {
     "height": 1.46,

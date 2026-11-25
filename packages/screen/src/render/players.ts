@@ -208,6 +208,8 @@ const SKIN_LOOK: Record<string, { tint: [number, number, number]; metal: number;
     void: { tint: [0.28, 0.26, 0.38], metal: 0.9, rough: 0.2 },
   };
 
+const WHITE = new THREE.Color(1, 1, 1);
+
 const modelCache = new Map<ClassId, ReturnType<typeof buildClass>>();
 
 export class PlayerView {
@@ -288,42 +290,31 @@ export class PlayerView {
         } else this.body.add(mesh);
       }
       if (parts.entry.muzzle) muzzle = parts.entry.muzzle;
-      if (classId === 'engineer') this.body.add(hexShield(color));
-      if (classId === 'medic') {
-        this.drone = medicDrone(color);
-        this.drone.position.set(0.55, 1.45, -0.1);
-        this.body.add(this.drone);
-      }
+      this.addClassGear(classId, color);
     } else if (this.model) {
-      // root масштабується на VISUAL_SCALE нижче, а висота з маніфесту — уже кінцева.
+      // Скінована модель героя (scripts/art/rig_class.py) уже в метрах гри, а root нижче
+      // масштабується на VISUAL_SCALE — тому тут ділимо, і дуло з маніфесту теж.
       this.model.root.scale.setScalar(1 / VISUAL_SCALE);
       this.body.add(this.model.root);
+      // Одразу стійка зі зброєю: до першого кадру (і в галереї) не лишається поза з розведеними руками.
+      this.model.play('idle', 0);
+      this.model.update(0);
+      const mz = models.entry(classId)?.muzzle;
+      if (mz) muzzle = [mz[0] / VISUAL_SCALE, mz[1] / VISUAL_SCALE, mz[2] / VISUAL_SCALE];
+      // Забарвлення: на текстурі множник удвічі м'якший, ніж на темних кольорах вершин.
+      if (sk)
+        for (const m of this.model.materials) {
+          m.color.setRGB(...sk.tint).lerp(WHITE, 0.5);
+          m.metalness = sk.metal;
+          m.roughness = sk.rough;
+        }
+      this.addClassGear(classId, color);
     } else {
       const hull = new THREE.Mesh(model.hull, this.suitMat);
       const glow = new THREE.Mesh(model.glow, this.visorMat);
       hull.castShadow = true;
       this.body.add(hull, glow);
-      if (classId === 'kid') {
-        this.bubble = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(0.95, 1),
-          new THREE.MeshBasicMaterial({
-            color,
-            transparent: true,
-            opacity: 0.14,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            wireframe: true,
-          }),
-        );
-        this.bubble.position.y = 0.85;
-        this.body.add(this.bubble);
-      }
-      if (classId === 'engineer') this.body.add(hexShield(color));
-      if (classId === 'medic') {
-        this.drone = medicDrone(color);
-        this.drone.position.set(0.55, 1.45, -0.1);
-        this.body.add(this.drone);
-      }
+      this.addClassGear(classId, color);
     }
 
     // Спалах пострілу: два схрещені квадрати, видно з будь-якого кута камери.
@@ -384,6 +375,31 @@ export class PlayerView {
     const blob = new THREE.Mesh(BLOB_GEO, BLOB_MAT);
     blob.position.y = 0.015;
     this.root.add(blob);
+  }
+
+  /** Ознаки класу поверх будь-якої моделі: бульбашка Малюка, соти Інженера, дрон Медика. */
+  private addClassGear(classId: ClassId, color: number): void {
+    if (classId === 'kid') {
+      this.bubble = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.95, 1),
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity: 0.14,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          wireframe: true,
+        }),
+      );
+      this.bubble.position.y = 0.85;
+      this.body.add(this.bubble);
+    }
+    if (classId === 'engineer') this.body.add(hexShield(color));
+    if (classId === 'medic') {
+      this.drone = medicDrone(color);
+      this.drone.position.set(0.55, 1.45, -0.1);
+      this.body.add(this.drone);
+    }
   }
 
   hitFlash(): void {

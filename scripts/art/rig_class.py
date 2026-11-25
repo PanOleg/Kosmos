@@ -1,0 +1,497 @@
+"""Робить зі згенерованої моделі класу готового героя: скелет, зброя в руках, анімації.
+
+Запуск:
+  blender --background --python scripts/art/rig_class.py -- <клас> [тека_для_знімків]
+
+Вхід:  docs/art-in/models/<клас>-mv.glb   — тіло в A-позі (scripts/art/generate_3d.py, три вигляди)
+       docs/art-in/views/<клас>-weapon.png — зброя збоку (scripts/art/cut_sheets.py)
+Вихід: packages/screen/public/models/<клас>.glb — скінована модель у метрах гри, ступні в нулі,
+       дивиться на +Z, з кліпами idle / run / shoot / dash / down (їх вмикає render/players.ts).
+Наприкінці друкує рядок MANIFEST — запис для public/models/manifest.json (висота й точка дула).
+
+Зброя — не окрема генерація: силует із картинки видавлюється в товщину, картинка лягає на
+обидва боки. Руки тягнуться до руків'я й цівки через IK, тож «тримають» зброю в кожному кліпі.
+"""
+
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+
+ROOT = Path(__file__).resolve().parents[2]
+args = sys.argv[sys.argv.index("--") + 1 :]
+NAME = args[0]
+PREVIEW = args[1] if len(args) > 1 else None
+
+# Частки висоти тіла (від ступень до маківки шолома, без антени). Blender: Z вгору, герой
+# дивиться на −Y, його права рука — на −X.
+ADULT = dict(hips=0.50, chest=0.66, neck=0.84, knee=0.27, ankle=0.07, shoulder_x=0.19, hip_x=None)
+CLASSES = {
+    # height — висота тіла в грі, м; body_top — частка висоти моделі, де маківка (нижче антени);
+    # weapon: довжина в метрах, точки руків'я й цівки в частках картинки (x зліва, y згори);
+    # hold — де руків'я відносно тіла: [праворуч, вперед, частка висоти].
+    "assault": dict(height=2.0, body_top=1.0, wlen=1.15, grip=(0.27, 0.70), fore=(0.66, 0.56),
+                    hold=(0.16, 0.30, 0.56), two=True, thick=0.075),
+    "engineer": dict(height=1.95, body_top=0.93, wlen=1.0, grip=(0.20, 0.72), fore=(0.70, 0.62),
+                     hold=(0.18, 0.32, 0.54), two=True, thick=0.09),
+    "medic": dict(height=1.95, body_top=1.0, wlen=0.42, grip=(0.20, 0.70), fore=None,
+                  hold=(0.30, 0.52, 0.70), two=False, thick=0.05, shoulder_x=0.13),
+    "tech": dict(height=1.95, body_top=0.92, wlen=1.4, grip=(0.19, 0.72), fore=(0.50, 0.50),
+                 hold=(0.15, 0.26, 0.56), two=True, thick=0.07, shoulder_x=0.15),
+    "kid": dict(height=1.45, body_top=0.93, wlen=0.46, grip=(0.21, 0.74), fore=None,
+                hold=(0.36, 0.46, 0.44), two=False, thick=0.07,
+                hips=0.30, chest=0.42, neck=0.56, knee=0.16, ankle=0.05, shoulder_x=0.20),
+}
+CFG = {**ADULT, **CLASSES[NAME]}
+TRIS = 3600
+FPS = 30
+
+
+def tri_count(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def activate(o):
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+
+
+# ---------------------------------------------------------------- тіло
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.scene.render.fps = FPS
+bpy.ops.import_scene.gltf(filepath=str(ROOT / "docs/art-in/models" / f"{NAME}-mv.glb"))
+meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+activate(meshes[0])
+for o in meshes:
+    o.select_set(True)
+if len(meshes) > 1:
+    bpy.ops.object.join()
+body = bpy.context.view_layer.objects.active
+bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+for o in list(bpy.context.scene.objects):
+    if o != body:
+        bpy.data.objects.remove(o)
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+body.name = body.data.name = "Body"
+
+if tri_count(body) > TRIS:
+    mod = body.modifiers.new("dec", "DECIMATE")
+    mod.ratio = TRIS / tri_count(body)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+bpy.ops.object.shade_smooth()
+
+co = np.array([v.co[:] for v in body.data.vertices])
+full = co[:, 2].max() - co[:, 2].min()
+k = CFG["height"] / (full * CFG["body_top"])
+feet = co[co[:, 2] < co[:, 2].min() + 0.06 * full]
+shift = np.array([(co[:, 0].min() + co[:, 0].max()) / 2, feet[:, 1].mean(), co[:, 2].min()])
+for v in body.data.vertices:
+    v.co = (Vector(v.co) - Vector(shift)) * k
+co = (co - shift) * k
+H = CFG["height"]
+
+for img in bpy.data.images:
+    if img.size[0] > 512:
+        img.scale(512, 512)
+    # Порожні місця текстури заливаємо кольором сусідніх острівців: після спрощення сітки
+    # шви розгортки інакше світяться світлими рисками.
+    a = np.array(img.pixels[:], dtype=np.float32).reshape(img.size[1], img.size[0], 4)
+    if (a[..., 3] < 0.5).any():
+        empty = a[..., 3] < 0.5
+    else:
+        q = (a[..., :3] * 255).astype(np.int32)
+        code = q[..., 0] * 65536 + q[..., 1] * 256 + q[..., 2]
+        vals, counts = np.unique(code, return_counts=True)
+        empty = code == vals[counts.argmax()]
+    print(f"TEXTURE порожніх пікселів {empty.mean():.0%}")
+    for _ in range(8):
+        acc = np.zeros_like(a[..., :3])
+        cnt = np.zeros(empty.shape, np.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            src = np.roll(~empty, (dy, dx), axis=(0, 1))
+            acc += np.roll(a[..., :3], (dy, dx), axis=(0, 1)) * src[..., None]
+            cnt += src
+        fill = empty & (cnt > 0)
+        a[fill, :3] = acc[fill] / cnt[fill][:, None]
+        empty = empty & ~fill
+    a[..., 3] = 1
+    img.pixels.foreach_set(a.ravel())
+for mat in bpy.data.materials:
+    if mat.use_nodes:
+        for n in mat.node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                n.inputs["Metallic"].default_value = 0.25
+                n.inputs["Roughness"].default_value = 0.6
+
+# ---------------------------------------------------------------- орієнтири скелета
+hips_z, chest_z, neck_z = CFG["hips"] * H, CFG["chest"] * H, CFG["neck"] * H
+knee_z, ankle_z = CFG["knee"] * H, CFG["ankle"] * H
+sh_x, sh_z = CFG["shoulder_x"] * H, neck_z - 0.03 * H
+
+
+def side(sign):
+    """Кисть — найдальші вбік вершини; ступня — низ ноги з цього боку."""
+    s = co[co[:, 0] * sign > 0]
+    reach = np.abs(s[:, 0]).max()
+    hand = s[(np.abs(s[:, 0]) > reach * 0.88) & (s[:, 2] < sh_z)].mean(axis=0)
+    foot = s[s[:, 2] < ankle_z].mean(axis=0)
+    return Vector(hand), Vector(foot)
+
+
+J = {}
+for tag, sign in (("L", 1), ("R", -1)):
+    hand, foot = side(sign)
+    hip_x = CFG["hip_x"] * H * sign if CFG["hip_x"] else foot.x * 0.9
+    sh = Vector((sh_x * sign, 0, sh_z))
+    # Лікоть трохи позаду лінії плече–кисть: IK згинає руку ліктем назад, а не всередину.
+    elbow = (sh + hand) / 2 + Vector((0.02 * H * sign, 0.04 * H, 0))
+    J[tag] = dict(sh=sh, elbow=elbow, hand=hand, hip=Vector((hip_x, 0, hips_z)),
+                  knee=Vector((foot.x * 0.95, -0.02 * H, knee_z)), ankle=Vector((foot.x, 0, ankle_z)))
+
+# ---------------------------------------------------------------- зброя з картинки
+w_img = bpy.data.images.load(str(ROOT / "docs/art-in/views" / f"{NAME}-weapon.png"))
+iw, ih = w_img.size
+px = np.array(w_img.pixels[:], dtype=np.float32).reshape(ih, iw, 4)  # рядок 0 — низ картинки
+CELL = max(2, iw // 120)
+gw, gh = iw // CELL, ih // CELL
+solid = px[: gh * CELL, : gw * CELL, 3].reshape(gh, CELL, gw, CELL).mean(axis=(1, 3)) > 0.5
+m_per_px = CFG["wlen"] / iw
+gx, gy = CFG["grip"][0] * iw, (1 - CFG["grip"][1]) * ih  # руків'я в пікселях, від низу
+T = CFG["thick"] / 2
+
+bm = bmesh.new()
+uv_layer = bm.loops.layers.uv.new("UVMap")
+vcache = {}
+
+
+def wv(i, j, s):
+    """Вузол сітки (i вправо, j вгору), s — бік ±1. Локально: X — товщина, −Y — до дула, Z — вгору."""
+    key = (i, j, s)
+    if key not in vcache:
+        vcache[key] = bm.verts.new((s * T, -(i * CELL - gx) * m_per_px, (j * CELL - gy) * m_per_px))
+    return vcache[key]
+
+
+def face(keys, uvs):
+    try:
+        f = bm.faces.new([wv(*q) for q in keys])
+    except ValueError:
+        return
+    for loop, uv in zip(f.loops, uvs):
+        loop[uv_layer].uv = uv
+
+
+def uv(i, j):
+    return (i * CELL / iw, j * CELL / ih)
+
+
+for j in range(gh):
+    for i in range(gw):
+        if not solid[j, i]:
+            continue
+        q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+        face([(a, b, 1) for a, b in q], [uv(a, b) for a, b in q])
+        face([(a, b, -1) for a, b in reversed(q)], [uv(a, b) for a, b in reversed(q)])
+        # Торці беруть колір крайніх пікселів картинки, тож край має відтінок зброї.
+        for di, dj, a, b in ((-1, 0, (i, j + 1), (i, j)), (1, 0, (i + 1, j), (i + 1, j + 1)),
+                             (0, -1, (i, j), (i + 1, j)), (0, 1, (i + 1, j + 1), (i, j + 1))):
+            ni, nj = i + di, j + dj
+            if 0 <= ni < gw and 0 <= nj < gh and solid[nj, ni]:
+                continue
+            face([(*a, 1), (*a, -1), (*b, -1), (*b, 1)], [uv(*a), uv(*a), uv(*b), uv(*b)])
+bm.normal_update()
+bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts, edges=bm.edges)
+bmesh.ops.triangulate(bm, faces=bm.faces)
+bm.normal_update()
+w_mesh = bpy.data.meshes.new("Weapon")
+bm.to_mesh(w_mesh)
+bm.free()
+weapon = bpy.data.objects.new("Weapon", w_mesh)
+bpy.context.scene.collection.objects.link(weapon)
+w_mat = bpy.data.materials.new("WeaponMat")
+w_mat.use_nodes = True
+bsdf = next(n for n in w_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+tex = w_mat.node_tree.nodes.new("ShaderNodeTexImage")
+tex.image = w_img
+w_mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+bsdf.inputs["Metallic"].default_value = 0.45
+bsdf.inputs["Roughness"].default_value = 0.5
+w_mesh.materials.append(w_mat)
+
+side_x, fwd, up = CFG["hold"]
+GRIP = Vector((-side_x * H / 2, -fwd * H / 2, up * H))  # H/2: частки задано для «метрового» торса
+weapon.location = GRIP
+activate(weapon)
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+muzzle = Vector((GRIP.x, GRIP.y - (iw - gx) * m_per_px, GRIP.z + (ih * 0.62 - gy) * m_per_px))
+fore = None
+if CFG["fore"]:
+    fore = GRIP + Vector((0, -(CFG["fore"][0] * iw - gx) * m_per_px, ((1 - CFG["fore"][1]) * ih - gy) * m_per_px))
+
+# ---------------------------------------------------------------- скелет
+arm_data = bpy.data.armatures.new("Rig")
+rig = bpy.data.objects.new("Rig", arm_data)
+bpy.context.scene.collection.objects.link(rig)
+activate(rig)
+bpy.ops.object.mode_set(mode="EDIT")
+
+
+def bone(name, head, tail, parent=None, deform=True, connect=False):
+    b = arm_data.edit_bones.new(name)
+    b.head, b.tail = head, tail
+    b.use_deform = deform
+    if parent:
+        b.parent = arm_data.edit_bones[parent]
+        b.use_connect = connect
+    return b
+
+
+bone("hips", (0, 0, hips_z), (0, 0, (hips_z + chest_z) / 2))
+bone("spine", (0, 0, (hips_z + chest_z) / 2), (0, 0, chest_z), "hips", connect=True)
+bone("chest", (0, 0, chest_z), (0, 0, neck_z), "spine", connect=True)
+bone("head", (0, 0, neck_z), (0, 0, CFG["height"] * 1.0), "chest", connect=True)
+for tag in ("L", "R"):
+    j = J[tag]
+    bone(f"upper_arm.{tag}", j["sh"], j["elbow"], "chest")
+    bone(f"forearm.{tag}", j["elbow"], j["hand"], f"upper_arm.{tag}", connect=True)
+    bone(f"thigh.{tag}", j["hip"], j["knee"], "hips")
+    bone(f"shin.{tag}", j["knee"], j["ankle"], f"thigh.{tag}", connect=True)
+    bone(f"foot.{tag}", j["ankle"], j["ankle"] + Vector((0, -0.09 * H, -ankle_z * 0.8)), f"shin.{tag}", connect=True)
+bone("weapon", GRIP, GRIP + Vector((0, -0.2, 0)), "chest")
+bone("ik.R", GRIP, GRIP + Vector((0, 0, 0.08)), "weapon", deform=False)
+if fore:
+    bone("ik.L", fore, fore + Vector((0, 0, 0.08)), "weapon", deform=False)
+bpy.ops.object.mode_set(mode="OBJECT")
+
+# ---------------------------------------------------------------- ваги
+# Згенерована сітка дірява й самоперетинна — «теплові» ваги Blender на ній не рахуються
+# (і на воксельній копії теж). Тому власний простий спосіб: вершина належить найближчій
+# кістці (відстань ділимо на товщину частини тіла), далі ваги згладжуються вздовж ребер сітки.
+RADIUS = {"hips": 0.17, "spine": 0.17, "chest": 0.19, "head": 0.13, "upper_arm": 0.075,
+          "forearm": 0.06, "thigh": 0.095, "shin": 0.075, "foot": 0.06}
+names = [b.name for b in arm_data.bones if b.use_deform and b.name != "weapon"]
+P = np.array([v.co[:] for v in body.data.vertices])
+score = np.zeros((len(P), len(names)))
+for bi, bn in enumerate(names):
+    b = arm_data.bones[bn]
+    a0, a1 = np.array(b.head_local), np.array(b.tail_local)
+    ab = a1 - a0
+    t = np.clip(((P - a0) @ ab) / (ab @ ab), 0, 1)
+    score[:, bi] = np.linalg.norm(P - (a0 + t[:, None] * ab), axis=1) / (RADIUS[bn.split(".")[0]] * H)
+W = np.zeros_like(score)
+W[np.arange(len(P)), score.argmin(axis=1)] = 1
+# Збіг позицій = одна точка (шви розгортки ріжуть сітку на острови, згладжувати треба крізь них).
+_, weld = np.unique(np.round(P / (H * 1e-4)).astype(np.int64), axis=0, return_inverse=True)
+weld = weld.ravel()
+E = np.unique(np.sort(weld[np.array([e.vertices[:] for e in body.data.edges])], axis=1), axis=0)
+Ww = np.zeros((weld.max() + 1, len(names)))
+np.add.at(Ww, weld, W)
+Ww /= Ww.sum(axis=1, keepdims=True)
+deg = np.zeros(len(Ww))
+np.add.at(deg, E[:, 0], 1)
+np.add.at(deg, E[:, 1], 1)
+for _ in range(5):
+    acc = np.zeros_like(Ww)
+    np.add.at(acc, E[:, 0], Ww[E[:, 1]])
+    np.add.at(acc, E[:, 1], Ww[E[:, 0]])
+    Ww = 0.5 * Ww + 0.5 * np.where(deg[:, None] > 0, acc / np.maximum(deg, 1)[:, None], Ww)
+W = Ww[weld]
+W[W < 0.03] = 0
+keep = np.argsort(-W, axis=1)[:, :4]
+mask = np.zeros_like(W, bool)
+np.put_along_axis(mask, keep, True, axis=1)
+W = np.where(mask, W, 0)
+W /= W.sum(axis=1, keepdims=True)
+for bi, bn in enumerate(names):
+    g = body.vertex_groups.new(name=bn)
+    for vi in np.nonzero(W[:, bi])[0]:
+        g.add([int(vi)], float(W[vi, bi]), "REPLACE")
+
+weapon.vertex_groups.new(name="weapon").add(range(len(weapon.data.vertices)), 1.0, "REPLACE")
+for o in (body, weapon):
+    o.parent = rig
+    o.modifiers.new("Armature", "ARMATURE").object = rig
+
+# ---------------------------------------------------------------- IK рук
+activate(rig)
+bpy.ops.object.mode_set(mode="POSE")
+PB = rig.pose.bones
+for pb in PB:
+    pb.rotation_mode = "QUATERNION"
+for tag in ("R", "L"):
+    if f"ik.{tag}" in PB:
+        c = PB[f"forearm.{tag}"].constraints.new("IK")
+        c.target, c.subtarget, c.chain_count = rig, f"ik.{tag}", 2
+
+# ---------------------------------------------------------------- кліпи
+X = Vector((1, 0, 0))
+Z = Vector((0, 0, 1))
+
+
+def rot(name, axis, deg):
+    """Поворот кістки навколо осі скелета (не власної осі кістки)."""
+    rest = arm_data.bones[name].matrix_local.to_quaternion()
+    PB[name].rotation_quaternion = rest.inverted() @ Quaternion(axis, math.radians(deg)) @ rest
+
+
+def move(name, offset):
+    rest = arm_data.bones[name].matrix_local.to_quaternion()
+    PB[name].location = rest.inverted() @ Vector(offset)
+
+
+def reset():
+    for pb in PB:
+        pb.rotation_quaternion = Quaternion()
+        pb.location = Vector()
+
+
+def key(frame):
+    for pb in PB:
+        pb.keyframe_insert("rotation_quaternion", frame=frame)
+        pb.keyframe_insert("location", frame=frame)
+
+
+def legs(phase, swing=38, lift=55):
+    """Крок: стегна в протифазі; гомілка згинається, коли нога йде назад і вгору."""
+    for tag, ph in (("L", phase), ("R", phase + math.pi)):
+        rot(f"thigh.{tag}", X, -math.sin(ph) * swing)
+        rot(f"shin.{tag}", X, max(0.0, math.cos(ph)) * lift + 6)
+
+
+def pose_idle(t):
+    reset()
+    rot("chest", X, 3 + math.sin(t * math.tau) * 1.2)
+    move("weapon", (0, 0, math.sin(t * math.tau) * 0.012))
+
+
+def pose_run(t):
+    reset()
+    ph = t * math.tau
+    legs(ph)
+    move("hips", (0, 0, -0.03 + abs(math.sin(ph)) * 0.05))
+    rot("spine", X, 9)
+    rot("chest", Z, math.sin(ph) * 6)
+    move("weapon", (0, 0, math.sin(ph * 2) * 0.02))
+
+
+def pose_shoot(t):
+    reset()
+    kick = math.exp(-t * 5) * math.sin(min(1.0, t * 6) * math.pi / 2)
+    rot("chest", X, 3 - kick * 4)
+    move("weapon", (0, 0.07 * kick, 0.015 * kick))
+
+
+def pose_dash(t):
+    reset()
+    rot("spine", X, 24)
+    rot("thigh.L", X, -48)
+    rot("shin.L", X, 50)
+    rot("thigh.R", X, 30)
+    rot("shin.R", X, 25)
+    move("hips", (0, 0, -0.08))
+
+
+def pose_down(t):
+    reset()
+    rot("thigh.L", X, -18)
+    rot("shin.L", X, 35)
+    rot("thigh.R", X, -6)
+    rot("shin.R", X, 14)
+    rot("head", X, -12)
+    move("weapon", (0.05, 0.05, -0.12))
+
+
+CLIPS = {"idle": (pose_idle, 2.0), "run": (pose_run, 0.56), "shoot": (pose_shoot, 0.26),
+         "dash": (pose_dash, 0.3), "down": (pose_down, 0.5)}
+rig.animation_data_create()
+actions = {}
+for cname, (fn, dur) in CLIPS.items():
+    act = bpy.data.actions.new(cname)
+    rig.animation_data.action = act
+    n = max(2, round(dur * FPS))
+    for f in range(n + 1):
+        fn(f / n)
+        key(f + 1)
+    actions[cname] = (act, n)
+    act.use_fake_user = True
+slot_of = {}
+for cname, (act, n) in actions.items():
+    rig.animation_data.action = act
+    slot_of[cname] = getattr(rig.animation_data, "action_slot", None)
+rig.animation_data.action = None
+for cname, (act, n) in actions.items():
+    track = rig.animation_data.nla_tracks.new()
+    track.name = cname
+    strip = track.strips.new(cname, 1, act)
+    strip.name = cname
+    if slot_of[cname] is not None and hasattr(strip, "action_slot"):
+        strip.action_slot = slot_of[cname]
+    track.mute = True
+reset()
+bpy.ops.object.mode_set(mode="OBJECT")
+
+# ---------------------------------------------------------------- знімки для перевірки
+if PREVIEW:
+    sc = bpy.context.scene
+    engines = [i.identifier for i in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
+    sc.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+    sc.render.resolution_x, sc.render.resolution_y = 630, 780
+    world = bpy.data.worlds.new("w")
+    sc.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.25, 0.26, 0.3, 1)
+    for nm, en, eu in (("sun", 4, (50, 0, 30)), ("fill", 2, (60, 0, -140))):
+        l = bpy.data.objects.new(nm, bpy.data.lights.new(nm, "SUN"))
+        l.data.energy = en
+        l.rotation_euler = tuple(math.radians(a) for a in eu)
+        sc.collection.objects.link(l)
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.data.lens = 60
+    ctr = Vector((0, -0.15, H * 0.5))
+
+    def shot(tag, az, el):
+        a, e = math.radians(az), math.radians(el)
+        cam.location = ctr + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * H * 2.6
+        cam.rotation_euler = (ctr - cam.location).to_track_quat("-Z", "Y").to_euler()
+        sc.render.filepath = f"{PREVIEW}/{NAME}_{tag}.png"
+        bpy.ops.render.render(write_still=True)
+
+    for cname, frac in (("idle", 0), ("run", 0.25), ("run", 0.75), ("dash", 0), ("shoot", 0.3)):
+        act, n = actions[cname]
+        rig.animation_data.action = act
+        if slot_of[cname] is not None:
+            rig.animation_data.action_slot = slot_of[cname]
+        sc.frame_set(1 + round(frac * n))
+        for tag, az, el in (("front", 25, 8), ("side", 90, 5), ("back", 200, 10), ("top", 20, 55)):
+            if cname != "idle" and tag in ("back", "front"):
+                continue
+            shot(f"{cname}{int(frac * 100)}_{tag}", az, el)
+    rig.animation_data.action = None
+    sc.frame_set(1)
+
+# ---------------------------------------------------------------- експорт
+bpy.ops.object.select_all(action="SELECT")
+out = ROOT / "packages/screen/public/models" / f"{NAME}.glb"
+bpy.ops.export_scene.gltf(
+    filepath=str(out),
+    export_format="GLB",
+    export_image_format="JPEG",
+    export_jpeg_quality=85,
+    export_animations=True,
+    export_animation_mode="NLA_TRACKS",
+    export_force_sampling=True,
+    export_def_bones=True,
+    export_skins=True,
+    export_yup=True,
+)
+# У грі (three.js): X той самий, Y вгору, Z = −Y Blender. Дуло — у просторі тіла гравця.
+mz = [round(muzzle.x, 3), round(muzzle.z, 3), round(-muzzle.y, 3)]
+print(f'MANIFEST "{NAME}": {{"height": {CFG["height"]}, "scale": 1, "muzzle": {mz}}}')
+print(f"DONE {NAME}: тіло {tri_count(body)} трикутників, зброя {tri_count(weapon)}, {out.stat().st_size // 1024} кБ")
