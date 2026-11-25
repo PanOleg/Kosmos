@@ -46,6 +46,9 @@ export interface StaticParts {
   entry: ModelEntry;
 }
 
+/** Мітка збірки (vite.config.ts); у тестах під node її немає. */
+const ASSET_V = typeof __ASSET_V__ === 'string' ? __ASSET_V__ : '0';
+
 const staticParts = new Map<string, StaticParts>();
 
 /**
@@ -178,7 +181,7 @@ export const models = {
     await Promise.all(
       ids.map(async (id) => {
         try {
-          const gltf = await loader.loadAsync(`${base}${id}.glb`);
+          const gltf = await loader.loadAsync(`${base}${id}.glb?v=${ASSET_V}`);
           const entry = manifest[id]!;
           const box = new THREE.Box3().setFromObject(gltf.scene);
           const size = box.getSize(new THREE.Vector3());

@@ -107,6 +107,9 @@ export default defineConfig(({ mode }) => ({
     },
   },
   define: {
+    // Мітка збірки: додається до адрес моделей і текстур, які браузер кешує на добу (vercel.json),
+    // тож після кожного заливу підтягуються нові файли, а не вчорашні з кешу.
+    __ASSET_V__: JSON.stringify(String(Date.now())),
     __LAN_IP__: JSON.stringify(mode === 'production' ? '' : lanAddress()),
     __CONTROLLER_URL__: JSON.stringify(
       process.env.VITE_CONTROLLER_URL ??

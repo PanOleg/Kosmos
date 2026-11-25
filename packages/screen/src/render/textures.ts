@@ -8,6 +8,8 @@ import { shared } from './dispose';
  * підміняють процедурні там, де є файл і браузер; під node (тести) лишаються процедурні.
  */
 
+/** Мітка збірки (vite.config.ts): нові текстури після заливу, а не з добового кешу. */
+const ASSET_V = typeof __ASSET_V__ === 'string' ? __ASSET_V__ : '0';
 const PAINTED_DIR = `${import.meta.env?.BASE_URL ?? '/'}textures/`;
 const paintedCache = new Map<string, THREE.Texture>();
 
@@ -21,7 +23,7 @@ export function paintedTile(name: string, repeat: number): THREE.Texture | null 
   const key = `${name}:${repeat}`;
   let t = paintedCache.get(key);
   if (!t) {
-    t = shared(new THREE.TextureLoader().load(`${PAINTED_DIR}${name}.webp`));
+    t = shared(new THREE.TextureLoader().load(`${PAINTED_DIR}${name}.webp?v=${ASSET_V}`));
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat, repeat);
@@ -41,7 +43,7 @@ function withContainerPaint(fn: (img: HTMLImageElement) => void): void {
   if (containerPaint) return;
   containerPaint = new Image();
   containerPaint.onload = () => containerWaiting.splice(0).forEach((f) => f());
-  containerPaint.src = `${PAINTED_DIR}container-side.webp`;
+  containerPaint.src = `${PAINTED_DIR}container-side.webp?v=${ASSET_V}`;
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
