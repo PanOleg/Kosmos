@@ -43,8 +43,9 @@ CLASSES = {
     "tech": dict(height=1.95, body_top=0.92, wlen=1.4, grip=(0.19, 0.72), fore=(0.50, 0.50),
                  hold=(0.15, 0.26, 0.56), two=True, thick=0.07, shoulder_x=0.15),
     "kid": dict(height=1.45, body_top=0.93, wlen=0.46, grip=(0.21, 0.74), fore=None,
-                hold=(0.36, 0.46, 0.44), two=False, thick=0.07,
-                hips=0.30, chest=0.42, neck=0.56, knee=0.16, ankle=0.05, shoulder_x=0.20),
+                hold=(0.32, 0.56, 0.45), two=False, thick=0.07,
+                hips=0.27, chest=0.42, neck=0.58, knee=0.17, ankle=0.09, shoulder_x=0.20,
+                turn=90, stride=0.8),
 }
 CFG = {**ADULT, **CLASSES[NAME]}
 TRIS = 3600
@@ -76,6 +77,8 @@ bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
 for o in list(bpy.context.scene.objects):
     if o != body:
         bpy.data.objects.remove(o)
+if CFG.get("turn"):  # сервіс іноді повертає модель боком: довертаємо обличчям на −Y
+    body.matrix_world = Matrix.Rotation(math.radians(CFG["turn"]), 4, "Z") @ body.matrix_world
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 body.name = body.data.name = "Body"
 
@@ -356,7 +359,10 @@ def key(frame):
         pb.keyframe_insert("location", frame=frame)
 
 
-def legs(phase, swing=38, lift=55):
+STRIDE = CFG.get("stride", 1.0)  # коротконогому Малюку — менший крок
+
+
+def legs(phase, swing=38 * STRIDE, lift=55 * STRIDE):
     """Крок: стегна в протифазі; гомілка згинається, коли нога йде назад і вгору."""
     for tag, ph in (("L", phase), ("R", phase + math.pi)):
         rot(f"thigh.{tag}", X, -math.sin(ph) * swing)
@@ -389,10 +395,10 @@ def pose_shoot(t):
 def pose_dash(t):
     reset()
     rot("spine", X, 24)
-    rot("thigh.L", X, -48)
-    rot("shin.L", X, 50)
-    rot("thigh.R", X, 30)
-    rot("shin.R", X, 25)
+    rot("thigh.L", X, -48 * STRIDE)
+    rot("shin.L", X, 50 * STRIDE)
+    rot("thigh.R", X, 30 * STRIDE)
+    rot("shin.R", X, 25 * STRIDE)
     move("hips", (0, 0, -0.08))
 
 
