@@ -37,7 +37,13 @@ CLASSES = {
     "assault": dict(height=2.0, body_top=1.0, wlen=1.15, grip=(0.27, 0.70), fore=(0.66, 0.56),
                     hold=(0.16, 0.30, 0.56), two=True, thick=0.075),
     "engineer": dict(height=1.95, body_top=0.93, wlen=1.0, grip=(0.20, 0.72), fore=(0.70, 0.62),
-                     hold=(0.18, 0.32, 0.54), two=True, thick=0.09),
+                     hold=(0.18, 0.32, 0.54), two=True, thick=0.09,
+                     # Рюкзак у згенерованому тілі вийшов пласким — ставимо окрему коробку з
+                     # каністрами. Числа — пікселі видів engineer-back/side.png: ступні на рядку
+                     # feet, маківка на top; у виді збоку груди спереду на chest_front.
+                     pack=dict(feet=635, top=65, mid=212.5, chest_front=40,
+                               core_x=(135, 290), core_y=(65, 300), core_d=(140, 245),
+                               can_x=(95, 135), can_y=(105, 290), can_d=(165, 245))),
     "medic": dict(height=1.95, body_top=1.0, wlen=0.42, grip=(0.20, 0.70), fore=None,
                   hold=(0.30, 0.52, 0.70), two=False, thick=0.05, shoulder_x=0.13),
     "tech": dict(height=1.95, body_top=0.92, wlen=1.4, grip=(0.19, 0.72), fore=(0.50, 0.50),
@@ -316,7 +322,125 @@ for bi, bn in enumerate(names):
         g.add([int(vi)], float(W[vi, bi]), "REPLACE")
 
 weapon.vertex_groups.new(name="weapon").add(range(len(weapon.data.vertices)), 1.0, "REPLACE")
-for o in (body, weapon):
+
+
+# ---------------------------------------------------------------- рюкзак із видів аркуша
+def build_pack(pk):
+    """Коробка й дві бічні каністри; задні грані — з виду ззаду, бічні — з виду збоку."""
+    kp = H / (pk["feet"] - pk["top"])  # метрів на піксель аркуша
+
+    def load(view):
+        im = bpy.data.images.load(str(ROOT / "docs/art-in/views" / f"{NAME}-{view}.png"))
+        a = np.array(im.pixels[:], dtype=np.float32).reshape(im.size[1], im.size[0], 4)[::-1]
+        a[..., :3] = a[..., :3] * a[..., 3:] + 0.12 * (1 - a[..., 3:])  # прозоре → темно-сіре
+        return a
+
+    back, side_im = load("back"), load("side")
+    # Атлас: шматок виду ззаду (з каністрами) і шматок виду збоку поруч.
+    bx0, bx1, y0, y1 = pk["can_x"][0] - 5, 2 * pk["mid"] - pk["can_x"][0] + 5, pk["top"] - 5, pk["core_y"][1] + 5
+    sx0, sx1 = pk["core_d"][0] - 5, pk["core_d"][1] + 5
+    crop_b, crop_s = back[y0:y1, int(bx0):int(bx1)], side_im[y0:y1, sx0:sx1]
+    strip = np.concatenate([crop_b, crop_s], axis=1)
+    A = 512
+    s = A / strip.shape[1]
+    rows = (np.arange(A) / s).astype(int)
+    cols = (np.arange(A) / s).astype(int)
+    atlas = np.full((A, A, 4), 0.12, np.float32)
+    hh = min(A, int(strip.shape[0] * s))
+    atlas[:hh] = strip[np.clip(rows[:hh], 0, strip.shape[0] - 1)][:, np.clip(cols, 0, strip.shape[1] - 1)]
+    atlas[..., 3] = 1
+    img = bpy.data.images.new(f"{NAME}_pack", A, A)
+    img.pixels.foreach_set(atlas[::-1].ravel())
+    img.pack()
+
+    def uv_b(px, py):
+        return ((px - bx0) * s / A, 1 - (py - y0) * s / A)
+
+    def uv_s(px, py):
+        return ((crop_b.shape[1] + px - sx0) * s / A, 1 - (py - y0) * s / A)
+
+    # Груди спереду в моделі → прив'язка глибини виду збоку до осі Y.
+    band = co[(co[:, 2] > 0.62 * H) & (co[:, 2] < 0.74 * H) & (np.abs(co[:, 0]) < 0.06 * H)]
+    front_y = band[:, 1].min()
+
+    def X(px):  # вид ззаду: праворуч на картинці — права рука героя (−X)
+        return -(px - pk["mid"]) * kp
+
+    def Y(px):  # вид збоку: праворуч на картинці — спина (+Y)
+        return front_y + (px - pk["chest_front"]) * kp
+
+    def Z(py):
+        return (pk["feet"] - py) * kp
+
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+
+    def quad(pts, uvs):
+        f = bm.faces.new([bm.verts.new(p) for p in pts])
+        for lp, u in zip(f.loops, uvs):
+            lp[uvl].uv = u
+
+    def box(xa, xb, d, yz, back_uv, side_uv, side_sign):
+        """xa..xb — пікселі виду ззаду; d — пікселі глибини виду збоку; yz — рядки (верх, низ)."""
+        x0, x1 = sorted((X(xa), X(xb)))
+        ya, yb = Y(d[0]), Y(d[1])
+        zt, zb = Z(yz[0]), Z(yz[1])
+        pxl, pxr = (xb, xa) if X(xa) < X(xb) else (xa, xb)  # пікселі для x0 і x1
+        # задня (+Y): дивимось ззаду, x1 ліворуч на картинці
+        quad([(x0, yb, zb), (x1, yb, zb), (x1, yb, zt), (x0, yb, zt)],
+             [back_uv(pxl, yz[1]), back_uv(pxr, yz[1]), back_uv(pxr, yz[0]), back_uv(pxl, yz[0])])
+        for sx, sgn in ((x1, 1), (x0, -1)):  # бічні: обидві з виду збоку
+            if side_sign and sgn != side_sign:
+                cols_ = (d[0], d[0] + 2)  # внутрішня грань каністри — темна смужка
+            else:
+                cols_ = d
+            pts = [(sx, ya, zb), (sx, yb, zb), (sx, yb, zt), (sx, ya, zt)]
+            uvs = [side_uv(cols_[0], yz[1]), side_uv(cols_[1], yz[1]), side_uv(cols_[1], yz[0]), side_uv(cols_[0], yz[0])]
+            if sgn < 0:
+                pts, uvs = pts[::-1], uvs[::-1]
+            quad(pts, uvs)
+        top = back_uv(pxl, yz[0] + 3), back_uv(pxr, yz[0] + 3), back_uv(pxr, yz[0] + 12), back_uv(pxl, yz[0] + 12)
+        quad([(x0, ya, zt), (x0, yb, zt), (x1, yb, zt), (x1, ya, zt)], [top[0], top[3], top[2], top[1]])
+        bot = back_uv(pxl, yz[1] - 12), back_uv(pxr, yz[1] - 12), back_uv(pxr, yz[1] - 3), back_uv(pxl, yz[1] - 3)
+        quad([(x0, ya, zb), (x1, ya, zb), (x1, yb, zb), (x0, yb, zb)], list(bot))
+        quad([(x0, ya, zt), (x1, ya, zt), (x1, ya, zb), (x0, ya, zb)], list(bot))
+
+    box(pk["core_x"][0], pk["core_x"][1], pk["core_d"], pk["core_y"], uv_b, uv_s, 0)
+    cx0, cx1 = pk["can_x"]
+    box(cx0, cx1, pk["can_d"], pk["can_y"], uv_b, uv_s, 1)  # +X (ліва рука героя)
+    m0, m1 = 2 * pk["mid"] - cx1, 2 * pk["mid"] - cx0
+    box(m0, m1, pk["can_d"], pk["can_y"], uv_b, uv_s, -1)  # −X
+    # Грані будувались окремими вершинами: зшиваємо (UV лишаються на гранях) і розвертаємо
+    # нормалі назовні — у грі матеріал односторонній.
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    me = bpy.data.meshes.new("Pack")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("Pack", me)
+    bpy.context.scene.collection.objects.link(ob)
+    mat = bpy.data.materials.new("PackMat")
+    mat.use_nodes = True
+    bs = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    tx = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tx.image = img
+    mat.node_tree.links.new(tx.outputs["Color"], bs.inputs["Base Color"])
+    bs.inputs["Metallic"].default_value = 0.3
+    bs.inputs["Roughness"].default_value = 0.6
+    me.materials.append(mat)
+    activate(ob)
+    bev = ob.modifiers.new("bev", "BEVEL")
+    bev.width, bev.segments, bev.limit_method = 0.012, 1, "ANGLE"
+    bpy.ops.object.modifier_apply(modifier=bev.name)
+    ob.vertex_groups.new(name="chest").add(range(len(me.vertices)), 1.0, "REPLACE")
+    print(f"PACK груди спереду y={front_y:.3f}, рюкзак y {Y(pk['core_d'][0]):.3f}..{Y(pk['core_d'][1]):.3f}, "
+          f"z {Z(pk['core_y'][1]):.2f}..{Z(pk['core_y'][0]):.2f}, ширина {2 * abs(X(pk['core_x'][0])):.2f}")
+    return ob
+
+
+extra = [build_pack(CFG["pack"])] if CFG.get("pack") else []
+for o in (body, weapon, *extra):
     o.parent = rig
     o.modifiers.new("Armature", "ARMATURE").object = rig
 

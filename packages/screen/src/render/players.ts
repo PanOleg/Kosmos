@@ -546,7 +546,10 @@ function hexShield(color: number): THREE.Object3D {
     e.rotation.z = Math.PI / 6;
     g.add(m, e);
   }
-  g.position.set(0, 1.15, -0.55);
+  // Менші й одразу за об'ємним рюкзаком (його спина — на −0.32): проєкція з рюкзака,
+  // а не помаранчева пляма, що стирчить з-за нього.
+  g.scale.setScalar(0.65);
+  g.position.set(0, 1.15, -0.42);
   return g;
 }
 
