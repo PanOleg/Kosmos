@@ -1,6 +1,6 @@
 """Згенерована модель ворога → формат гри: мало трикутників, текстура 512 px, окремі світні грані.
 
-Запуск: blender --background --python scripts/art/bake_enemy.py -- <назва> [трикутників=1600] [center]
+Запуск: blender --background --python scripts/art/bake_enemy.py -- <назва> [трикутників=1600] [center] [turn=<градуси>]
 Вхід: docs/art-in/models/<назва>.glb (з scripts/art/generate_3d.py).
 Вихід: packages/screen/public/models/<назва>.glb — два меші: <Name>Hull (uv + текстура) і
 <Name>Glow (яскраво-червоні грані: очі, ядро, сопла — у грі вони світяться й блимають).
@@ -62,6 +62,10 @@ for v in bm.verts:
     v.co.x -= ox
     v.co.y -= oy
     v.co.z -= oz
+# «turn=<градуси>» — генератор інколи повертає модель боком; доповертаємо навколо вертикалі.
+turn = next((float(a[5:]) for a in args if a.startswith("turn=")), 0.0)
+if turn:
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=__import__("mathutils").Matrix.Rotation(np.radians(turn), 3, "Z"))
 
 
 def sample(u, v):

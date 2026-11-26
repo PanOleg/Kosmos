@@ -18,17 +18,20 @@
   "kamikaze": {
     "height": 0.45,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "sniper": {
     "height": 0.3303,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "swarm": {
     "height": 0.32,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "shell": {
     "height": 2.51,
@@ -42,11 +45,13 @@
   },
   "repairer": {
     "height": 1.3268,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "turret": {
     "height": 1.2275,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "foreman": {
     "height": 3.0,
