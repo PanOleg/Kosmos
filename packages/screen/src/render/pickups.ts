@@ -12,13 +12,17 @@ export class PickupRenderer {
   private readonly p = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, capacity: number) {
+  constructor(scene: THREE.Scene, capacity: number, mapId = 'station') {
+    // На снігу «Кризи» світло-блакитна шестерня зливається з тлом — там вона насичено-помаранчева.
+    const snow = mapId === 'ice';
+    const color = snow ? PALETTE.partOnSnow : PALETTE.part;
     this.mesh = new THREE.InstancedMesh(
       gearGeometry(),
       new THREE.MeshStandardMaterial({
-        color: PALETTE.part,
-        emissive: PALETTE.part,
-        emissiveIntensity: 2.2,
+        color,
+        emissive: color,
+        // Слабше світіння на снігу: сильне пересвічує помаранчевий до блідо-жовтого.
+        emissiveIntensity: snow ? 0.6 : 2.2,
         roughness: 0.3,
         metalness: 0.6,
       }),

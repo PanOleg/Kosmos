@@ -382,7 +382,7 @@ function startMatch(): void {
     playerViews,
     enemyR,
     bulletR: new ProjectileRenderer(scene, game.state.projectiles.length),
-    pickupR: new PickupRenderer(scene, game.state.pickups.length),
+    pickupR: new PickupRenderer(scene, game.state.pickups.length, game.config.map.id),
     fx,
     rocketR: new RocketRenderer(scene, game.state.rockets.length),
     propR: new PropRenderer(scene, game.state.props.length),

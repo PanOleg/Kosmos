@@ -34,6 +34,8 @@ export const PALETTE = {
   enemyEye: 0xff2a1a,
   danger: 0xff3b1f,
   part: 0x9ff4ff,
+  /** Деталі на сніговій карті: тепла протилежність блакитному снігу. */
+  partOnSnow: 0xff4a00,
   labLight: 0x9fd0ff,
   workLight: 0xffc860,
   /** Відтінок відблисків на мокрій підлозі за секторами: склад, лабораторія, оранжерея, палуба. */
