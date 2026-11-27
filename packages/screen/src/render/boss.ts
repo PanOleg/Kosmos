@@ -13,12 +13,15 @@ import { PALETTE } from './palette';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { toX, toZ } from './coords';
 import { discard } from './dispose';
+import { models } from './models';
 
 const P = PALETTE;
 const RUST = 0x5a3a30;
 const YELLOW = 0xe8b020;
 
 type Geo = { hull: THREE.BufferGeometry; glow: THREE.BufferGeometry };
+/** Центр ока згенерованої моделі Ядра (висота 7 м у manifest.json), метри. */
+const CORE_EYE: [number, number, number] = [0, 3.85, 1.75];
 
 // Ядро (concept enemies.jpg, STATION CORE): масивний броньований диск-рама з сегментами,
 // усередині — концентричні кільця й велике червоне око. Стоїть на барабані над реактором,
@@ -432,6 +435,8 @@ export class BossRenderer {
     emissive: P.enemyEye,
     emissiveIntensity: 3,
   });
+  /** Матеріал згенерованої моделі Ядра (фаза 3 на станції); null — робот із примітивів. */
+  private modelMat: THREE.MeshStandardMaterial | null = null;
   private readonly eyeLight = new THREE.PointLight(P.core, 0, 18, 1.6);
   private readonly beams: THREE.Mesh[] = [];
   private readonly beamMat = new THREE.MeshBasicMaterial({
@@ -467,7 +472,9 @@ export class BossRenderer {
     const bear = map.id !== 'station';
     if (bear) setBeast(map.id as BeastId);
     const d = bear ? bearSitGeo() : shellGeo();
-    const r = bear ? bearStandGeo() : robotGeo();
+    // Станція: фаза 3 — згенерована модель Ядра (docs/art-in/views/core-*), якщо завантажилась.
+    const coreModel = bear ? null : models.staticParts('core');
+    const r = bear ? bearStandGeo() : coreModel ? null : robotGeo();
     if (bear) {
       lumGlow(this.glowMat);
       this.hullMat.metalness = 0.05;
@@ -480,7 +487,20 @@ export class BossRenderer {
       group.add(h, new THREE.Mesh(g.glow, this.glowMat));
     };
     mk(d, this.disc);
-    mk(r, this.robot);
+    if (r) mk(r, this.robot);
+    else if (coreModel) {
+      this.modelMat = new THREE.MeshStandardMaterial({
+        map: coreModel.map,
+        vertexColors: true,
+        roughness: 0.55,
+        metalness: 0.3,
+      });
+      const h = new THREE.Mesh(coreModel.hull, this.modelMat);
+      h.castShadow = true;
+      // Око моделі світиться не з текстури: окремий світний диск у зіниці.
+      const eye = merge([part(SPHERE, 0xffffff, CORE_EYE, [1.5, 1.5, 0.45])]);
+      this.robot.add(h, new THREE.Mesh(coreModel.glow, this.glowMat), new THREE.Mesh(eye, this.glowMat));
+    }
     this.robot.visible = false;
     this.eyeLight.position.set(0, 4.5, 1.5);
     this.root.add(this.disc, this.robot, this.eyeLight);
@@ -627,6 +647,7 @@ export class BossRenderer {
       0.02 + this.flash * 0.06,
       0.02 + this.flash * 0.04,
     );
+    this.modelMat?.emissive.copy(this.hullMat.emissive);
     // Перехід між фазами: тремтить, око б'ється.
     const trans = boss.transition > 0;
     this.root.position.x += trans ? Math.sin(time * 70) * 0.08 : 0;
@@ -634,7 +655,9 @@ export class BossRenderer {
     const pulse = 0.5 + 0.5 * Math.sin(time * (charging ? 22 : 3));
     this.glowMat.emissiveIntensity = (charging ? 5 : 2.5) + pulse * (charging ? 4 : 1.2);
     this.eyeLight.intensity = 10 + pulse * (charging ? 30 : 8);
-    this.eyeLight.position.set(0, robot ? 4.75 * ease : 4.2, robot ? 3.5 : 3);
+    if (robot && this.modelMat)
+      this.eyeLight.position.set(0, CORE_EYE[1] * ease, CORE_EYE[2] + 1.5);
+    else this.eyeLight.position.set(0, robot ? 4.75 * ease : 4.2, robot ? 3.5 : 3);
 
     this.updateGrid(boss, time);
     this.updateAirlock(boss, players, dt, time);

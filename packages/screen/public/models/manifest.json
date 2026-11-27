@@ -61,27 +61,47 @@
   "assault": {
     "height": 2.0,
     "scale": 1,
-    "muzzle": [-0.16, 1.236, 1.14]
+    "muzzle": [
+      -0.16,
+      1.236,
+      1.14
+    ]
   },
   "engineer": {
     "height": 1.95,
     "scale": 1,
-    "muzzle": [-0.176, 1.176, 1.112]
+    "muzzle": [
+      -0.176,
+      1.176,
+      1.112
+    ]
   },
   "medic": {
     "height": 1.95,
     "scale": 1,
-    "muzzle": [-0.292, 1.45, 0.843]
+    "muzzle": [
+      -0.292,
+      1.45,
+      0.843
+    ]
   },
   "tech": {
     "height": 1.95,
     "scale": 1,
-    "muzzle": [-0.146, 1.2, 1.388]
+    "muzzle": [
+      -0.146,
+      1.2,
+      1.388
+    ]
   },
   "kid": {
     "height": 1.45,
     "scale": 1,
-    "muzzle": [-0.232, 0.777, 0.769]
+    "muzzle": [
+      -0.232,
+      0.777,
+      0.769
+    ]
   },
   "desert/scout": {
     "height": 1.32,
@@ -259,5 +279,10 @@
     "height": 3.32,
     "scale": 1,
     "static": true
+  },
+  "core": {
+    "height": 7.0,
+    "static": true,
+    "textured": true
   }
 }
