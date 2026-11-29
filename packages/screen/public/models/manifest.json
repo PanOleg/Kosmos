@@ -105,8 +105,8 @@
   },
   "desert/scout": {
     "height": 1.32,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "desert/gunner": {
     "height": 1.455,
@@ -121,15 +121,15 @@
   },
   "desert/kamikaze": {
     "height": 0.537,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "desert/sniper": {
     "height": 0.464,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "desert/swarm": {
     "height": 0.27,
