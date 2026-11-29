@@ -119,6 +119,7 @@ export { hasLineOfSight, raycast } from './collision/world';
 export { spawnEnemy } from './systems/enemies';
 export { threatOf } from './systems/autoaim';
 export { serializeState, hashState } from './serialize';
+export { takeSnapshot, restoreSnapshot, type Snapshot } from './restore';
 export { SCOUT_WINDUP } from './ai/scout';
 export { botInput } from './ai/playerBot';
 export { WASP_WINDUP } from './ai/wasp';

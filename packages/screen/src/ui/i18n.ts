@@ -293,6 +293,15 @@ const uk = {
     kid: 'Малюк',
   } as Record<string, string>,
   controlsHint: 'WASD — рух · Пробіл — ривок · Shift — здібність · стрільба автоматична',
+  // Другий екран (DECISIONS.md, п. 98).
+  watchHint: 'Другий екран в іншому місці:',
+  mirrorTitle: 'Другий екран',
+  mirrorConnecting: (room: string) => `Під'єднання до кімнати ${room}…`,
+  mirrorLost: "Зв'язок із головним екраном утрачено — під'єднуюся знову…",
+  mirrorVersion: 'Головний екран має іншу версію гри — оновіть обидві сторінки',
+  mirrorWaiting: 'Матч запускають на головному екрані',
+  mirrorSync: 'Наздоганяю бій…',
+  mirrorKeysHint: 'F — повний екран · N/J/V — музика/звуки/озвучка · L — журнал зв’язку',
 };
 
 export type Strings = typeof uk;

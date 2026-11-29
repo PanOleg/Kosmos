@@ -1,4 +1,5 @@
 import type { ClassId } from './config/balance';
+import type { SessionSettings } from './config';
 
 export type { ClassId };
 
@@ -71,7 +72,11 @@ export type ControllerMessage =
   /** «Сюди!» — мітка над гравцем на екрані, щоб покликати напарників. */
   | { t: 'ping' }
   /** Рядки журналу діагностики пульта — екран додає їх до свого. */
-  | { t: 'log'; lines: string[] };
+  | { t: 'log'; lines: string[] }
+  /** Другий екран (п. 98) замість пульта: дивиться бій, не грає. */
+  | { t: 'watch'; v: number }
+  /** Другий екран розійшовся з хостом — просить повний знімок. */
+  | { t: 'resync' };
 
 /** Екран → пульт. */
 export type ScreenMessage =
@@ -115,7 +120,62 @@ export type ScreenMessage =
   | { t: 'pinged'; slot: number }
   /** Підсумок матчу для цього гравця — пульт показує власну картку. */
   | { t: 'results'; summary: MatchSummary; slot: number }
-  | { t: 'bought'; item: number; ok: boolean };
+  | { t: 'bought'; item: number; ok: boolean }
+  | MirrorMessage;
+
+/**
+ * Екран → другий екран (DECISIONS.md, п. 98). Бій прораховують обидва: хост шле лише ввід
+ * усіх гравців по тиках (гра детермінована), а для звірки — хеш стану раз на MIRROR_HASH_EVERY
+ * тиків. Розійшлися або дзеркало прийшло посеред матчу — повний знімок частинами.
+ */
+export type MirrorMessage =
+  | { t: 'mLobby'; room: string; slots: LobbySlotInfo[]; map: string }
+  | {
+      t: 'mStart';
+      settings: SessionSettings;
+      seed: number;
+      classes: ClassId[];
+      skins: string[];
+      /** Матч уже йде: дзеркало чекає на знімок, перш ніж відтворювати. */
+      live?: boolean;
+    }
+  /** Частина i з n знімка id (takeSnapshot). */
+  | { t: 'mSnap'; id: number; i: number; n: number; data: string }
+  | {
+      t: 'mTicks';
+      /** Номер тику (state.tick до кроку) першого вводу. */
+      from: number;
+      /** На тик — по MIRROR_INPUT_SIZE чисел на гравця (encodeMirrorInput). */
+      inp: number[];
+      /** [тик, hashState] — стан після кроку, коли state.tick став цим числом. */
+      hash: [number, number][];
+      pause: PauseInfo | null;
+      resumeIn: number;
+      dropped: DroppedInfo[];
+      /** «Сюди!» за цей кадр: слоти. */
+      pings: number[];
+    }
+  | { t: 'mEnd' };
+
+export const MIRROR_HASH_EVERY = 120;
+export const MIRROR_INPUT_SIZE = 3;
+
+export function encodeMirrorInput(out: number[], inp: PlayerInput): void {
+  out.push(
+    inp.move.x,
+    inp.move.y,
+    (inp.ability ? 1 : 0) | (inp.dash ? 2 : 0) | ((inp.buy & 7) << 2),
+  );
+}
+
+export function decodeMirrorInput(src: readonly number[], at: number, out: PlayerInput): void {
+  out.move.x = src[at]!;
+  out.move.y = src[at + 1]!;
+  const b = src[at + 2]!;
+  out.ability = (b & 1) !== 0;
+  out.dash = (b & 2) !== 0;
+  out.buy = (b >> 2) & 7;
+}
 
 /** Підсумок матчу: спільне для екрана й пульта (п. 46). */
 export interface MatchSummary {

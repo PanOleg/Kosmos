@@ -6,6 +6,8 @@ import {
   stormPhase,
   buildConfig,
   step,
+  hashState,
+  restoreSnapshot,
   spawnEnemy,
   botInput,
   DT,
@@ -62,6 +64,9 @@ import { AudioHint, needsAudioHint } from './ui/audioHint';
 import { PeerJsHost } from './net/peerjsHost';
 import { LocalHost } from './net/localHost';
 import { RoomTakenError } from './net/transport';
+import { MirrorHost } from './net/mirrorHost';
+import { MirrorClient, type MirrorStart } from './net/mirrorClient';
+import { MirrorView } from './ui/mirror';
 
 /**
  * Параметри розробника в URL:
@@ -70,6 +75,7 @@ import { RoomTakenError } from './net/transport';
  *   ?class=X  — разом з ?quick: клас гравця з клавіатури (assault|engineer|medic|tech|kid)
  *   ?seed=N   — сід першого матчу
  *   ?debug    — fps/draw calls/затримки, window.game, F1/F2 спавнять ворогів
+ *   ?watch=КОД — другий екран кімнати КОД (DECISIONS.md, п. 98)
  */
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
@@ -198,8 +204,9 @@ function makeArena(settings: SessionSettings): ArenaView {
 }
 let currentMapId = buildConfig(lobbyView.settings).map.id;
 let arena = makeArena(lobbyView.settings);
-lobbyView.onSettingsChange = (s) => {
-  if (match || buildConfig(s).map.id === currentMapId) return;
+/** Арена іншої карти: у лобі хоста — з налаштувань, на другому екрані — з карти хоста. */
+function switchArena(s: SessionSettings): void {
+  if (buildConfig(s).map.id === currentMapId) return;
   // Стара арена: геометрії, матеріали, текстури й карти тіней цієї побудови. Спільне між
   // аренами (матеріали й кеші рівня модуля) позначене shared() і лишається.
   discard([arena.group]);
@@ -207,6 +214,9 @@ lobbyView.onSettingsChange = (s) => {
   currentMapId = buildConfig(s).map.id;
   // Нова арена компілює шейдери — це не привід знижувати якість.
   quality?.settleNow();
+}
+lobbyView.onSettingsChange = (s) => {
+  if (!match) switchArena(s);
 };
 
 // Мета-прогрес екіпажу (DECISIONS.md, п. 48): рекорди, досягнення, щоденний контракт.
@@ -236,7 +246,20 @@ const controllerUrl = LOCAL_NET
   ? `${location.origin}/controller/`
   : new URL(__CONTROLLER_URL__, location.href).href;
 const roomQuery = (code: string) => `?room=${code}${LOCAL_NET ? '&net=local' : ''}`;
-transport.onLink = (link) => lobby.attach(link);
+// ?watch=КОД — другий екран (DECISIONS.md, п. 98): дивиться бій кімнати КОД, своєї не відкриває.
+const WATCH = (params.get('watch') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const mirrorHost = new MirrorHost();
+mirrorHost.log = (text) => diag.add('другий екран', text);
+transport.onLink = (link) => {
+  // Хто прийшов, видно з першого повідомлення: пульт (hello) чи другий екран (watch).
+  link.onReliable = (m) => {
+    if (m.t === 'watch') mirrorHost.add(link, m.v);
+    else {
+      lobby.attach(link);
+      link.onReliable(m);
+    }
+  };
+};
 
 async function openRoom(): Promise<void> {
   lobbyView.setRoom('', null, controllerUrl);
@@ -247,6 +270,9 @@ async function openRoom(): Promise<void> {
       await transport.start(code);
       currentRoom = code;
       lobbyView.setRoom(roomQuery(code), code, controllerUrl);
+      lobbyView.setWatch(
+        `${location.origin}${location.pathname}?watch=${code}${LOCAL_NET ? '&net=local' : ''}`,
+      );
       return;
     } catch (err) {
       // Код зайнятий — інший; сервер недоступний — повтор за кілька секунд.
@@ -259,7 +285,7 @@ async function openRoom(): Promise<void> {
     }
   }
 }
-void openRoom();
+if (!WATCH) void openRoom();
 
 // ---------- Матч ----------
 
@@ -324,6 +350,7 @@ interface Match {
   /** Вбивства гравців за поточну хвилю — для «найкращого у хвилі». */
   waveKills: number[];
   classes: ClassId[];
+  settings: SessionSettings;
 }
 
 let match: Match | null = null;
@@ -334,6 +361,7 @@ lobby.onPing = (slot) => {
   if (!match || match.results) return;
   match.hud.ping(slot);
   sfx.ping();
+  mirrorHost.ping(slot);
   rally = { slot, until: performance.now() + 5000 };
 };
 applyAudio();
@@ -348,22 +376,42 @@ function startMatch(): void {
     (s): s is Slot => s !== null && s.classId !== null && (s.kind !== 'phone' || s.link !== null),
   );
   if (order.length === 0) return;
+  const matchSeed = seed++;
+  const settings = lobbyView.settings;
   const game = createGame(
-    buildConfig(lobbyView.settings),
-    seed++,
+    buildConfig(settings),
+    matchSeed,
     order.map((s) => ({ classId: s.classId! })),
   );
   lobby.beginMatch(game, order);
-  keepAwake();
-  // Перші кадри матчу — компіляція шейдерів і нові меші; автоякість їх не рахує.
-  quality?.settleNow();
   const sources = order.map((s): InputSource => {
     if (s.kind === 'keyboard') return new KeyboardInput(keyboardLayout.get(s) ?? LAYOUT_WASD);
     if (s.kind === 'bot') return new BotSource(s.index);
     return new PhoneSource(s);
   });
+  const skins = order.map((s) => s.skin);
+  mirrorHost.beginMatch(
+    settings,
+    matchSeed,
+    order.map((s) => s.classId!),
+    skins,
+  );
+  launch(game, order, sources, skins, settings);
+}
+
+/** Сцена матчу — спільна для хоста й другого екрана (у нього немає слотів і джерел вводу). */
+function launch(
+  game: Game,
+  order: Slot[],
+  sources: InputSource[],
+  skins: string[],
+  settings: SessionSettings,
+): void {
+  keepAwake();
+  // Перші кадри матчу — компіляція шейдерів і нові меші; автоякість їх не рахує.
+  quality?.settleNow();
   const playerViews = game.state.players.map((p) => {
-    const v = new PlayerView(p.slot, p.classId, order[p.slot]?.skin);
+    const v = new PlayerView(p.slot, p.classId, skins[p.slot]);
     scene.add(v.root);
     return v;
   });
@@ -392,11 +440,13 @@ function startMatch(): void {
     camPoints: game.state.players.map(() => ({ x: 0, z: 0 })),
     results: null,
     resultsAt: 0,
-    botAnnounced: order.map(() => false),
-    waveKills: order.map(() => 0),
+    botAnnounced: game.state.players.map(() => false),
+    waveKills: game.state.players.map(() => 0),
     classes: game.state.players.map((p) => p.classId),
+    settings,
   };
   lobbyView.show(false);
+  mirrorView?.show(false);
   help.setButtonVisible(false);
   diagView.setButtonVisible(false);
   if (DEBUG) {
@@ -427,15 +477,15 @@ function startMatch(): void {
       voice.say(startLine, 2);
       voice.say('wave1', 2);
     }, 1100);
-    const active = lobbyView.settings.modifiers ?? [];
-    if (active.length || lobbyView.settings.endless)
+    const active = settings.modifiers ?? [];
+    if (active.length || settings.endless)
       window.setTimeout(
         () =>
           match?.hud.announce(
             t.modsActive(
               [
                 ...active.map((m) => t.modName2[m]),
-                ...(lobbyView.settings.endless ? [`∞ ${t.endless}`] : []),
+                ...(settings.endless ? [`∞ ${t.endless}`] : []),
               ].join(' · '),
             ),
             '',
@@ -484,10 +534,82 @@ function endMatch(): void {
   match.results?.remove();
   match = null;
   if (DEBUG) logGpuMemory(renderer);
+  if (mirrorView) {
+    mirrorView.show(true);
+    mirrorView.setStatus(t.mirrorWaiting);
+    return;
+  }
+  mirrorHost.endMatch();
   lobby.backToLobby();
   lobbyView.show(true);
   help.setButtonVisible(true);
   diagView.setButtonVisible(true);
+}
+
+// ---------- Другий екран (DECISIONS.md, п. 98) ----------
+
+const mirror = WATCH ? new MirrorClient(WATCH, LOCAL_NET) : null;
+const mirrorView = mirror ? new MirrorView(WATCH, controllerUrl) : null;
+if (DEBUG) Object.assign(window as unknown as Record<string, unknown>, { mirror, mirrorHost });
+/** Знімок прийшов раніше, ніж сцена матчу встигла зібратися (чекала моделей). */
+let pendingSnap: string | null = null;
+
+function applySnapshot(json: string): void {
+  if (!match || !mirror) {
+    pendingSnap = json;
+    return;
+  }
+  pendingSnap = null;
+  restoreSnapshot(match.game, json);
+  mirror.resumeAt(match.game.state.tick);
+  diag.add('другий екран', `знімок застосовано, тик ${match.game.state.tick}`);
+}
+
+function startMirrorMatch(s: MirrorStart): void {
+  if (match) endMatch();
+  switchArena(s.settings);
+  const game = createGame(
+    buildConfig(s.settings),
+    s.seed,
+    s.classes.map((classId) => ({ classId })),
+  );
+  launch(game, [], [], s.skins, s.settings);
+  if (pendingSnap) applySnapshot(pendingSnap);
+}
+
+if (mirror && mirrorView) {
+  currentRoom = WATCH;
+  lobbyView.show(false);
+  help.setButtonVisible(false);
+  mirrorView.setQuery(roomQuery(WATCH));
+  mirror.onState = (st) =>
+    mirrorView.setStatus(
+      st === 'open'
+        ? t.mirrorWaiting
+        : st === 'lost'
+          ? t.mirrorLost
+          : st === 'version'
+            ? t.mirrorVersion
+            : t.mirrorConnecting(WATCH),
+    );
+  mirror.onLobby = (_room, slots, map) => {
+    mirrorView.setSlots(slots);
+    if (!match) switchArena({ ...lobbyView.settings, map: map as SessionSettings['map'] });
+  };
+  mirror.onStart = (st) => {
+    // Черга вводу — одразу: тики, що прийдуть, поки вантажаться моделі, не мають загубитися.
+    mirror.reset(st.classes.length, !!st.live);
+    pendingSnap = null;
+    if (st.live) mirrorView.setStatus(t.mirrorSync);
+    void modelsReady.then(() => startMirrorMatch(st));
+  };
+  mirror.onSnapshot = applySnapshot;
+  mirror.onEnd = () => endMatch();
+  mirror.onPing = (slot) => {
+    if (!match || match.results) return;
+    match.hud.ping(slot);
+    sfx.ping();
+  };
 }
 
 // ---------- Клавіатура лобі ----------
@@ -510,6 +632,14 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (diagView.open) return;
+  // Другий екран лише дивиться: решта клавіш — для головного.
+  if (mirror) {
+    if (e.code === 'KeyF' && !e.repeat) {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      else void document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+    return;
+  }
   // Довідка «Як грати» — лише в лобі; поки відкрита, інші клавіші лобі не діють.
   if (!match && (e.code === 'KeyH' || (help.open && e.code === 'Escape'))) {
     help.toggle();
@@ -735,6 +865,12 @@ function applyQuality(level: number): void {
 let lobbyRenderAt = 0;
 
 function frameLobby(now: number, dt: number): void {
+  if (mirror) {
+    cam.update([], 0, dt, now / 1000);
+    return;
+  }
+  if (mirrorHost.count && currentRoom)
+    mirrorHost.lobby(currentRoom, lobby.lobbyInfo(), buildConfig(lobbyView.settings).map.id);
   // Старт: усі готові → 3-2-1. Хтось зняв готовність — відлік скасовується.
   if (countdown !== null) {
     if (!lobby.canStart()) countdown = null;
@@ -759,21 +895,27 @@ function frameLobby(now: number, dt: number): void {
 
 function frameMatch(m: Match, now: number, dt: number): void {
   const g = m.game;
-  // Пауза й відлік після неї: симуляція стоїть, рендер живе (DECISIONS.md, п. 42).
-  const running = lobby.running();
-  if (!running) acc = 0;
-  // Хіт-стоп (лише великі моменти, render/feel.ts): симуляція стоїть, рендер і частинки — ні.
-  else acc += m.fx.stop.consume(dt);
-  let steps = 0;
-  while (acc >= DT && steps < 6 && m.fx.stop.left <= 0) {
-    for (let i = 0; i < m.inputs.length; i++) m.sources[i]?.read(m.inputs[i]!);
-    step(g, m.inputs);
-    handleMatchEvents(m);
-    acc -= DT;
-    steps++;
+  if (mirror) stepMirror(m, mirror, dt);
+  else {
+    // Пауза й відлік після неї: симуляція стоїть, рендер живе (DECISIONS.md, п. 42).
+    const running = lobby.running();
+    if (!running) acc = 0;
+    // Хіт-стоп (лише великі моменти, render/feel.ts): симуляція стоїть, рендер і частинки — ні.
+    else acc += m.fx.stop.consume(dt);
+    let steps = 0;
+    while (acc >= DT && steps < 6 && m.fx.stop.left <= 0) {
+      for (let i = 0; i < m.inputs.length; i++) m.sources[i]?.read(m.inputs[i]!);
+      mirrorHost.beforeStep(g, m.inputs);
+      step(g, m.inputs);
+      mirrorHost.afterStep(g);
+      handleMatchEvents(m);
+      acc -= DT;
+      steps++;
+    }
+    if (steps === 6) acc = 0;
+    if (mirrorHost.count) mirrorHost.flush(lobby.pause, lobby.resumeIn(), lobby.dropped());
   }
-  if (steps === 6) acc = 0;
-  const alpha = acc / DT;
+  const alpha = Math.min(1, acc / DT);
   const time = now / 1000;
 
   if (g.state.phase !== 'playing' && !m.results) {
@@ -781,17 +923,20 @@ function frameMatch(m: Match, now: number, dt: number): void {
     sfx.fanfare(won);
     const summary = matchSummary(g);
     const day = dayNumber(new Date());
-    const outcome = recordMatch(progress, summary, {
-      preset: lobbyView.settings.preset,
+    // Рекорди й досягнення пише лише головний екран: другий бачить той самий підсумок.
+    const outcome = recordMatch(mirror ? loadProgress(null) : progress, summary, {
+      preset: m.settings.preset,
       foremanWave: g.config.waves.findIndex((w) => w.boss === 'foreman') + 1,
       day,
     });
-    saveProgress(store, progress);
-    lobbyView.setProgress(progress, day);
-    const hint = nextHint(summary, lobbyView.settings.preset);
+    if (!mirror) {
+      saveProgress(store, progress);
+      lobbyView.setProgress(progress, day);
+    }
+    const hint = nextHint(summary, m.settings.preset);
     m.results = showResults(
       summary,
-      t.preset[lobbyView.settings.preset] ?? '',
+      t.preset[m.settings.preset] ?? '',
       outcome,
       hint ? (t.nextHint[hint] ?? '') : '',
     );
@@ -800,19 +945,19 @@ function frameMatch(m: Match, now: number, dt: number): void {
     else if (outcome.newRecords.length) voice.say('record', 1);
     if (outcome.contractDone) voice.say('contract', 1);
     m.resultsAt = now;
-    lobby.endMatch(summary);
+    if (!mirror) lobby.endMatch(summary);
   }
   // Без клавіатури (лише телефони) повернення в лобі — «Ще раз» на пульті або сам за хвилину.
   if (m.results) {
     const left = Math.ceil((m.resultsAt + RESULTS_AUTO_MS - now) / 1000);
-    if (left <= 0) {
+    if (left <= 0 && !mirror) {
       endMatch();
       return;
     }
     m.results.setCountdown(left);
   }
 
-  for (let i = 0; i < m.slots.length; i++) {
+  for (let i = 0; i < m.slots.length && !mirror; i++) {
     const bot = lobby.botControlled(m.slots[i]!);
     if (bot && !m.botAnnounced[i] && m.slots[i]!.kind === 'phone') {
       m.hud.announce(t.botTookOver(i + 1), '', 2.5);
@@ -852,7 +997,30 @@ function frameMatch(m: Match, now: number, dt: number): void {
   cam.update(m.camPoints, live, dt, time);
   m.enemyR.updateBars(g.state.enemies, alpha, cam.camera, window.innerWidth, window.innerHeight);
   m.hud.update(g, cam.camera, dt, alpha);
-  m.hud.setPause(lobby.pause, lobby.resumeIn(), m.results ? [] : lobby.dropped(), g);
+  if (mirror) m.hud.setPause(mirror.pause, mirror.resumeIn, m.results ? [] : mirror.dropped, g);
+  else m.hud.setPause(lobby.pause, lobby.resumeIn(), m.results ? [] : lobby.dropped(), g);
+}
+
+/**
+ * Другий екран: кроки з вводу хоста. Невеликий запас у черзі згладжує мережу; відстали —
+ * наздоганяємо зайвим кроком за кадр, черга порожня — чекаємо (стоп-кадр, а не ривок уперед).
+ */
+function stepMirror(m: Match, mc: MirrorClient, dt: number): void {
+  const g = m.game;
+  acc += m.fx.stop.consume(dt);
+  let steps = 0;
+  while (steps < 8 && m.fx.stop.left <= 0 && mc.available(g.state.tick) > 0) {
+    const late = mc.behind(g.state.tick);
+    if (acc < DT && !late) break;
+    if (!mc.next(g.state.tick, m.inputs)) break;
+    step(g, m.inputs);
+    mc.check(g.state.tick, () => hashState(g.state));
+    handleMatchEvents(m);
+    acc = Math.max(0, acc - DT);
+    steps++;
+  }
+  if (mc.available(g.state.tick) === 0) acc = Math.min(acc, DT);
+  if (acc > 6 * DT) acc = 0;
 }
 
 function debugLine(): string {
@@ -879,7 +1047,9 @@ function musicLevel(): MusicLevel {
 
 /** Чи йде бій: лише такий час показує автоякості, що запас справді є. */
 function inFight(): boolean {
-  return !!match && !match.results && lobby.running() && musicLevel() !== 'calm';
+  return (
+    !!match && !match.results && (mirror ? !mirror.pause : lobby.running()) && musicLevel() !== 'calm'
+  );
 }
 
 // Помилка в кадрі не має зупиняти гру назавжди: наступний кадр замовляємо першим, помилку
@@ -921,13 +1091,15 @@ function frame(now: number): void {
     music.tick();
     music.setLevel(musicLevel());
     // Пауза й відлік — голосом.
-    const paused = !!match && lobby.pause !== null;
-    const counting = !!match && !paused && lobby.resumeIn() > 0;
+    const pauseNow = mirror ? mirror.pause : lobby.pause;
+    const resumeNow = mirror ? mirror.resumeIn : lobby.resumeIn();
+    const paused = !!match && pauseNow !== null;
+    const counting = !!match && !paused && resumeNow > 0;
     if (paused && !wasPaused) voice.say('pause', 2);
     if (counting && !wasCounting) voice.say('countdown', 3);
     wasPaused = paused;
     wasCounting = counting;
-    music.setMuffled(!!match && (lobby.pause !== null || lobby.resumeIn() > 0 || !!match.results));
+    music.setMuffled(!!match && (pauseNow !== null || resumeNow > 0 || !!match.results));
     if (match) frameMatch(match, now, dt);
     else frameLobby(now, dt);
   } catch (err) {

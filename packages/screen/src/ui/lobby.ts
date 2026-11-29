@@ -28,6 +28,8 @@ const css = `
   width: calc(220 * var(--u)) !important; height: calc(220 * var(--u)) !important; image-rendering: pixelated; }
 .lobby .code { font-size: calc(54 * var(--u)); font-weight: 800; letter-spacing: .35em; margin-left: .35em; font-variant-numeric: tabular-nums; }
 .lobby .url { opacity: .55; font-size: calc(13 * var(--u)); }
+.lobby .watch { opacity: .7; font-size: calc(13 * var(--u)); text-align: center; max-width: calc(300 * var(--u)); }
+.lobby .watch b { color: #ffaa22; font-weight: 600; user-select: all; }
 .lobby .slots { display: grid; grid-template-columns: repeat(2, calc(230 * var(--u))); gap: calc(14 * var(--u)); }
 .lobby .slot { height: calc(120 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(255,255,255,.05); border: calc(2 * var(--u)) dashed rgba(255,255,255,.15);
   display: flex; flex-direction: column; justify-content: center; padding: calc(14 * var(--u)) calc(16 * var(--u)); gap: calc(6 * var(--u)); }
@@ -129,6 +131,7 @@ export class LobbyView {
   private readonly startEl = document.createElement('div');
   private readonly codeEl = document.createElement('div');
   private readonly urlEl = document.createElement('div');
+  private readonly watchEl = document.createElement('div');
   private readonly qr = document.createElement('canvas');
   private readonly settingsEl = document.createElement('div');
   private readonly crewEl = document.createElement('div');
@@ -148,7 +151,8 @@ export class LobbyView {
     join.innerHTML = `<div class="title">${t.title}</div><div class="sub">${t.scanToJoin}</div>`;
     this.codeEl.className = 'code';
     this.urlEl.className = 'url';
-    join.append(this.qr, this.codeEl, this.urlEl);
+    this.watchEl.className = 'watch';
+    join.append(this.qr, this.codeEl, this.urlEl, this.watchEl);
     const right = document.createElement('div');
     this.slotsEl.className = 'slots';
     this.startEl.className = 'start';
@@ -219,6 +223,11 @@ export class LobbyView {
       margin: 0,
       color: { dark: '#0b1020', light: '#ffffff' },
     });
+  }
+
+  /** Адреса другого екрана для іншого місця (п. 98); порожньо — кімнати ще немає. */
+  setWatch(url: string): void {
+    this.watchEl.innerHTML = url ? `${t.watchHint} <b>${url}</b>` : '';
   }
 
   render(countdown: number | null): void {
