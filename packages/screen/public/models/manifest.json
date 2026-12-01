@@ -159,18 +159,18 @@
   },
   "desert/foreman": {
     "height": 3.0,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "ice/scout": {
     "height": 1.45,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "ice/gunner": {
     "height": 1.5,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "ice/wasp": {
     "height": 0.28,
