@@ -25,7 +25,7 @@ ICE = "arctic {}, cold dark slate-blue and navy colors with white and icy-blue a
 FOREST = "magical night forest spirit {}, dark indigo and teal body, glowing cyan, magenta and lime patterns, glowing eyes"
 Q = {
     "desert/scout": DESERT.format("jackal enemy on four legs"),
-    "desert/gunner": DESERT.format("cobra raised upright with a gun barrel in its open mouth"),
+    "desert/gunner": DESERT.format("cobra snake coiled with its hood spread and head raised, a short gun barrel built into its jaw, no arms"),
     "desert/wasp": DESERT.format("vulture drone flying with spread wings"),
     "desert/kamikaze": DESERT.format("scarab beetle drone flying, wing cases open"),
     "desert/sniper": DESERT.format("mosquito drone with a long rifle-barrel proboscis, flying"),
@@ -95,7 +95,7 @@ def main() -> None:
                     capture_output=True, text=True,
                 )
                 if r.returncode != 0:
-                    raise RuntimeError(r.stderr[-600:])
+                    raise RuntimeError((r.stdout + r.stderr)[-600:])
                 print("3D", key, r.stdout.strip()[-80:], flush=True)
             except Exception as e:  # noqa: BLE001
                 if quota(e):
