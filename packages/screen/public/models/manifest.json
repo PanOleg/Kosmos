@@ -115,9 +115,9 @@
   },
   "desert/wasp": {
     "height": 0.261,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "desert/kamikaze": {
     "height": 0.537,
@@ -223,8 +223,8 @@
   },
   "forest/scout": {
     "height": 1.38,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "forest/gunner": {
     "height": 1.41,
