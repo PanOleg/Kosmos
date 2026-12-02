@@ -228,8 +228,8 @@
   },
   "forest/gunner": {
     "height": 1.41,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "forest/wasp": {
     "height": 0.26,
