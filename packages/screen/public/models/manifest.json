@@ -110,8 +110,8 @@
   },
   "desert/gunner": {
     "height": 1.455,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "desert/wasp": {
     "height": 0.261,
