@@ -239,26 +239,26 @@
   },
   "forest/kamikaze": {
     "height": 0.44,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "forest/sniper": {
     "height": 0.39,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "forest/swarm": {
     "height": 0.18,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "forest/shell": {
     "height": 3.52,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "forest/spider": {
     "height": 0.84,
