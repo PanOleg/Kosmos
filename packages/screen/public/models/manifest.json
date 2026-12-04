@@ -262,18 +262,18 @@
   },
   "forest/spider": {
     "height": 0.84,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "forest/repairer": {
     "height": 1.6,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "forest/turret": {
     "height": 1.11,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "forest/foreman": {
     "height": 3.32,
