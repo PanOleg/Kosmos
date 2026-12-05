@@ -174,27 +174,27 @@
   },
   "ice/wasp": {
     "height": 0.28,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "ice/kamikaze": {
     "height": 0.48,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "ice/sniper": {
     "height": 0.44,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "ice/swarm": {
     "height": 0.26,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "ice/shell": {
     "height": 2.68,
@@ -277,8 +277,8 @@
   },
   "forest/foreman": {
     "height": 3.32,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "core": {
     "height": 7.0,
