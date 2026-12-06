@@ -198,23 +198,23 @@
   },
   "ice/shell": {
     "height": 2.68,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "ice/spider": {
     "height": 0.82,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "ice/repairer": {
     "height": 1.44,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "ice/turret": {
     "height": 1.21,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "ice/foreman": {
     "height": 3.08,
