@@ -218,8 +218,8 @@
   },
   "ice/foreman": {
     "height": 3.08,
-    "scale": 1,
-    "static": true
+    "static": true,
+    "textured": true
   },
   "forest/scout": {
     "height": 1.38,
