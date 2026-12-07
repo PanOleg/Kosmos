@@ -243,8 +243,7 @@ export function buildArena(map: MapDef): ArenaView {
     g.add(obj);
   }
 
-  // Шлюзи: двері з маркуванням і написом, червоні лампи обабіч, смуга небезпеки на підлозі.
-  const lockNames = ['ШЛЮЗ ПН', 'ШЛЮЗ СХ', 'ШЛЮЗ ПД', 'ШЛЮЗ ЗХ'];
+  // Шлюзи: двері з маркуванням, червоні лампи обабіч, смуга небезпеки на підлозі.
   const stripeTex = hazardStripe();
   const lockLampMat = new THREE.MeshStandardMaterial({
     color: PALETTE.emergencyRed,
@@ -255,7 +254,7 @@ export function buildArena(map: MapDef): ArenaView {
     const ang = Math.atan2(a.y, a.x);
     const grp = new THREE.Group();
     const doorMat = new THREE.MeshStandardMaterial({
-      map: airlockDoor(lockNames[a.sector] ?? 'ШЛЮЗ'),
+      map: airlockDoor(),
       metalness: 0.5,
       roughness: 0.5,
     });

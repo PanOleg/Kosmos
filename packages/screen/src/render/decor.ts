@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapDef, Obstacle } from '@horizon/sim';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { toX, toZ } from './coords';
@@ -836,52 +835,10 @@ export function buildDecor(map: MapDef): THREE.Group {
     merge(glow),
     new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.6, 1.6, 1.6) }),
   );
-  group.add(hullMesh, glowMesh, sectorLabels(), floorGlints(map));
+  group.add(hullMesh, glowMesh, floorGlints(map));
   // Уже зібрано в чотири меші: batchStatic не має що тут зливати.
   group.userData.dynamic = true;
   return group;
-}
-
-/** Назви відсіків, нанесені фарбою на підлогу: одна текстура-атлас, один меш. */
-function sectorLabels(): THREE.Mesh {
-  const labels: [string, number, number, number][] = [
-    ['ВАНТАЖНИЙ ВІДСІК', 0, 15.25, 7.2],
-    ['ЛАБОРАТОРІЯ', 18.5, 4.2, 5.4],
-    ['ОРАНЖЕРЕЯ', -0.4, -12.7, 4.6],
-    ['ОГЛЯДОВА ПАЛУБА', -20, 0, 7.0],
-  ];
-  const cv = document.createElement('canvas');
-  cv.width = 1024;
-  cv.height = 512;
-  const ctx = cv.getContext('2d')!;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = "800 82px 'Inter', system-ui, sans-serif";
-  ctx.fillStyle = 'rgba(232,236,244,0.9)';
-  labels.forEach(([text], i) => ctx.fillText(text, 512, 64 + i * 128, 1000));
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const geos = labels.map(([, x, y, w], i) => {
-    const g = new THREE.PlaneGeometry(w, w / 8).rotateX(-Math.PI / 2);
-    const uv = g.getAttribute('uv');
-    for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / 4);
-    g.translate(toX(x), 0.016, toZ(y));
-    return g;
-  });
-  const geo = mergeGeometries(geos)!;
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({
-      map: tex,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-      roughness: 0.8,
-    }),
-  );
-  mesh.receiveShadow = true;
-  return mesh;
 }
 
 /**

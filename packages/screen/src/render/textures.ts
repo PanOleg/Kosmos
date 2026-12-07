@@ -240,8 +240,8 @@ export function wallPanels(): THREE.CanvasTexture {
   return t;
 }
 
-/** Двері шлюзу: дві стулки, смуги небезпеки по краю, напис. */
-export function airlockDoor(label: string): THREE.CanvasTexture {
+/** Двері шлюзу: дві стулки, смуги небезпеки по краю (без напису — так вирішив користувач). */
+export function airlockDoor(): THREE.CanvasTexture {
   const [c, x] = canvas(512, 320);
   hazard(x, 0, 0, 512, 320, 22);
   x.fillStyle = '#3a3d44';
@@ -250,10 +250,6 @@ export function airlockDoor(label: string): THREE.CanvasTexture {
   x.fillRect(254, 28, 4, 292);
   x.fillStyle = 'rgba(255,255,255,0.06)';
   for (let k = 0; k < 6; k++) x.fillRect(40, 60 + k * 40, 432, 2);
-  x.font = 'bold 54px sans-serif';
-  x.textAlign = 'center';
-  x.fillStyle = 'rgba(230,230,235,0.85)';
-  x.fillText(label, 256, 190);
   return texture(c);
 }
 
