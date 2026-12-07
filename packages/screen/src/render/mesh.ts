@@ -91,7 +91,7 @@ export function batchStatic(root: THREE.Object3D): void {
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const groups = new Map<
     THREE.Material,
-    { geos: THREE.BufferGeometry[]; cast: boolean; recv: boolean }
+    { geos: THREE.BufferGeometry[]; cast: boolean; recv: boolean; floor: boolean }
   >();
   const remove: THREE.Mesh[] = [];
   root.traverse((o) => {
@@ -119,12 +119,14 @@ export function batchStatic(root: THREE.Object3D): void {
       );
     let entry = groups.get(mat);
     if (!entry) {
-      entry = { geos: [], cast: false, recv: false };
+      entry = { geos: [], cast: false, recv: false, floor: true };
       groups.set(mat, entry);
     }
     entry.geos.push(g);
     entry.cast ||= m.castShadow;
     entry.recv ||= m.receiveShadow;
+    // Позначка підлоги (схема згори, main.ts topShot) переживає злиття, якщо вся група — підлога.
+    entry.floor &&= m.userData.floor === true;
     remove.push(m);
   });
   for (const m of remove) m.parent?.remove(m);
@@ -134,6 +136,7 @@ export function batchStatic(root: THREE.Object3D): void {
     const mesh = new THREE.Mesh(merged, mat);
     mesh.castShadow = e.cast;
     mesh.receiveShadow = e.recv;
+    if (e.floor) mesh.userData.floor = true;
     root.add(mesh);
   }
 }

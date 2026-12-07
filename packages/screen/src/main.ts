@@ -144,6 +144,51 @@ if (DEBUG) {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return (performance.now() - t0) / n;
   };
+  /**
+   * Знімок арени строго згори (ортографічно, північ угорі, ±radius по краях) — схема для
+   * мальованої підлоги: пікселі знімка лягають точно на UV підлоги. floorOnly — лише підлога,
+   * lit — рівне біле світло замість аварійного (схема для художника). topShot(2048, true) → data URL.
+   */
+  (
+    window as unknown as { topShot: (s?: number, f?: boolean, r?: number, l?: boolean) => string }
+  ).topShot = (size = 2048, floorOnly = false, radius = 30, lit = false) => {
+    const ortho = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0.1, 500);
+    ortho.position.set(0, 200, 0);
+    ortho.up.set(0, 0, -1);
+    ortho.lookAt(0, 0, 0);
+    const hidden: THREE.Object3D[] = [];
+    // Порошинки й іскри в повітрі — завжди геть; у floorOnly — ще й усе, що не підлога.
+    scene.traverse((o) => {
+      const air = (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite;
+      const solid = (o as THREE.Mesh).isMesh || (o as THREE.Line).isLine;
+      if (o.visible && (air || (floorOnly && solid && !o.userData.floor))) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+    const fog = scene.fog;
+    scene.fog = null;
+    const flat = new THREE.AmbientLight(0xffffff, 2.2);
+    const env = scene.environment;
+    // Рівне світло без відбиттів: інакше калюжі (карта шорсткості) дають білі плями.
+    if (lit) {
+      scene.add(flat);
+      scene.environment = null;
+    }
+    const prev = renderer.getSize(new THREE.Vector2());
+    const ratio = renderer.getPixelRatio();
+    renderer.setPixelRatio(1);
+    renderer.setSize(size, size, false);
+    renderer.render(scene, ortho);
+    const url = renderer.domElement.toDataURL('image/png');
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(prev.x, prev.y, false);
+    scene.fog = fog;
+    scene.remove(flat);
+    scene.environment = env;
+    for (const o of hidden) o.visible = true;
+    return url;
+  };
 }
 
 /** Репліки за картою; чого ще не записано — замінює запасна (audio/voice.ts). */
@@ -1048,7 +1093,10 @@ function musicLevel(): MusicLevel {
 /** Чи йде бій: лише такий час показує автоякості, що запас справді є. */
 function inFight(): boolean {
   return (
-    !!match && !match.results && (mirror ? !mirror.pause : lobby.running()) && musicLevel() !== 'calm'
+    !!match &&
+    !match.results &&
+    (mirror ? !mirror.pause : lobby.running()) &&
+    musicLevel() !== 'calm'
   );
 }
 

@@ -11,6 +11,7 @@ import {
   containerSide,
   floorTiles,
   paintedTile,
+  withPaintedImage,
   floorWetness,
   hazardStripe,
   reactorBands,
@@ -90,12 +91,74 @@ const WEST_LEN = Math.PI / 2;
  * (текстури різні за світлотою, а сектори мають лишатися темними, як на концепті hud.jpg).
  */
 const FLOOR_PAINT = [
-  { name: 'floor-metal', metres: 16, gain: 1.0 },
-  { name: 'floor-lab', metres: 16, gain: 0.42 },
-  { name: 'floor-greenhouse', metres: 12, gain: 1.15 },
-  { name: 'floor-deck', metres: 16, gain: 1.0 },
-  { name: 'floor-reactor', metres: 12, gain: 1.0 },
+  { name: 'floor-metal', metres: 16, gain: 1.0, mean: 0.0376 },
+  { name: 'floor-lab', metres: 16, gain: 0.42, mean: 0.0768 },
+  { name: 'floor-greenhouse', metres: 12, gain: 1.15, mean: 0.035 },
+  { name: 'floor-deck', metres: 16, gain: 1.0, mean: 0.028 },
+  { name: 'floor-reactor', metres: 12, gain: 1.0, mean: 0.0281 },
 ] as const;
+
+/**
+ * Мальована підлога всієї арени — одна картина згори (північ угорі, краї = ±radius), що лягає
+ * поверх плиток секторів: колір і бруд беруться з картини, а шви й подряпини плиток лишаються
+ * дрібною деталлю (яскравість плитки ÷ її середня). Карти, для яких картини ще немає, — без неї.
+ */
+const FLOOR_ART: Partial<Record<string, string>> = {};
+/** Наскільки плитка проступає крізь картину: 0 — лише картина, 1 — повний контраст плитки. */
+const FLOOR_DETAIL = 0.6;
+
+function paintFloor(
+  mats: { mat: THREE.MeshStandardMaterial; mean: number }[],
+  art: string,
+  R: number,
+): void {
+  const cached = floorArtCache.get(art);
+  if (cached) return applyFloorArt(mats, cached, R);
+  withPaintedImage(art, (img) => {
+    const tex = shared(new THREE.Texture(img));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    floorArtCache.set(art, tex);
+    applyFloorArt(mats, tex, R);
+  });
+}
+
+/** Одна текстура на картину на весь сеанс: арена перебудовується при кожній зміні карти. */
+const floorArtCache = new Map<string, THREE.Texture>();
+
+function applyFloorArt(
+  mats: { mat: THREE.MeshStandardMaterial; mean: number }[],
+  tex: THREE.Texture,
+  R: number,
+): void {
+  const span = (2 * R).toFixed(2);
+  for (const { mat, mean } of mats) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.floorArt = { value: tex };
+      sh.vertexShader =
+        'varying vec2 vArtUv;\n' +
+        sh.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vArtUv = vec2(position.x / ${span} + 0.5, -position.z / ${span} + 0.5);`,
+        );
+      sh.fragmentShader =
+        'uniform sampler2D floorArt;\nvarying vec2 vArtUv;\n' +
+        sh.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          {
+            float l = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+            diffuseColor.rgb = texture2D(floorArt, vArtUv).rgb
+              * mix(1.0, clamp(l / ${mean.toFixed(4)}, 0.0, 2.5), ${FLOOR_DETAIL.toFixed(2)});
+          }`,
+        );
+    };
+    mat.customProgramCacheKey = () => `floor-art-${mean}`;
+    mat.needsUpdate = true;
+  }
+}
 
 export function buildArena(map: MapDef): ArenaView {
   const g = new THREE.Group();
@@ -114,6 +177,7 @@ export function buildArena(map: MapDef): ArenaView {
   const sectorColors = [PALETTE.floor, PALETTE.floorLab, PALETTE.floorGreen, PALETTE.floorDeck];
   // Намальовані плитки секторів (docs/art-in): колір уже в картинці, матеріал лише задає яскравість.
   const painted = FLOOR_PAINT.map((p) => paintedTile(p.name, (2 * R) / p.metres));
+  const floorMats: { mat: THREE.MeshStandardMaterial; mean: number }[] = [];
   for (let s = 0; s < 4; s++) {
     // Сектор s центрований на куті π/2 − s·π/2 (північ, схід, південь, захід).
     const mid = Math.PI / 2 - (s * Math.PI) / 2;
@@ -130,6 +194,8 @@ export function buildArena(map: MapDef): ArenaView {
       }),
     );
     m.receiveShadow = true;
+    m.userData.floor = true;
+    floorMats.push({ mat: m.material, mean: FLOOR_PAINT[s]!.mean });
     g.add(m);
   }
   const center = new THREE.Mesh(
@@ -144,7 +210,11 @@ export function buildArena(map: MapDef): ArenaView {
   );
   center.position.y = 0.005;
   center.receiveShadow = true;
+  center.userData.floor = true;
+  floorMats.push({ mat: center.material, mean: FLOOR_PAINT[4]!.mean });
   g.add(center);
+  const art = FLOOR_ART[map.id];
+  if (art) paintFloor(floorMats, art, R);
 
   // Розмітка: кільця й радіальні лінії — дають масштаб і швидкість на око.
   const lineMat = new THREE.MeshBasicMaterial({

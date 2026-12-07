@@ -33,6 +33,14 @@ export function paintedTile(name: string, repeat: number): THREE.Texture | null 
   return t;
 }
 
+/** Картинка з public/textures (мальована підлога тощо); fn — коли завантажилась. */
+export function withPaintedImage(name: string, fn: (img: HTMLImageElement) => void): void {
+  if (typeof Image === 'undefined') return;
+  const img = new Image();
+  img.onload = () => fn(img);
+  img.src = `${PAINTED_DIR}${name}.webp?v=${ASSET_V}`;
+}
+
 let containerPaint: HTMLImageElement | null = null;
 const containerWaiting: (() => void)[] = [];
 /** Сіра намальована основа борту контейнера; fn викликається, коли картинка готова. */
