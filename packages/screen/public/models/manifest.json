@@ -233,9 +233,9 @@
   },
   "forest/wasp": {
     "height": 0.26,
-    "scale": 1,
     "static": true,
-    "origin": "center"
+    "origin": "center",
+    "textured": true
   },
   "forest/kamikaze": {
     "height": 0.44,
