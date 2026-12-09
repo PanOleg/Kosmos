@@ -1,12 +1,16 @@
-"""Згенерована модель ворога → формат гри: мало трикутників, текстура 512 px, окремі світні грані.
+"""Згенерована модель ворога → формат гри: мало трикутників, текстура 512 px, світні очі.
 
-Запуск: blender --background --python scripts/art/bake_enemy.py -- <назва> [трикутників=1600] [center] [turn=<градуси>]
+Запуск: blender --background --python scripts/art/bake_enemy.py -- <назва> [трикутників=1600] [center] [turn=<градуси>] [tex=<px>]
 Вхід: docs/art-in/models/<назва>.glb (з scripts/art/generate_3d.py).
 Вихід: packages/screen/public/models/<назва>.glb — два меші: <Name>Hull (uv + текстура) і
 <Name>Glow (яскраво-червоні грані: очі, ядро, сопла — у грі вони світяться й блимають).
 У manifest.json запис має бути {"static": true, "textured": true, ...}: тоді тип ворога
 малюється одним InstancedMesh зі своєю текстурою (DECISIONS.md, п. 45 і 96).
 «center» — для дронів: початок координат у центрі корпусу, а не під ногами.
+«tex=1024» — більша текстура (боси й великі вороги; типово 512).
+Карти desert/forest/ice: світне не виокремлюється в Glow-меш, а йде маскою в emissiveTexture
+корпусу (scripts/art/glow_mask.py) — світяться точно пікселі очей і плям, гра множить її на
+силу світіння ока (замах атаки, оглушення).
 """
 
 import os
@@ -16,10 +20,16 @@ import bmesh
 import bpy
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from glow_mask import glow_mask  # noqa: E402
+
 args = sys.argv[sys.argv.index("--") + 1 :]
 name = args[0]
 target = int(args[1]) if len(args) > 1 and args[1].isdigit() else 1600
 center = "center" in args
+tex_size = next((int(a[4:]) for a in args if a.startswith("tex=")), 512)
+kind = name.split("/")[0] if "/" in name else ""
+mask_mode = kind in ("desert", "forest", "ice")
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 src = os.path.join(ROOT, "docs", "art-in", "models", f"{name}.glb")
 dst = os.path.join(ROOT, "packages", "screen", "public", "models", f"{name}.glb")
@@ -77,7 +87,7 @@ def sample(u, v):
 # Світне: у грані є чисто-червоні точки, і сама грань загалом червона (око, ядро, сопло).
 BARY = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (0.5, 0.5, 0), (0, 0.5, 0.5), (0.5, 0, 0.5), (1 / 3, 1 / 3, 1 / 3)]
 glow_faces = []
-for f in bm.faces:
+for f in [] if mask_mode else bm.faces:
     uvs = [l[uv].uv for l in f.loops]
     pts = [sample(a * uvs[0].x + b * uvs[1].x + c * uvs[2].x, a * uvs[0].y + b * uvs[1].y + c * uvs[2].y) for a, b, c in BARY]
     col = np.mean(pts, axis=0)
@@ -97,14 +107,30 @@ for p in me.polygons:
 
 title = name.capitalize()
 obj.name = title + "Hull"
-if img.size[0] > 512:
-    img.scale(512, 512)
+glow_img = None
+if mask_mode:
+    mask = glow_mask(px, kind)
+    gp = np.zeros((h, w, 4), dtype=np.float32)
+    gp[..., :3] = px * mask[..., None]
+    gp[..., 3] = 1.0
+    glow_img = bpy.data.images.new(title + "GlowMap", w, h)
+    glow_img.pixels.foreach_set(gp.ravel())
+    if w > tex_size:
+        glow_img.scale(tex_size, tex_size)
+    n_mask = int(mask.sum())
+if img.size[0] > tex_size:
+    img.scale(tex_size, tex_size)
 for mat in me.materials:
     if mat and mat.use_nodes:
         for n in mat.node_tree.nodes:
             if n.type == "BSDF_PRINCIPLED":
                 n.inputs["Metallic"].default_value = 0.3
                 n.inputs["Roughness"].default_value = 0.55
+                if glow_img is not None:
+                    t = mat.node_tree.nodes.new("ShaderNodeTexImage")
+                    t.image = glow_img
+                    mat.node_tree.links.new(t.outputs["Color"], n.inputs["Emission Color"])
+                    n.inputs["Emission Strength"].default_value = 1.0
 
 objs = [obj]
 if n_glow:
@@ -130,4 +156,4 @@ bpy.ops.export_scene.gltf(
     export_jpeg_quality=85,
 )
 sx, sy, sz = max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)
-print(f"BAKED {name} faces {len(me.polygons)} glow {n_glow} size {sx:.3f} {sy:.3f} {sz:.3f} bytes {os.path.getsize(dst)}")
+print(f"BAKED {name} faces {len(me.polygons)} glow {n_mask if mask_mode else n_glow}{'px' if mask_mode else ''} tex {tex_size} size {sx:.3f} {sy:.3f} {sz:.3f} bytes {os.path.getsize(dst)}")

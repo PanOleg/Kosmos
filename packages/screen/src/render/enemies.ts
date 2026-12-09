@@ -424,6 +424,7 @@ function geometryOf(type: EnemyType): {
   hull: THREE.BufferGeometry;
   glow: THREE.BufferGeometry;
   map?: THREE.Texture | null;
+  glowMap?: THREE.Texture | null;
 } {
   // Статична модель з Blender (public/models) замінює примітиви, якщо завантажена.
   const model =
@@ -487,6 +488,11 @@ export function buildEnemyVisual(type: EnemyType, instanced = false): EnemyVisua
       hullMat.map = geo.map;
       hullMat.flatShading = false;
       hullMat.color.setScalar(TEXTURED_GAIN);
+      if (geo.glowMap) {
+        hullMat.emissiveMap = geo.glowMap;
+        hullMat.emissive.setHex(0xffffff);
+        hullMat.emissiveIntensity = EYE_GLOW * 0.42;
+      }
     }
     const hull = new THREE.Mesh(geo.hull, hullMat);
     const glow = new THREE.Mesh(geo.glow, glowMat);
@@ -573,7 +579,12 @@ export function buildEnemyVisual(type: EnemyType, instanced = false): EnemyVisua
  * Емісія на інстанс: атрибут instanceEmissive додається до totalEmissiveRadiance. Так спалах
  * влучання й світіння ока лишаються індивідуальними, а тип ворога малюється одним викликом.
  */
-function withInstanceEmissive<M extends THREE.Material>(mat: M, legs = false, lum = false): M {
+function withInstanceEmissive<M extends THREE.Material>(
+  mat: M,
+  legs = false,
+  lum = false,
+  glowTex = false,
+): M {
   // Крок (п. 59): вершини нижче стегна зсуваються вперед-назад і трохи вгору, ліва й права
   // ноги — у протифазі. instanceAnim = (фаза, розмах, висота стегна, мін. |x| ноги).
   const walk = legs
@@ -588,24 +599,32 @@ transformed.y += max(0.0, legS * cos(instanceAnim.x)) * instanceAnim.y * 0.4 * l
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute vec3 instanceEmissive;\nvarying vec3 vInstEm;${legs ? '\nattribute vec4 instanceAnim;' : ''}`,
+        `#include <common>\nattribute vec3 instanceEmissive;\nvarying vec3 vInstEm;${legs ? '\nattribute vec4 instanceAnim;' : ''}${glowTex ? '\nattribute float instanceGlow;\nvarying float vInstGlow;' : ''}`,
       )
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvInstEm = instanceEmissive;${walk}`,
+        `#include <begin_vertex>\nvInstEm = instanceEmissive;${glowTex ? '\nvInstGlow = instanceGlow;' : ''}${walk}`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vInstEm;')
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vInstEm;${glowTex ? '\nvarying float vInstGlow;' : ''}`,
+      )
       .replace(
         '#include <emissivemap_fragment>',
         // Світні набори (ліс, крига): колір світіння — колір вершини моделі, сила — як у ока;
         // замах атаки (сила > 2) додає червоного, щоб попередження лишалось помітним.
-        lum
+        // Маска світіння в текстурі (згенеровані моделі карт): очі й плями світяться своїм
+        // кольором із силою ока екземпляра; замах атаки (сила > 2) додає червоного.
+        glowTex
+          ? '#include <emissivemap_fragment>\nfloat glowA = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));\ntotalEmissiveRadiance = totalEmissiveRadiance * vInstGlow * 0.42 + vec3(1.0, 0.12, 0.08) * max(0.0, vInstGlow - 2.0) * 0.6 * smoothstep(0.02, 0.1, glowA) + vInstEm;'
+          : lum
           ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vInstEm.r * 0.42 + vec3(1.0, 0.12, 0.08) * max(0.0, vInstEm.r - 2.0) * 0.6;'
           : '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vInstEm;',
       );
   };
-  mat.customProgramCacheKey = () => (legs ? 'instEmLegs' : lum ? 'instEmLum' : 'instEm');
+  mat.customProgramCacheKey = () =>
+    (legs ? 'instEmLegs' : lum ? 'instEmLum' : 'instEm') + (glowTex ? 'Glow' : '');
   return mat;
 }
 
@@ -613,6 +632,8 @@ interface Batch {
   mesh: THREE.InstancedMesh;
   emissive: THREE.InstancedBufferAttribute;
   anim: THREE.InstancedBufferAttribute | null;
+  /** Сила світіння ока на екземпляр — для корпусу з маскою світіння (glowMap). */
+  glow: THREE.InstancedBufferAttribute | null;
 }
 
 /** Хода за типом: висота стегна, розмах (м), мін. |x| ноги (Павук: лише лапи), кроків на метр. */
@@ -716,9 +737,12 @@ class EnemyInstances {
           vertexColors: true,
           roughness: 0.55,
           metalness: 0.3,
-          emissive: 0x000000,
+          emissive: geo.glowMap ? 0xffffff : 0x000000,
+          emissiveMap: geo.glowMap ?? null,
         }),
         true,
+        false,
+        !!geo.glowMap,
       );
       mat.color.copy(this.hullMat.color).multiplyScalar(TEXTURED_GAIN);
       this.typeMats.push(mat);
@@ -734,12 +758,18 @@ class EnemyInstances {
       anim.setUsage(THREE.DynamicDrawUsage);
       mesh.geometry.setAttribute('instanceAnim', anim);
     }
+    let glowK: THREE.InstancedBufferAttribute | null = null;
+    if (!glow && geo.map && geo.glowMap) {
+      glowK = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity), 1);
+      glowK.setUsage(THREE.DynamicDrawUsage);
+      mesh.geometry.setAttribute('instanceGlow', glowK);
+    }
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.castShadow = !glow;
     mesh.count = 0;
     this.scene.add(mesh);
-    b = { mesh, emissive, anim };
+    b = { mesh, emissive, anim, glow: glowK };
     map.set(type, b);
     this.all.push(b);
     return b;
@@ -761,6 +791,7 @@ class EnemyInstances {
     const n = this.counts.get(b.mesh) ?? 0;
     b.mesh.setMatrixAt(n, m);
     b.emissive.setXYZ(n, r, g, bl);
+    if (b.glow && v) b.glow.setX(n, v.glowMat.emissiveIntensity);
     if (b.anim && v) {
       const w = walkOf(v.type);
       b.anim.setXYZW(n, v.walk, w ? w.amp * v.walkAmp : 0, w?.hip ?? 0, w?.xMin ?? 0);
@@ -793,6 +824,7 @@ class EnemyInstances {
         b.mesh.instanceMatrix.needsUpdate = true;
         b.emissive.needsUpdate = true;
         if (b.anim) b.anim.needsUpdate = true;
+        if (b.glow) b.glow.needsUpdate = true;
       }
     }
     this.shadows.count = this.nShadow;

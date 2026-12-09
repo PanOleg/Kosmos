@@ -42,6 +42,11 @@ export interface StaticParts {
   glow: THREE.BufferGeometry;
   /** Текстура корпусу (запис маніфесту з "textured"): тоді в hull є uv і гладкі нормалі моделі. */
   map: THREE.Texture | null;
+  /**
+   * Маска світіння корпусу (emissiveTexture моделі, scripts/art/glow_mask.py): колір очей і
+   * світних плям, решта чорна. Гра множить її на силу світіння ока екземпляра.
+   */
+  glowMap: THREE.Texture | null;
   meshes: StaticMesh[];
   entry: ModelEntry;
 }
@@ -67,6 +72,7 @@ function bakeStatic(
   const hull: THREE.BufferGeometry[] = [];
   const glow: THREE.BufferGeometry[] = [];
   let map: THREE.Texture | null = null;
+  let glowMap: THREE.Texture | null = null;
   const m = new THREE.Matrix4().makeScale(scale, scale, scale);
   m.premultiply(new THREE.Matrix4().makeTranslation(0, lift * scale, 0));
   scene.traverse((o) => {
@@ -89,8 +95,9 @@ function bakeStatic(
       // uv потрібні всім частинам, інакше mergeGeometries відмовиться зливати.
       const uv = src.getAttribute('uv');
       g.setAttribute('uv', uv ? uv.clone() : new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-      const tex = (mesh.material as THREE.MeshStandardMaterial).map;
-      if (!isGlow && tex && !map) map = shared(tex);
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      if (!isGlow && mat.map && !map) map = shared(mat.map);
+      if (!isGlow && mat.emissiveMap && !glowMap) glowMap = shared(mat.emissiveMap);
     }
     (isGlow ? glow : hull).push(g);
     meshes.push({ name: mesh.name, geometry: g, glow: isGlow });
@@ -103,7 +110,14 @@ function bakeStatic(
         : mergeGeometries(list)!;
   // Кеш живе всю сесію: наприкінці матчу ці геометрії не звільняються (render/dispose.ts).
   for (const m of meshes) shared(m.geometry);
-  return { hull: shared(merge(hull)), glow: shared(merge(glow)), map, meshes, entry };
+  return {
+    hull: shared(merge(hull)),
+    glow: shared(merge(glow)),
+    map,
+    glowMap,
+    meshes,
+    entry,
+  };
 }
 
 interface Loaded {
