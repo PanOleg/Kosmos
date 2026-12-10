@@ -23,6 +23,9 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from glow_mask import weapon_glow  # noqa: E402
+
 args = sys.argv[sys.argv.index("--") + 1 :]
 NAME = args[0]
 PREVIEW = args[1] if len(args) > 1 else None
@@ -44,7 +47,7 @@ CLASSES = {
                      pack=dict(feet=635, top=65, mid=212.5, chest_front=40,
                                core_x=(135, 290), core_y=(65, 300), core_d=(140, 245),
                                can_x=(95, 135), can_y=(105, 290), can_d=(165, 245))),
-    "medic": dict(height=1.95, body_top=1.0, wlen=0.42, grip=(0.20, 0.70), fore=None,
+    "medic": dict(height=1.95, body_top=1.0, wlen=0.56, cross=True, grip=(0.20, 0.70), fore=None,
                   hold=(0.30, 0.52, 0.70), two=False, thick=0.05, shoulder_x=0.13),
     "tech": dict(height=1.95, body_top=0.92, wlen=1.4, grip=(0.19, 0.72), fore=(0.50, 0.50),
                  hold=(0.15, 0.26, 0.56), two=True, thick=0.07, shoulder_x=0.15),
@@ -53,8 +56,17 @@ CLASSES = {
                 hips=0.27, chest=0.42, neck=0.58, knee=0.17, ankle=0.09, shoulder_x=0.20,
                 turn=90, stride=0.8),
 }
-CFG = {**ADULT, **CLASSES[NAME]}
-TRIS = 3600
+# Світіння: hue — відтінок вогнів на зброї (градуси), glow — колір візора (лінійний RGB).
+GLOW = {
+    "assault": dict(hue=0, glow=(1.0, 0.12, 0.08)),
+    "engineer": dict(hue=30, glow=(1.0, 0.45, 0.05), visor=None),  # на концепті візор темний
+    "medic": dict(hue=95, glow=(0.35, 1.0, 0.1)),
+    "tech": dict(hue=190, glow=(0.1, 0.55, 1.0), visor=(0.25, 0.72)),
+    "kid": dict(hue=300, glow=(1.0, 0.3, 0.9)),
+}
+CFG = {**ADULT, "visor": (0.4, 0.68), **CLASSES[NAME], **GLOW[NAME]}
+TRIS = 8000
+TEX = 1024
 FPS = 30
 
 
@@ -105,8 +117,8 @@ co = (co - shift) * k
 H = CFG["height"]
 
 for img in bpy.data.images:
-    if img.size[0] > 512:
-        img.scale(512, 512)
+    if img.size[0] > TEX:
+        img.scale(TEX, TEX)
     # Порожні місця текстури заливаємо кольором сусідніх острівців: після спрощення сітки
     # шви розгортки інакше світяться світлими рисками.
     a = np.array(img.pixels[:], dtype=np.float32).reshape(img.size[1], img.size[0], 4)
@@ -137,10 +149,67 @@ for mat in bpy.data.materials:
                 n.inputs["Metallic"].default_value = 0.25
                 n.inputs["Roughness"].default_value = 0.6
 
+
+# ---------------------------------------------------------------- світний візор
+def visor_glow():
+    """Грані шолома, що дивляться вперед на висоті візора, → маска в розгортці тіла.
+
+    Колір класу запікається в саму картинку; гра бере її як emissiveMap (як очі ворогів)."""
+    me = body.data
+    top = co[:, 2].max()
+    head = co[co[:, 2] > neck_z]
+    span = top - neck_z
+    lo, hi = neck_z + CFG["visor"][0] * span, neck_z + CFG["visor"][1] * span
+    band = co[(co[:, 2] > lo) & (co[:, 2] < hi) & (np.abs(co[:, 0]) < 0.12 * H)]
+    front = band[:, 1].min()
+    uvl = me.uv_layers.active.data
+    tris = []
+    for p in me.polygons:
+        c = p.center
+        if lo < c.z < hi and p.normal.y < -0.5 and c.y < front + 0.025 * H and abs(c.x) < 0.1 * H:
+            uv = [uvl[li].uv[:] for li in p.loop_indices]
+            for k in range(1, len(uv) - 1):
+                tris.append((uv[0], uv[k], uv[k + 1]))
+    img = next((n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"), None)
+    w, h = img.size
+    m = np.zeros((h, w), bool)
+    yy, xx = np.mgrid[0:h, 0:w]
+    for a, b, c in tris:
+        P = np.array([a, b, c]) * [w, h]
+        x0, y0 = np.floor(P.min(axis=0)).astype(int) - 1
+        x1, y1 = np.ceil(P.max(axis=0)).astype(int) + 2
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w), min(y1, h)
+        if x0 >= x1 or y0 >= y1:
+            continue
+        px, py = xx[y0:y1, x0:x1] + 0.5, yy[y0:y1, x0:x1] + 0.5
+        d = (P[1, 1] - P[2, 1]) * (P[0, 0] - P[2, 0]) + (P[2, 0] - P[1, 0]) * (P[0, 1] - P[2, 1])
+        if abs(d) < 1e-9:
+            continue
+        l1 = ((P[1, 1] - P[2, 1]) * (px - P[2, 0]) + (P[2, 0] - P[1, 0]) * (py - P[2, 1])) / d
+        l2 = ((P[2, 1] - P[0, 1]) * (px - P[2, 0]) + (P[0, 0] - P[2, 0]) * (py - P[2, 1])) / d
+        e = -0.06  # трохи ширше за трикутник: без щілин на швах розгортки
+        m[y0:y1, x0:x1] |= (l1 >= e) & (l2 >= e) & (1 - l1 - l2 >= e)
+    g = np.zeros((h, w, 4), np.float32)
+    g[m, :3] = CFG["glow"]
+    g[..., 3] = 1
+    gi = bpy.data.images.new(f"{NAME}GlowMap", w, h)
+    gi.pixels.foreach_set(g.ravel())
+    gi.pack()
+    bs = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    t = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    t.image = gi
+    mat.node_tree.links.new(t.outputs["Color"], bs.inputs["Emission Color"])
+    bs.inputs["Emission Strength"].default_value = 1.0
+    print(f"VISOR граней {len(tris)}, пікселів {m.sum()} ({m.mean():.2%}), z {lo:.2f}..{hi:.2f}")
+
+
 # ---------------------------------------------------------------- орієнтири скелета
 hips_z, chest_z, neck_z = CFG["hips"] * H, CFG["chest"] * H, CFG["neck"] * H
 knee_z, ankle_z = CFG["knee"] * H, CFG["ankle"] * H
 sh_x, sh_z = CFG["shoulder_x"] * H, neck_z - 0.03 * H
+mat = body.data.materials[0]
+if CFG["visor"]:
+    visor_glow()
 
 
 def side(sign):
@@ -230,6 +299,19 @@ tex.image = w_img
 w_mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
 bsdf.inputs["Metallic"].default_value = 0.45
 bsdf.inputs["Roughness"].default_value = 0.5
+# Вогні зброї: пікселі кольору класу з тієї ж картинки → emissiveMap.
+wm = weapon_glow(px, CFG["hue"])
+gw_px = np.zeros_like(px)
+gw_px[wm, :3] = px[wm, :3]
+gw_px[..., 3] = 1
+gw_img = bpy.data.images.new(f"{NAME}WeaponGlow", iw, ih)
+gw_img.pixels.foreach_set(gw_px.ravel())
+gw_img.pack()
+gtex = w_mat.node_tree.nodes.new("ShaderNodeTexImage")
+gtex.image = gw_img
+w_mat.node_tree.links.new(gtex.outputs["Color"], bsdf.inputs["Emission Color"])
+bsdf.inputs["Emission Strength"].default_value = 1.0
+print(f"WEAPON вогнів {wm.mean():.2%}")
 w_mesh.materials.append(w_mat)
 
 side_x, fwd, up = CFG["hold"]
@@ -439,7 +521,60 @@ def build_pack(pk):
     return ob
 
 
+# ---------------------------------------------------------------- хрести Медика
+def build_cross():
+    """Світний хрест кольору класу на грудях (праворуч) і на лівому плечі — як на концепті."""
+    bm = bmesh.new()
+    groups = []
+
+    def cross(center, normal, size, group):
+        n = Vector(normal).normalized()
+        u = Vector((0, 0, 1)).cross(n).normalized()
+        v = n.cross(u)
+        a, b, t = size / 2, size / 6, 0.012
+        for du, dv in ((a, b), (b, a)):  # дві планки
+            pts = []
+            for k in (0, 1):
+                for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    pts.append(bm.verts.new(center + u * su * du + v * sv * dv + n * t * k))
+            for f in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+                bm.faces.new([pts[i] for i in f])
+            groups.extend([group] * 8)
+
+    # Груди: найпередніша точка тіла біля (x, z).
+    def surface(x, z, axis, sign, r):
+        near = co[(np.abs(co[:, 0] - x) < r) & (np.abs(co[:, 2] - z) < r)] if axis == 1 else \
+            co[(np.abs(co[:, 1]) < 0.1 * H) & (np.abs(co[:, 2] - z) < r) & (co[:, 0] * sign > 0)]
+        return near[np.argmin(near[:, axis] * (1 if axis == 1 else -sign))]
+
+    cz = 0.70 * H
+    p = surface(-0.055 * H, cz, 1, 0, 0.02 * H)
+    cross(Vector((p[0], p[1] - 0.004, p[2])), (0, -1, 0), 0.11, "chest")
+    az = sh_z - 0.07 * H
+    p = surface(0, az, 0, 1, 0.025 * H)
+    cross(Vector((p[0] + 0.004, p[1], p[2])), (1, 0, 0), 0.085, "upper_arm.L")
+    me = bpy.data.meshes.new("Cross")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("Cross", me)
+    bpy.context.scene.collection.objects.link(ob)
+    cm = bpy.data.materials.new("CrossMat")
+    cm.use_nodes = True
+    bs = next(n for n in cm.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bs.inputs["Base Color"].default_value = (*CFG["glow"], 1)
+    bs.inputs["Emission Color"].default_value = (*CFG["glow"], 1)
+    bs.inputs["Emission Strength"].default_value = 1.0
+    bs.inputs["Roughness"].default_value = 0.5
+    me.materials.append(cm)
+    for gname in set(groups):
+        idx = [i for i, g in enumerate(groups) if g == gname]
+        ob.vertex_groups.new(name=gname).add(idx, 1.0, "REPLACE")
+    return ob
+
+
 extra = [build_pack(CFG["pack"])] if CFG.get("pack") else []
+if CFG.get("cross"):
+    extra.append(build_cross())
 for o in (body, weapon, *extra):
     o.parent = rig
     o.modifiers.new("Armature", "ARMATURE").object = rig

@@ -257,6 +257,9 @@ export const models = {
 
     const materials: THREE.MeshStandardMaterial[] = [];
     const baseEmissive: THREE.Color[] = [];
+    // Матеріали з маскою світіння (візор, вогні зброї): emissive множиться на маску, тож спалах
+    // від удару додаємо окремою uniform поверх — інакше блимали б лише світні пікселі.
+    const flashU: ({ value: THREE.Color } | null)[] = [];
     inner.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -265,6 +268,24 @@ export const models = {
         if ('emissive' in c) {
           materials.push(c);
           baseEmissive.push(c.emissive.clone());
+          let u: { value: THREE.Color } | null = null;
+          if (c.emissiveMap) {
+            // Маска в моделі запечена з силою 1 — у грі під світлом арени це ледь помітно.
+            c.emissiveIntensity = 2.2;
+            const uf = { value: new THREE.Color(0, 0, 0) };
+            u = uf;
+            c.onBeforeCompile = (sh) => {
+              sh.uniforms.uFlash = uf;
+              sh.fragmentShader = sh.fragmentShader
+                .replace('void main() {', 'uniform vec3 uFlash;\nvoid main() {')
+                .replace(
+                  '#include <emissivemap_fragment>',
+                  '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFlash;',
+                );
+            };
+            c.customProgramCacheKey = () => 'flashMask';
+          }
+          flashU.push(u);
         }
         return c;
       };
@@ -294,6 +315,11 @@ export const models = {
       },
       flash(k: number, r = 1, g = 1, b = 1) {
         for (let i = 0; i < materials.length; i++) {
+          const u = flashU[i];
+          if (u) {
+            u.value.setRGB(k * r, k * g, k * b);
+            continue;
+          }
           const base = baseEmissive[i]!;
           materials[i]!.emissive.setRGB(base.r + k * r, base.g + k * g, base.b + k * b);
         }

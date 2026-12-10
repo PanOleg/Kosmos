@@ -70,6 +70,19 @@ def glow_mask(rgb, kind):
     return _small_blobs(m, max(16, int(rgb.shape[0] * rgb.shape[1] * 0.0012)))
 
 
+
+def weapon_glow(rgba, hue):
+    """Вогні на зброї героя: насичені яскраві пікселі кольору класу (hue — градуси).
+
+    Якщо такого кольору на зброї багато (фарбовані пластини, а не лише лампи), лишаємо
+    тільки найсвітліші 40 %. Великі плями відкидаємо — світяться смуги й індикатори."""
+    h, s, v = _hsv(rgba[..., :3])
+    dh = np.minimum(np.abs(h - hue), 360 - np.abs(h - hue))
+    m = (dh < 30) & (s > 0.45) & (v > 0.55) & (rgba[..., 3] > 0.5)
+    if m.mean() > 0.03:
+        m &= v >= np.percentile(v[m], 60)
+    return _small_blobs(m, int(m.size * 0.012))
+
 if __name__ == "__main__":
     import glob
     import os
