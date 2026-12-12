@@ -29,7 +29,9 @@ target = int(args[1]) if len(args) > 1 and args[1].isdigit() else 1600
 center = "center" in args
 tex_size = next((int(a[4:]) for a in args if a.startswith("tex=")), 512)
 kind = name.split("/")[0] if "/" in name else ""
-mask_mode = kind in ("desert", "forest", "ice")
+# Станція (без префікса) — за правилом пустелі: червоні очі й вогники; Ядро має окреме світне серце.
+mask_mode = kind in ("desert", "forest", "ice") or (kind == "" and name != "core")
+mask_kind = kind or "desert"
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 src = os.path.join(ROOT, "docs", "art-in", "models", f"{name}.glb")
 dst = os.path.join(ROOT, "packages", "screen", "public", "models", f"{name}.glb")
@@ -109,7 +111,7 @@ title = name.capitalize()
 obj.name = title + "Hull"
 glow_img = None
 if mask_mode:
-    mask = glow_mask(px, kind)
+    mask = glow_mask(px, mask_kind)
     gp = np.zeros((h, w, 4), dtype=np.float32)
     gp[..., :3] = px * mask[..., None]
     gp[..., 3] = 1.0
