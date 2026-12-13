@@ -841,7 +841,7 @@ def перевірити_автотаблиці(дані, оновити):
 }
 ФРАЗА = re.compile(r"`vo\.([A-Za-z0-9]+)`")
 ШЛЯХ = re.compile(r"`((?:docs|packages|scripts|api|test|\.github)/[^`\s]+|[A-Za-z][\w.\-]*\.(?:md|json|ts|js|mjs|py|yml|html))`")
-ПОСИЛАННЯ = re.compile(r"\[[^\]]*\]\(([^)\s#]+)(?:#[^)]*)?\)")
+ПОСИЛАННЯ = re.compile(r"\[[^\]]*\]\((<[^>]+>|[^)\s#]+)(?:#[^)]*)?\)")
 ЗАСТАРІЛЕ = [
     # (зразок, пояснення)
     (re.compile(r"\bTBD\b|\bTODO\b|буде дописано|заглушк[аи] тексту"), "заглушка замість тексту"),
@@ -869,7 +869,7 @@ def перевірити_правопис(шлях, текст):
 
 def перевірити_посилання(шлях, текст):
     for m in ПОСИЛАННЯ.finditer(КОД_БЛОК.sub(" ", текст)):
-        ціль = m.group(1)
+        ціль = m.group(1).strip("<>").replace("%20", " ").split("#")[0]
         if re.match(r"[a-z]+:", ціль):
             continue
         if not (шлях.parent / ціль).exists() and not (КОРІНЬ / ціль).exists():
@@ -881,7 +881,7 @@ def перевірити_посилання(шлях, текст):
         ціль = ціль.split("#")[0].split(":")[0]
         кандидати = [КОРІНЬ / ціль, шлях.parent / ціль, ДОКУМЕНТИ / ціль, ТУТ / ціль, КОРІНЬ / "docs" / ціль]
         if "/" not in ціль:
-            if any(к.exists() for к in кандидати) or list(КОРІНЬ.glob(f"packages/*/{ціль}")) or list(КОРІНЬ.glob(f"packages/*/src/**/{ціль}")) or list(КОРІНЬ.glob(f"scripts/**/{ціль}")):
+            if any(к.exists() for к in кандидати) or list(КОРІНЬ.glob(f"packages/*/{ціль}")) or list(КОРІНЬ.glob(f"packages/*/src/**/{ціль}")) or list(КОРІНЬ.glob(f"scripts/**/{ціль}")) or list(КОРІНЬ.glob(f"packages/*/test/**/{ціль}")) or list(КОРІНЬ.glob(f"test/**/{ціль}")) or list(КОРІНЬ.glob(f"api/**/{ціль}")):
                 continue
             # Назва файла без теки: вважаємо назвою з коду, якщо такого файла немає — лише попередження.
             попередження("посилання", f"{шлях.name}: файл {ціль} не знайдено за назвою")
