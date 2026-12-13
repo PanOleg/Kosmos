@@ -1260,8 +1260,61 @@
       }
     ]
   },
+  "balanceFixes": {
+    "_source": "docs/аналіз/01-геймдизайнер.md, розділи 2.7, 4.3, 5.2 і 6 (версія 1.1; числа «Важко» — після згоди автора)",
+    "incomeTolerance": 0.03,
+    "foremanScoutPartsCap": 12,
+    "swarmDroneHp": 7,
+    "firstPurchaseByWave": 3,
+    "hardPreset": {
+      "enemyCount": 1.1,
+      "enemyHp": 1.15,
+      "enemyDamage": 1.1,
+      "aggression": 1.08,
+      "enemySpeed": 1.0,
+      "droneRate": 1.15,
+      "swarmSize": 1.0
+    },
+    "botWinsMinPerPreset": 2,
+    "botSeeds": 8
+  },
+  "tutorial": {
+    "_source": "docs/аналіз/05-UX-і-тестування.md, розділ 4.2; docs/аналіз/01-геймдизайнер.md, розділ 5.9 (P-10); D-007",
+    "steps": 9,
+    "duration": 180,
+    "maxDuration": 270,
+    "waves": 3,
+    "scoutsPerWave": [
+      4,
+      6
+    ],
+    "enemySpeedMul": 0.75,
+    "stepAutoPass": 25,
+    "voiceHintsIn11": 5
+  },
+  "ui": {
+    "_source": "docs/План реалізації.md, D-012; docs/аналіз/05-UX-і-тестування.md, розділи 6 і «Що зробити у версії 1.1»",
+    "textMatchUnits": 22,
+    "textMenuUnits": 18,
+    "minButtonPx": 48,
+    "flashMinInterval": 0.5,
+    "resultsAutoReturnMin": 180
+  },
+  "finds": {
+    "_source": "docs/аналіз/02-левел-дизайнер.md, розділ 4",
+    "perMap": 12,
+    "seasonalPerMap": 1
+  },
   "plannedPaths": {
-    "_source": "docs/План реалізації.md, беклог",
-    "list": []
+    "_source": "docs/План реалізації.md, беклог: файли, які створить робота з дорожньої карти",
+    "list": [
+      "packages/sim/src/config/modules.ts",
+      "packages/screen/src/input/gamepad.ts",
+      "packages/screen/src/meta/migrate.ts",
+      "packages/net/",
+      "scripts/balance/",
+      "e2e/",
+      "packages/screen/public/selftest.html"
+    ]
   }
 }
