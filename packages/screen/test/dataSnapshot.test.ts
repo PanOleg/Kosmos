@@ -1,0 +1,53 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test } from 'vitest';
+import { ACHIEVEMENTS, CONTRACTS, SKINS } from '../src/meta/progress';
+import { t } from '../src/ui/i18n';
+
+/**
+ * Знімок мета-прогресу для документів (docs/документи/дані/мета.json): перелік досягнень,
+ * контрактів дня й забарвлень, а також назви класів, ворогів, карт і режимів зі словника
+ * інтерфейсу. Умови досягнень — функції, у знімок ідуть лише ідентифікатори й числа. Оновити: `UPDATE_DATA=1 pnpm vitest run packages/screen/test/dataSnapshot.test.ts`.
+ */
+const FILE = fileURLToPath(new URL('../../../docs/документи/дані/мета.json', import.meta.url));
+
+function snapshot() {
+  return {
+    _about:
+      'Знімок packages/screen/src/meta/progress.ts і назв із ui/i18n.ts. Не редагувати руками: UPDATE_DATA=1 pnpm vitest run packages/screen/test/dataSnapshot.test.ts',
+    achievements: {
+      _source: 'packages/screen/src/meta/progress.ts',
+      count: ACHIEVEMENTS.length,
+      list: ACHIEVEMENTS.map((a) => ({ id: a.id, skin: a.skin ?? null })),
+    },
+    contracts: {
+      _source: 'packages/screen/src/meta/progress.ts',
+      count: CONTRACTS.length,
+      list: CONTRACTS.map((c) => ({ id: c.id, goal: c.goal })),
+    },
+    skins: {
+      _source: 'packages/screen/src/meta/progress.ts',
+      count: SKINS.length,
+      list: [...SKINS],
+    },
+    names: {
+      _source: 'packages/screen/src/ui/i18n.ts',
+      classes: t.className,
+      enemies: t.enemyName,
+      enemiesByMap: t.enemyNameByMap,
+      maps: t.mapName,
+      modifiers: t.modName2,
+      presets: t.preset,
+    },
+  };
+}
+
+test('знімок мета-прогресу в docs/документи/дані/мета.json відповідає коду', () => {
+  const text = JSON.stringify(snapshot(), null, 2) + '\n';
+  if (process.env.UPDATE_DATA || !existsSync(FILE)) {
+    mkdirSync(dirname(FILE), { recursive: true });
+    writeFileSync(FILE, text);
+  }
+  expect(JSON.parse(readFileSync(FILE, 'utf8'))).toEqual(JSON.parse(text));
+});

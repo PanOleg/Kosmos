@@ -1,0 +1,1296 @@
+{
+  "_about": "Знімок packages/sim/src/config. Не редагувати руками: UPDATE_DATA=1 pnpm vitest run packages/sim/test/dataSnapshot.test.ts",
+  "player": {
+    "_source": "packages/sim/src/config/balance.ts",
+    "radius": 0.5,
+    "speed": 6,
+    "accel": 70,
+    "dash": {
+      "distance": 4,
+      "duration": 0.2,
+      "cooldown": 1.5,
+      "invulnerable": true
+    },
+    "autoaimRadius": 12,
+    "pickupRadius": 1.5,
+    "pickupTouch": 0.6,
+    "pickupMagnetSpeed": 14,
+    "pickupLockMul": 2
+  },
+  "classes": {
+    "_source": "packages/sim/src/config/classes.ts",
+    "assault": {
+      "hp": 120,
+      "abilityCooldown": 15,
+      "weapon": {
+        "damage": 12,
+        "rate": 5,
+        "range": 12,
+        "pellets": 1,
+        "spread": 0.05236,
+        "projectileSpeed": 45,
+        "knockback": 0.6
+      }
+    },
+    "engineer": {
+      "hp": 225,
+      "abilityCooldown": 20,
+      "weapon": {
+        "damage": 8,
+        "rate": 1.4,
+        "range": 8,
+        "pellets": 6,
+        "spread": 0.418879,
+        "projectileSpeed": 38,
+        "knockback": 0.5
+      }
+    },
+    "medic": {
+      "hp": 100,
+      "abilityCooldown": 18,
+      "weapon": {
+        "damage": 20,
+        "rate": 3,
+        "range": 16,
+        "pellets": 1,
+        "spread": 0.017453,
+        "projectileSpeed": 55,
+        "knockback": 0.4
+      }
+    },
+    "tech": {
+      "hp": 110,
+      "abilityCooldown": 20,
+      "arc": {
+        "jumps": 2,
+        "falloff": 0.55,
+        "jumpRange": 4.5
+      },
+      "weapon": {
+        "damage": 14,
+        "rate": 4,
+        "range": 10,
+        "pellets": 1,
+        "spread": 0,
+        "projectileSpeed": 60,
+        "knockback": 0.2
+      }
+    },
+    "kid": {
+      "hp": 100,
+      "abilityCooldown": 0,
+      "armored": true,
+      "weapon": {
+        "damage": 8,
+        "rate": 3,
+        "range": 10,
+        "pellets": 1,
+        "spread": 0.069813,
+        "projectileSpeed": 40,
+        "knockback": 0.3
+      }
+    }
+  },
+  "abilities": {
+    "_source": "packages/sim/src/config/classes.ts",
+    "overload": {
+      "duration": 5,
+      "rateMul": 2,
+      "overheat": 2
+    },
+    "shield": {
+      "radius": 5,
+      "hp": 80,
+      "duration": 8
+    },
+    "healField": {
+      "radius": 4,
+      "perSecond": 15,
+      "duration": 5
+    },
+    "emp": {
+      "radius": 7,
+      "stun": 3,
+      "bossStunMul": 0.333333
+    }
+  },
+  "autoaim": {
+    "_source": "packages/sim/src/config/classes.ts",
+    "stickiness": 6,
+    "proximity": 12,
+    "retargetEvery": 6
+  },
+  "difficulty": {
+    "_source": "packages/sim/src/config/difficulty.ts",
+    "easy": {
+      "enemyCount": 0.7,
+      "enemyHp": 0.8,
+      "enemySpeed": 0.9,
+      "enemyDamage": 0.7,
+      "droneRate": 0.7,
+      "aggression": 0.8,
+      "swarmSize": 0.7
+    },
+    "normal": {
+      "enemyCount": 1,
+      "enemyHp": 1,
+      "enemySpeed": 1,
+      "enemyDamage": 1,
+      "droneRate": 1,
+      "aggression": 1,
+      "swarmSize": 0.7
+    },
+    "hard": {
+      "enemyCount": 1.3,
+      "enemyHp": 1.3,
+      "enemySpeed": 1.1,
+      "enemyDamage": 1.4,
+      "droneRate": 1.3,
+      "aggression": 1.25,
+      "swarmSize": 1
+    }
+  },
+  "session": {
+    "_source": "packages/sim/src/config/index.ts",
+    "modifiers": [
+      "rich",
+      "glass",
+      "drones",
+      "noShop",
+      "rush",
+      "ambush"
+    ],
+    "customMods": [
+      "enemyCount",
+      "enemyHp",
+      "enemySpeed",
+      "aggression",
+      "droneRate"
+    ],
+    "modRange": {
+      "min": 0.5,
+      "max": 2
+    },
+    "wavesRange": {
+      "min": 5,
+      "max": 15,
+      "default": 9
+    },
+    "defaultRules": {
+      "partsMul": 1,
+      "playerDamageMul": 1,
+      "pauseMul": 1,
+      "shop": true,
+      "scatter": false
+    }
+  },
+  "upgrades": {
+    "_source": "packages/sim/src/config/upgrades.ts",
+    "weapon": {
+      "prices": [
+        15,
+        30,
+        45
+      ],
+      "damagePerLevel": 0.2
+    },
+    "armor": {
+      "prices": [
+        15,
+        30,
+        45
+      ],
+      "hpPerLevel": 25
+    },
+    "ability": {
+      "prices": [
+        20,
+        35,
+        50
+      ],
+      "cooldownPerLevel": 0.2
+    },
+    "medkit": {
+      "price": 8,
+      "heal": 50
+    },
+    "abilityBoost": {
+      "overloadDuration": 7,
+      "shieldHp": 130,
+      "shieldRadius": 7,
+      "healPerSecond": 25,
+      "empRadius": 9
+    },
+    "maxLevel": 3,
+    "overflow": {
+      "basePrice": 60,
+      "priceStep": 20,
+      "damagePerLevel": 0.05,
+      "hpPerLevel": 10
+    }
+  },
+  "revive": {
+    "_source": "packages/sim/src/config/revive.ts",
+    "hold": 3,
+    "range": 1.8,
+    "share": 0.3,
+    "minBase": 4,
+    "minPerWave": 1,
+    "minCap": 10,
+    "maxCost": 45,
+    "medicMul": 0.5,
+    "bleedOut": 30,
+    "hpFrac": 0.5,
+    "invuln": 1.5,
+    "soloAuto": 1,
+    "soloAutoDelay": 2,
+    "soloLifePrice": 40,
+    "medicSoloRegen": 10
+  },
+  "pickups": {
+    "_source": "packages/sim/src/config/waves.ts",
+    "life": 25,
+    "scatter": 3.5,
+    "sharedFraction": 0.8,
+    "vacuum": 2.5
+  },
+  "scaling": {
+    "_source": "packages/sim/src/config/waves.ts",
+    "playerCountMul": [
+      1,
+      1,
+      1.5,
+      2.3,
+      3.2
+    ],
+    "bossHpMul": [
+      1,
+      1,
+      2,
+      3,
+      4
+    ],
+    "enemyHpMul": [
+      1,
+      1,
+      1,
+      1.05,
+      1.1
+    ],
+    "endlessExtra": 60
+  },
+  "enemies": {
+    "_source": "packages/sim/src/config/enemies.ts",
+    "scout": {
+      "hp": 40,
+      "speed": 7,
+      "radius": 0.45,
+      "damage": 10,
+      "parts": 1,
+      "threat": 10,
+      "attackRange": 1.5,
+      "hitRange": 1.9,
+      "windup": 0.35,
+      "recover": 0.65,
+      "windupThreat": 25,
+      "surroundRadius": 5,
+      "knockback": 2.5
+    },
+    "gunner": {
+      "hp": 70,
+      "speed": 4,
+      "radius": 0.5,
+      "damage": 12,
+      "parts": 2,
+      "threat": 15,
+      "coverMin": 6,
+      "coverMax": 10,
+      "hide": 0.9,
+      "peek": 0.6,
+      "aim": 0.45,
+      "projectileSpeed": 16,
+      "projectileRadius": 0.25,
+      "range": 14,
+      "flankedPatience": 0.9,
+      "openRange": 8,
+      "coverSpacing": 2.5,
+      "coverSearchEvery": 20,
+      "peekSpeed": 1.6,
+      "coverHysteresis": 3
+    },
+    "wasp": {
+      "hp": 30,
+      "speed": 9,
+      "radius": 0.4,
+      "damage": 6,
+      "parts": 2,
+      "threat": 12,
+      "altitude": 3,
+      "orbit": 8,
+      "burst": 3,
+      "burstGap": 0.12,
+      "period": 2,
+      "windup": 0.35,
+      "projectileSpeed": 18,
+      "range": 13
+    },
+    "kamikaze": {
+      "hp": 50,
+      "speed": 11,
+      "radius": 0.45,
+      "damage": 50,
+      "parts": 2,
+      "threat": 40,
+      "altitude": 2.5,
+      "diveRange": 7,
+      "windup": 0.6,
+      "diveSpeed": 13,
+      "maxDive": 1.5,
+      "blastRadius": 2,
+      "frontCos": 0.5,
+      "approachSpeedMul": 0.55
+    },
+    "sniper": {
+      "hp": 45,
+      "speed": 3,
+      "radius": 0.45,
+      "damage": 40,
+      "parts": 3,
+      "threat": 14,
+      "altitude": 4,
+      "holdMin": 15,
+      "holdMax": 17,
+      "aim": 2,
+      "cooldown": 3,
+      "projectileSpeed": 42,
+      "range": 22,
+      "aimThreat": 20
+    },
+    "swarm": {
+      "hp": 10,
+      "speed": 8,
+      "radius": 0.22,
+      "damage": 3,
+      "parts": 0.25,
+      "threat": 6,
+      "altitude": 1.2,
+      "biteRange": 0.9,
+      "biteEvery": 1,
+      "cloud": 2,
+      "count": 12
+    },
+    "shell": {
+      "hp": 400,
+      "speed": 2,
+      "radius": 1,
+      "damage": 35,
+      "parts": 6,
+      "threat": 15,
+      "holdRange": 9,
+      "turnRate": 1.047198,
+      "rocketEvery": 4,
+      "rocketWarn": 1.2,
+      "rocketRadius": 3,
+      "rocketRange": 16,
+      "backCos": 0.5,
+      "backMul": 3
+    },
+    "spider": {
+      "hp": 60,
+      "speed": 5,
+      "radius": 0.45,
+      "damage": 20,
+      "parts": 2,
+      "threat": 12,
+      "perchAlt": 2.3,
+      "jumpRange": 8,
+      "jumpEvery": 3,
+      "windup": 0.45,
+      "flight": 0.5,
+      "landRadius": 1.6,
+      "recover": 0.6,
+      "flightMul": 2,
+      "flightThreat": 40
+    },
+    "repairer": {
+      "hp": 80,
+      "speed": 3.5,
+      "radius": 0.5,
+      "damage": 0,
+      "parts": 4,
+      "threat": 30,
+      "healPerSecond": 20,
+      "healRange": 7,
+      "shield": 100,
+      "shieldEvery": 10,
+      "keepAway": 10
+    },
+    "turret": {
+      "hp": 150,
+      "speed": 0,
+      "radius": 0.7,
+      "damage": 8,
+      "parts": 3,
+      "threat": 14,
+      "turnRate": 1.570796,
+      "burst": 5,
+      "burstGap": 0.12,
+      "period": 3,
+      "windup": 0.4,
+      "range": 14,
+      "projectileSpeed": 20,
+      "backCos": 0.5,
+      "backMul": 3
+    },
+    "foreman": {
+      "hp": 2200,
+      "speed": 2.5,
+      "radius": 1.1,
+      "damage": 40,
+      "parts": 20,
+      "threat": 18,
+      "approach": 5,
+      "strikeRange": 4.5,
+      "strikeOffset": 2.5,
+      "strikeRadius": 3,
+      "strikeWarn": 1.2,
+      "strikeEvery": 2.4,
+      "buildEvery": 6,
+      "maxTurrets": 2,
+      "summonEvery": 9,
+      "summonCount": 3,
+      "leapEvery": 5,
+      "leapMin": 6,
+      "packCount": 4,
+      "wallLength": 3,
+      "wallThick": 0.6,
+      "wallHeight": 1.4
+    },
+    "core": {
+      "hp": 3600,
+      "speed": 0,
+      "radius": 2.9,
+      "damage": 45,
+      "parts": 60,
+      "threat": 8,
+      "transition": 2.5,
+      "darkRadius": 8,
+      "wallTurrets": 6,
+      "wallTurretR": 25,
+      "gridEvery": 4.5,
+      "gridWarn": 1.5,
+      "gridFire": 0.25,
+      "gridSpacing": 4.5,
+      "gridHalfWidth": 0.55,
+      "gridDamage": 40,
+      "pawEvery": 3.5,
+      "pawWarn": 1.1,
+      "pawRadius": 3,
+      "pawDamage": 35,
+      "pawCombo": 2,
+      "airlockEvery": 10,
+      "airlockOpen": 4,
+      "airlockWarn": 1.5,
+      "pull": 3,
+      "suckRadius": 1.6,
+      "rocketEvery": 2.5,
+      "scoutEvery": 7,
+      "scoutCount": 3,
+      "attackPause": 1.3,
+      "volley": 3,
+      "laserAim": 1.5,
+      "laserSpeed": 45,
+      "laserDamage": 50,
+      "craneRadius": 3.5,
+      "craneWarn": 1.2,
+      "craneDamage": 50,
+      "swarmCap": 24
+    },
+    "crowd": {
+      "separation": 1.15,
+      "strength": 14
+    },
+    "airTypes": [
+      "kamikaze",
+      "sniper",
+      "swarm",
+      "wasp"
+    ],
+    "robotTypes": [
+      "foreman",
+      "gunner",
+      "scout",
+      "shell",
+      "spider",
+      "turret"
+    ],
+    "airCoverHeight": 2
+  },
+  "waves": {
+    "_source": "packages/sim/src/config/waves.ts",
+    "balance": [
+      {
+        "name": "",
+        "pause": 10,
+        "speedMul": 0.75,
+        "partsMul": 1,
+        "pressureBelow": 2,
+        "groups": [
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 8,
+            "airlock": 0
+          }
+        ],
+        "total": {
+          "scout": 8
+        }
+      },
+      {
+        "name": "",
+        "pause": 14,
+        "speedMul": 0.75,
+        "partsMul": 1,
+        "pressureBelow": 3,
+        "groups": [
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 1,
+            "at": 3,
+            "airlock": 0
+          },
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 9,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 1,
+            "at": 13,
+            "airlock": 0
+          },
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 18,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 1,
+            "at": 22,
+            "airlock": 0
+          }
+        ],
+        "total": {
+          "scout": 12,
+          "gunner": 3
+        }
+      },
+      {
+        "name": "",
+        "pause": 14,
+        "speedMul": 1,
+        "partsMul": 1,
+        "pressureBelow": 3,
+        "groups": [
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 1,
+            "at": 2,
+            "airlock": 1
+          },
+          {
+            "type": "wasp",
+            "count": 2,
+            "at": 6,
+            "airlock": 3
+          },
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 12,
+            "airlock": 1
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 16,
+            "airlock": 0
+          },
+          {
+            "type": "wasp",
+            "count": 2,
+            "at": 20,
+            "airlock": 1
+          }
+        ],
+        "total": {
+          "scout": 8,
+          "gunner": 3,
+          "wasp": 4
+        }
+      },
+      {
+        "name": "",
+        "pause": 14,
+        "speedMul": 1,
+        "partsMul": 1,
+        "pressureBelow": 4,
+        "groups": [
+          {
+            "type": "scout",
+            "count": 5,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 3,
+            "airlock": 1
+          },
+          {
+            "type": "wasp",
+            "count": 2,
+            "at": 7,
+            "airlock": 0
+          },
+          {
+            "type": "spider",
+            "count": 1,
+            "at": 10,
+            "airlock": 1
+          },
+          {
+            "type": "scout",
+            "count": 5,
+            "at": 14,
+            "airlock": 1
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 18,
+            "airlock": 0
+          },
+          {
+            "type": "wasp",
+            "count": 2,
+            "at": 21,
+            "airlock": 1
+          },
+          {
+            "type": "spider",
+            "count": 1,
+            "at": 25,
+            "airlock": 0
+          }
+        ],
+        "total": {
+          "scout": 10,
+          "gunner": 4,
+          "wasp": 4,
+          "spider": 2
+        }
+      },
+      {
+        "name": "",
+        "pause": 14,
+        "speedMul": 1,
+        "partsMul": 1,
+        "pressureBelow": 4,
+        "groups": [
+          {
+            "type": "gunner",
+            "count": 3,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "repairer",
+            "count": 1,
+            "at": 2,
+            "airlock": 0
+          },
+          {
+            "type": "scout",
+            "count": 3,
+            "at": 4,
+            "airlock": 2
+          },
+          {
+            "type": "wasp",
+            "count": 3,
+            "at": 8,
+            "airlock": 2
+          },
+          {
+            "type": "spider",
+            "count": 2,
+            "at": 12,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 16,
+            "airlock": 2
+          },
+          {
+            "type": "scout",
+            "count": 3,
+            "at": 19,
+            "airlock": 0
+          },
+          {
+            "type": "wasp",
+            "count": 3,
+            "at": 22,
+            "airlock": 0
+          },
+          {
+            "type": "spider",
+            "count": 1,
+            "at": 26,
+            "airlock": 2
+          }
+        ],
+        "total": {
+          "gunner": 5,
+          "repairer": 1,
+          "scout": 6,
+          "wasp": 6,
+          "spider": 3
+        }
+      },
+      {
+        "name": "",
+        "pause": 18,
+        "speedMul": 1,
+        "partsMul": 2,
+        "pressureBelow": 3,
+        "groups": [
+          {
+            "type": "scout",
+            "count": 5,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "scout",
+            "count": 5,
+            "at": 6,
+            "airlock": 1
+          },
+          {
+            "type": "scout",
+            "count": 5,
+            "at": 12,
+            "airlock": 2
+          }
+        ],
+        "total": {
+          "scout": 15
+        }
+      },
+      {
+        "name": "",
+        "pause": 14,
+        "speedMul": 1,
+        "partsMul": 1,
+        "pressureBelow": 3,
+        "groups": [
+          {
+            "type": "shell",
+            "count": 1,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "repairer",
+            "count": 1,
+            "at": 1,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 4,
+            "airlock": 1
+          },
+          {
+            "type": "wasp",
+            "count": 2,
+            "at": 8,
+            "airlock": 3
+          },
+          {
+            "type": "shell",
+            "count": 1,
+            "at": 14,
+            "airlock": 2
+          },
+          {
+            "type": "repairer",
+            "count": 1,
+            "at": 15,
+            "airlock": 2
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 18,
+            "airlock": 1
+          },
+          {
+            "type": "wasp",
+            "count": 2,
+            "at": 22,
+            "airlock": 1
+          }
+        ],
+        "total": {
+          "shell": 2,
+          "repairer": 2,
+          "gunner": 4,
+          "wasp": 4
+        }
+      },
+      {
+        "name": "",
+        "pause": 14,
+        "speedMul": 1,
+        "partsMul": 1,
+        "pressureBelow": 4,
+        "groups": [
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "kamikaze",
+            "count": 2,
+            "at": 4,
+            "airlock": 0
+          },
+          {
+            "type": "sniper",
+            "count": 1,
+            "at": 8,
+            "airlock": 3
+          },
+          {
+            "type": "kamikaze",
+            "count": 2,
+            "at": 12,
+            "airlock": 2
+          },
+          {
+            "type": "swarm",
+            "count": 1,
+            "at": 16,
+            "airlock": 1
+          },
+          {
+            "type": "scout",
+            "count": 4,
+            "at": 20,
+            "airlock": 2
+          },
+          {
+            "type": "sniper",
+            "count": 1,
+            "at": 24,
+            "airlock": 1
+          },
+          {
+            "type": "kamikaze",
+            "count": 2,
+            "at": 28,
+            "airlock": "any"
+          }
+        ],
+        "total": {
+          "scout": 8,
+          "kamikaze": 6,
+          "sniper": 2,
+          "swarm": 1
+        }
+      },
+      {
+        "name": "",
+        "pause": 15,
+        "speedMul": 1,
+        "partsMul": 1,
+        "pressureBelow": 5,
+        "groups": [
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 0,
+            "airlock": 0
+          },
+          {
+            "type": "shell",
+            "count": 1,
+            "at": 2,
+            "airlock": 1
+          },
+          {
+            "type": "repairer",
+            "count": 1,
+            "at": 3,
+            "airlock": 1
+          },
+          {
+            "type": "spider",
+            "count": 2,
+            "at": 6,
+            "airlock": 2
+          },
+          {
+            "type": "kamikaze",
+            "count": 2,
+            "at": 8,
+            "airlock": 0
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 11,
+            "airlock": 3
+          },
+          {
+            "type": "sniper",
+            "count": 1,
+            "at": 13,
+            "airlock": 2
+          },
+          {
+            "type": "swarm",
+            "count": 1,
+            "at": 16,
+            "airlock": 1
+          },
+          {
+            "type": "shell",
+            "count": 1,
+            "at": 19,
+            "airlock": 2
+          },
+          {
+            "type": "repairer",
+            "count": 1,
+            "at": 20,
+            "airlock": 2
+          },
+          {
+            "type": "kamikaze",
+            "count": 2,
+            "at": 23,
+            "airlock": 3
+          },
+          {
+            "type": "spider",
+            "count": 2,
+            "at": 26,
+            "airlock": 3
+          },
+          {
+            "type": "gunner",
+            "count": 2,
+            "at": 28,
+            "airlock": 0
+          },
+          {
+            "type": "sniper",
+            "count": 1,
+            "at": 30,
+            "airlock": 1
+          },
+          {
+            "type": "swarm",
+            "count": 1,
+            "at": 33,
+            "airlock": 3
+          }
+        ],
+        "total": {
+          "gunner": 6,
+          "shell": 2,
+          "repairer": 2,
+          "spider": 4,
+          "kamikaze": 4,
+          "sniper": 2,
+          "swarm": 2
+        }
+      }
+    ],
+    "foreman": {
+      "name": "Прораб",
+      "pause": 16,
+      "speedMul": 1,
+      "partsMul": 1,
+      "pressureBelow": 0,
+      "groups": [
+        {
+          "type": "foreman",
+          "count": 1,
+          "at": 0,
+          "airlock": "center"
+        },
+        {
+          "type": "scout",
+          "count": 4,
+          "at": 2,
+          "airlock": "any"
+        }
+      ],
+      "boss": "foreman",
+      "total": {
+        "foreman": 1,
+        "scout": 4
+      }
+    },
+    "core": {
+      "name": "Ядро станції",
+      "pause": 20,
+      "speedMul": 1,
+      "partsMul": 1,
+      "pressureBelow": 0,
+      "groups": [
+        {
+          "type": "core",
+          "count": 1,
+          "at": 0,
+          "airlock": "center"
+        }
+      ],
+      "boss": "core",
+      "total": {
+        "core": 1
+      }
+    },
+    "order": [
+      "wave",
+      "wave",
+      "wave",
+      "wave",
+      "wave",
+      "foreman",
+      "wave",
+      "wave",
+      "wave",
+      "wave",
+      "core"
+    ],
+    "pauses": [
+      10,
+      14,
+      14,
+      14,
+      14,
+      16,
+      18,
+      14,
+      14,
+      15,
+      20
+    ]
+  },
+  "maps": {
+    "_source": "packages/sim/src/config/map.ts",
+    "station": {
+      "radius": 30,
+      "obstacles": 64,
+      "highCover": 21,
+      "airlocks": 4,
+      "vents": 4,
+      "playerSpawns": 4,
+      "scatterSpawns": false,
+      "beasts": false,
+      "storm": null,
+      "slowZones": [],
+      "healZones": []
+    },
+    "desert": {
+      "radius": 30,
+      "obstacles": 75,
+      "highCover": 19,
+      "airlocks": 4,
+      "vents": 4,
+      "playerSpawns": 4,
+      "scatterSpawns": true,
+      "beasts": false,
+      "storm": {
+        "every": 50,
+        "warn": 3,
+        "duration": 9,
+        "aimMul": 0.55
+      },
+      "slowZones": [
+        {
+          "x": -15,
+          "y": 9,
+          "r": 2.6,
+          "mul": 0.5
+        },
+        {
+          "x": -15,
+          "y": -9,
+          "r": 2.6,
+          "mul": 0.5
+        },
+        {
+          "x": 9,
+          "y": -17.5,
+          "r": 2.2,
+          "mul": 0.5
+        },
+        {
+          "x": 13,
+          "y": 13.5,
+          "r": 2.4,
+          "mul": 0.5
+        },
+        {
+          "x": -24,
+          "y": 0,
+          "r": 2.2,
+          "mul": 0.5
+        }
+      ],
+      "healZones": []
+    },
+    "ice": {
+      "radius": 30,
+      "obstacles": 46,
+      "highCover": 13,
+      "airlocks": 4,
+      "vents": 4,
+      "playerSpawns": 4,
+      "scatterSpawns": false,
+      "beasts": false,
+      "storm": {
+        "every": 60,
+        "warn": 3,
+        "duration": 8,
+        "aimMul": 0.6
+      },
+      "slowZones": [
+        {
+          "x": 9.5,
+          "y": -9.5,
+          "r": 2.6,
+          "mul": 0.6
+        },
+        {
+          "x": -16.5,
+          "y": -5,
+          "r": 2.4,
+          "mul": 0.6
+        },
+        {
+          "x": 9,
+          "y": 19,
+          "r": 2.6,
+          "mul": 0.6
+        },
+        {
+          "x": -21,
+          "y": -13,
+          "r": 2.2,
+          "mul": 0.6
+        },
+        {
+          "x": 23,
+          "y": 1,
+          "r": 1.8,
+          "mul": 0.6
+        }
+      ],
+      "healZones": []
+    },
+    "forest": {
+      "radius": 30,
+      "obstacles": 51,
+      "highCover": 10,
+      "airlocks": 4,
+      "vents": 4,
+      "playerSpawns": 4,
+      "scatterSpawns": true,
+      "beasts": true,
+      "storm": null,
+      "slowZones": [
+        {
+          "x": 6,
+          "y": 7.5,
+          "r": 2.2,
+          "mul": 0.55
+        },
+        {
+          "x": -7,
+          "y": -7.5,
+          "r": 2.2,
+          "mul": 0.55
+        },
+        {
+          "x": 13,
+          "y": -17,
+          "r": 2.2,
+          "mul": 0.55
+        },
+        {
+          "x": -20.5,
+          "y": 12,
+          "r": 2.4,
+          "mul": 0.55
+        },
+        {
+          "x": -14.5,
+          "y": -11,
+          "r": 2,
+          "mul": 0.55
+        }
+      ],
+      "healZones": [
+        {
+          "x": -1,
+          "y": 21.5,
+          "r": 2.2,
+          "rate": 4
+        },
+        {
+          "x": 17,
+          "y": -9.5,
+          "r": 2.2,
+          "rate": 4
+        }
+      ]
+    }
+  }
+}

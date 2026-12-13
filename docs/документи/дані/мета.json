@@ -1,0 +1,250 @@
+{
+  "_about": "Знімок packages/screen/src/meta/progress.ts і назв із ui/i18n.ts. Не редагувати руками: UPDATE_DATA=1 pnpm vitest run packages/screen/test/dataSnapshot.test.ts",
+  "achievements": {
+    "_source": "packages/screen/src/meta/progress.ts",
+    "count": 24,
+    "list": [
+      {
+        "id": "first",
+        "skin": null
+      },
+      {
+        "id": "wave5",
+        "skin": null
+      },
+      {
+        "id": "foreman",
+        "skin": null
+      },
+      {
+        "id": "victory",
+        "skin": "desert"
+      },
+      {
+        "id": "hardWin",
+        "skin": "gold"
+      },
+      {
+        "id": "untouched",
+        "skin": "chrome"
+      },
+      {
+        "id": "angel",
+        "skin": "arctic"
+      },
+      {
+        "id": "hundred",
+        "skin": "graphite"
+      },
+      {
+        "id": "fullCrew",
+        "skin": null
+      },
+      {
+        "id": "veteran",
+        "skin": null
+      },
+      {
+        "id": "regular",
+        "skin": null
+      },
+      {
+        "id": "streak3",
+        "skin": null
+      },
+      {
+        "id": "assault500",
+        "skin": "crimson"
+      },
+      {
+        "id": "engineer3",
+        "skin": "amber"
+      },
+      {
+        "id": "medic30",
+        "skin": "jade"
+      },
+      {
+        "id": "tech500",
+        "skin": "cobalt"
+      },
+      {
+        "id": "desertWin",
+        "skin": "dune"
+      },
+      {
+        "id": "iceWin",
+        "skin": "frost"
+      },
+      {
+        "id": "modWin",
+        "skin": "neon"
+      },
+      {
+        "id": "endless20",
+        "skin": "void"
+      },
+      {
+        "id": "endless30",
+        "skin": null
+      },
+      {
+        "id": "explorer",
+        "skin": null
+      },
+      {
+        "id": "forestWin",
+        "skin": null
+      },
+      {
+        "id": "daredevil",
+        "skin": null
+      }
+    ]
+  },
+  "contracts": {
+    "_source": "packages/screen/src/meta/progress.ts",
+    "count": 8,
+    "list": [
+      {
+        "id": "wave",
+        "goal": 6
+      },
+      {
+        "id": "parts",
+        "goal": 300
+      },
+      {
+        "id": "kills",
+        "goal": 150
+      },
+      {
+        "id": "revives",
+        "goal": 3
+      },
+      {
+        "id": "foreman",
+        "goal": 1
+      },
+      {
+        "id": "win",
+        "goal": 1
+      },
+      {
+        "id": "mods",
+        "goal": 5
+      },
+      {
+        "id": "clean",
+        "goal": 6
+      }
+    ]
+  },
+  "skins": {
+    "_source": "packages/screen/src/meta/progress.ts",
+    "count": 14,
+    "list": [
+      "standard",
+      "graphite",
+      "desert",
+      "arctic",
+      "chrome",
+      "gold",
+      "crimson",
+      "amber",
+      "jade",
+      "cobalt",
+      "dune",
+      "frost",
+      "neon",
+      "void"
+    ]
+  },
+  "names": {
+    "_source": "packages/screen/src/ui/i18n.ts",
+    "classes": {
+      "assault": "Штурмовик",
+      "engineer": "Інженер",
+      "medic": "Медик",
+      "tech": "Технік",
+      "kid": "Малюк"
+    },
+    "enemies": {
+      "scout": "Скаут",
+      "gunner": "Стрілець",
+      "wasp": "Оса",
+      "kamikaze": "Камікадзе",
+      "sniper": "Снайпер",
+      "swarm": "Рій",
+      "shell": "Панцир",
+      "spider": "Павук",
+      "repairer": "Ремонтник",
+      "turret": "Турель",
+      "foreman": "Прораб",
+      "core": "Ядро"
+    },
+    "enemiesByMap": {
+      "desert": {
+        "scout": "Шакал",
+        "gunner": "Кобра",
+        "wasp": "Гриф",
+        "kamikaze": "Скарабей",
+        "sniper": "Москіт",
+        "swarm": "Сарана",
+        "shell": "Верблюд",
+        "spider": "Сольпуга",
+        "repairer": "Сурикат",
+        "turret": "Черепаха",
+        "foreman": "Цар-скорпіон",
+        "core": "Сфінкс"
+      },
+      "ice": {
+        "scout": "Песець",
+        "gunner": "Пінгвін",
+        "wasp": "Полярна сова",
+        "kamikaze": "Крижаний кажан",
+        "sniper": "Альбатрос",
+        "swarm": "Снігова мошва",
+        "shell": "Мамонт",
+        "spider": "Крижаний краб",
+        "repairer": "Заєць-біляк",
+        "turret": "Морж",
+        "foreman": "Шаблезуб",
+        "core": "Єті"
+      },
+      "forest": {
+        "scout": "Лис-дух",
+        "gunner": "Дикобраз",
+        "wasp": "Сова",
+        "kamikaze": "Світляк",
+        "sniper": "Колібрі",
+        "swarm": "Нічні метелики",
+        "shell": "Олень",
+        "spider": "Павук-ліхтар",
+        "repairer": "Білка",
+        "turret": "Гриб-стрілець",
+        "foreman": "Вовк",
+        "core": "Ведмідь"
+      }
+    },
+    "maps": {
+      "station": "Станція",
+      "desert": "Пустеля",
+      "ice": "Крига",
+      "forest": "Ліс"
+    },
+    "modifiers": {
+      "rich": "Улов ×2",
+      "glass": "Скло",
+      "drones": "Дрони",
+      "noShop": "Без магазину",
+      "rush": "Без пауз",
+      "ambush": "Засідка"
+    },
+    "presets": {
+      "easy": "Легко",
+      "normal": "Нормально",
+      "hard": "Важко"
+    }
+  }
+}
