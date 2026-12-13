@@ -285,5 +285,15 @@
     "height": 1,
     "static": true,
     "textured": true
+  },
+  "prop-desert/wreck": {
+    "height": 1,
+    "static": true,
+    "textured": true
+  },
+  "prop-desert/tent": {
+    "height": 1,
+    "static": true,
+    "textured": true
   }
 }
