@@ -5,6 +5,7 @@ import { toX, toZ } from './coords';
 import { SHADOW_HALF, followShadow, type ArenaView } from './arena';
 import { contactShadows } from './contact';
 import { shared } from './dispose';
+import { models } from './models';
 
 /**
  * Пустельний аванпост (DECISIONS.md, п. 49): світла денна карта. Пісок із брижами, дюни й скелі
@@ -202,6 +203,50 @@ const SAME_AS: Record<string, string> = {
   roots: 'sandbag',
 };
 
+/** Матеріал згенерованого предмета — один на модель, живе всю сесію, як і її геометрія. */
+const propMats = new Map<string, THREE.MeshStandardMaterial>();
+
+/**
+ * Згенерований предмет замість примітивів (DECISIONS.md, п. 103): модель `prop-<карта>/<тег>`
+ * з маніфесту, якщо вона вже завантажена. Довга вісь моделі лягає вздовж довгої сторони
+ * перешкоди, масштаб — щоб модель трохи перекривала її прямокутник. false — моделі немає.
+ */
+function propModel(out: THREE.Group, key: string, o: Obstacle): boolean {
+  if (o.kind !== 'rect') return false;
+  const sp = models.staticParts(key);
+  if (!sp?.map) return false;
+  const geo = sp.hull;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const b = geo.boundingBox!;
+  const sx = b.max.x - b.min.x;
+  const sz = b.max.z - b.min.z;
+  const sy = b.max.y - b.min.y;
+  const turn = sz > sx;
+  const long = turn ? sz : sx;
+  const short = turn ? sx : sz;
+  // Ширина — трохи ширша за перешкоду, висота — не вища за дві висоти перешкоди;
+  // генератор робить предмети «квадратнішими», тож уздовж довгої сторони модель розтягуємо.
+  const k = Math.min((o.hh * 2 * 1.1) / short, (o.height * 2) / sy);
+  const stretch = Math.max(1, Math.min(1.6, (o.hw * 2 * 1.05) / (long * k)));
+  let mat = propMats.get(key);
+  if (!mat) {
+    mat = shared(new THREE.MeshStandardMaterial({ map: sp.map, roughness: 0.8, metalness: 0.1 }));
+    mat.color.setScalar(1.1);
+    propMats.set(key, mat);
+  }
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(-(b.min.x + b.max.x) / 2, 0, -(b.min.z + b.max.z) / 2);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  const pivot = new THREE.Group();
+  pivot.add(mesh);
+  pivot.scale.set(turn ? k : k * stretch, k, turn ? k * stretch : k);
+  pivot.position.set(toX(o.x), 0, toZ(o.y));
+  pivot.rotation.y = o.rot + (turn ? Math.PI / 2 : 0) + THREE.MathUtils.degToRad(sp.entry.yaw ?? 0);
+  out.add(pivot);
+  return true;
+}
+
 export function buildDesertArena(map: MapDef): ArenaView {
   ICY = map.id === 'ice';
   WOOD = map.id === 'forest';
@@ -387,6 +432,7 @@ export function buildDesertArena(map: MapDef): ArenaView {
       }
       continue;
     }
+    if (propModel(g, `prop-${map.id}/${src.tag}`, src)) continue;
     const c = Math.cos(o.rot);
     const s = Math.sin(o.rot);
     const L = (u: number, v: number, h: number): V3 =>

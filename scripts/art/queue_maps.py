@@ -22,6 +22,11 @@ TAIL = (
 )
 DESERT = "robotic mechanical {}, sand-beige and rust-orange armor plates, dark grey joints, glowing red eyes"
 ICE = "arctic {}, cold dark slate-blue and navy colors with white and icy-blue accents, glowing red eyes"
+# Реквізит арен (DECISIONS п. 103): предмет, а не істота — свій хвіст опису.
+PROP_TAIL = (
+    ", three-quarter top-down view, plain light grey studio background, no shadow, centered, "
+    "single object, isolated, no ground, no base, 3D game prop render, stylized, chunky shapes, clean colors"
+)
 FOREST = "magical night forest spirit {}, dark indigo and teal body, glowing cyan, magenta and lime patterns, glowing eyes"
 Q = {
     "desert/scout": DESERT.format("jackal enemy on four legs"),
@@ -57,6 +62,10 @@ Q = {
     "forest/repairer": FOREST.format("squirrel healer standing upright holding a glowing green orb above its head"),
     "forest/turret": FOREST.format("mushroom turret with a thick stem, roots and a wide glowing spotted cap"),
     "forest/foreman": FOREST.format("great wolf boss on four legs with a glowing crest along its spine"),
+    "prop-ice/sled": "abandoned arctic snowcat vehicle with wide caterpillar tracks, bright orange cab and body, small windows, roof rack, snow on top",
+    "prop-ice/module": "small arctic research station module, a prefab insulated cabin on short skids, white panels with orange stripes, round window, door, antenna, snow on the roof",
+    "prop-desert/wreck": "abandoned rusty desert jeep without doors, rust-orange and sand-beige paint, big off-road tires, spare wheel on the back, half buried in sand",
+    "prop-desert/tent": "desert expedition tent, sand-beige canvas ridge tent with poles, ropes and pegs, a crate beside it",
 }
 
 
@@ -68,7 +77,7 @@ def quota(err: Exception) -> bool:
 def image(key: str, out: Path) -> None:
     c = Client("black-forest-labs/FLUX.1-schnell", verbose=False, token=get_token())
     r = c.predict(
-        prompt=Q[key] + TAIL, seed=7, randomize_seed=False, width=1024, height=1024,
+        prompt=Q[key] + (PROP_TAIL if key.startswith("prop-") else TAIL), seed=7, randomize_seed=False, width=1024, height=1024,
         num_inference_steps=4, api_name="/infer",
     )
     p = r[0] if isinstance(r, (list, tuple)) else r

@@ -280,5 +280,10 @@
     "height": 7.0,
     "static": true,
     "textured": true
+  },
+  "prop-ice/sled": {
+    "height": 1,
+    "static": true,
+    "textured": true
   }
 }

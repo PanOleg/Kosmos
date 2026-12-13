@@ -225,7 +225,10 @@ let fogBase = 0.007;
 /** 0..1 — сила бурі на екрані (серпанок густішає плавно). */
 let stormK = 0;
 let ambience: Ambience | null = null;
+/** Налаштування, з якими збудовано поточну арену. */
+let arenaSettings: SessionSettings;
 function makeArena(settings: SessionSettings): ArenaView {
+  arenaSettings = settings;
   const map = buildConfig(settings).map;
   const a = map.id === 'station' ? buildArena(map) : buildDesertArena(map);
   fogBase = a.sky.fogDensity;
@@ -767,6 +770,12 @@ window.addEventListener('resize', () => {
 // Моделі вантажаться, поки триває лобі; швидкий старт чекає на них.
 const modelsReady = models.load().then((ids) => {
   if (ids.length) console.info('[models] підставлено:', ids.join(', '));
+  // Арену збудовано до завантаження: згенеровані предмети (п. 103) з'являються після перебудови.
+  // Матч, що вже йде, не чіпаємо — там лишаються примітиви.
+  if (!match && ids.some((id) => id.startsWith(`prop-${currentMapId}/`))) {
+    discard([arena.group]);
+    arena = makeArena(arenaSettings);
+  }
 });
 
 if (params.has('quick')) {
