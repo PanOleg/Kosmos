@@ -65,6 +65,8 @@ Q = {
     "prop-ice/sled": "abandoned arctic snowcat vehicle with wide caterpillar tracks, bright orange cab and body, small windows, roof rack, snow on top",
     "prop-ice/module": "small arctic research station module, a prefab insulated cabin on short skids, white panels with orange stripes, round window, door, antenna, snow on the roof",
     "prop-desert/wreck": "abandoned rusty desert jeep without doors, rust-orange and sand-beige paint, big off-road tires, spare wheel on the back, half buried in sand",
+    "prop-ice/crate": "steel cargo crate, dark slate-blue painted metal with reinforced corners, yellow-black hazard stripes, frost and a little snow on the lid",
+    "prop-desert/crate": "wooden supply crate with metal reinforced corners, sand-beige planks, rust-orange stencil marks, ropes",
     "prop-desert/tent": "desert expedition tent, sand-beige canvas ridge tent with poles, ropes and pegs, a crate beside it",
 }
 
