@@ -420,9 +420,15 @@
         flex-direction: column;
         align-items: center;
         gap: 8px;
+        /* Ширина від зони, а не від правої половини після left:50% — підказка в два
+           рядки, а не в чотири. */
+        width: 88%;
         text-align: center;
         pointer-events: none;
         transition: opacity 0.4s;
+      }
+      body.isdown .ghost {
+        display: none;
       }
       .ghost .ring {
         position: relative;
@@ -535,24 +541,73 @@
       .overlay {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.72);
+        /* Темніше, щоб кнопки під паузою не просвічували крізь її написи. */
+        background: rgba(0, 0, 0, 0.86);
         display: none;
         z-index: 10;
       }
       .overlay.on {
         display: block;
       }
+      /* Смуга з темним тлом: напис не губиться на стіку й кнопці здібності; дотики
+         проходять крізь неї до зон керування. */
       .down {
         position: absolute;
         left: 0;
         right: 0;
-        top: 46%;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 5;
+        padding: 10px 16px;
+        background: rgba(0, 0, 0, 0.66);
+        pointer-events: none;
         text-align: center;
         font-size: 22px;
         font-weight: 800;
         letter-spacing: 0.1em;
         text-transform: uppercase;
         display: none;
+      }
+      /* Низький телефон (до 400 px заввишки): у картках класу без рядка «Сильний проти» —
+         інакше текст обрізається знизу. */
+      @media (max-height: 400px) {
+        .cls .foe {
+          display: none;
+        }
+      }
+      /* Дуже низький (до 360 px): менша підказка стіка, щоб не налазила на верхню смужку. */
+      @media (max-height: 360px) {
+        .ghost {
+          gap: 4px;
+        }
+        .ghost .ring {
+          width: 100px;
+          height: 100px;
+        }
+        .ghost .ring::after {
+          width: 40px;
+          height: 40px;
+          margin: -20px 0 0 -20px;
+        }
+        .ghost .ring i:nth-child(1) {
+          transform: translateY(-66px);
+        }
+        .ghost .ring i:nth-child(2) {
+          transform: rotate(90deg) translateY(-66px);
+        }
+        .ghost .ring i:nth-child(3) {
+          transform: rotate(180deg) translateY(-66px);
+        }
+        .ghost .ring i:nth-child(4) {
+          transform: rotate(270deg) translateY(-66px);
+        }
+        .ghost b {
+          margin-top: 6px;
+          font-size: 17px;
+        }
+        .ghost span {
+          font-size: 13px;
+        }
       }
       @media (orientation: portrait) {
         #rotate {
@@ -638,6 +693,17 @@
       }
       #paused .center {
         gap: 10px;
+      }
+      /* Під паузою нічого не просвічує: напис підказки не змішується з кнопками. */
+      #paused {
+        background: rgba(6, 8, 14, 0.95);
+      }
+      /* Низький телефон: щільніше й вище, щоб нижній ряд не налазив на кнопку журналу. */
+      @media (max-height: 360px) {
+        #paused .center {
+          gap: 6px;
+          padding-bottom: 44px;
+        }
       }
       #paused.count {
         background: rgba(0, 0, 0, 0.3);
@@ -1016,6 +1082,20 @@
         opacity: 0.75;
         letter-spacing: 0.04em;
         text-transform: none;
+      }
+      /* Дуже низький телефон: щільніші картки магазину, щоб «Перекинути» не виїжджало вниз. */
+      @media (max-height: 360px) {
+        .shop {
+          gap: 6px;
+          padding-bottom: 10px;
+        }
+        .buy {
+          font-size: 17px;
+        }
+        .buy.card .bn small {
+          font-size: 12px;
+          line-height: 1.15;
+        }
       }
     </style>
   </head>

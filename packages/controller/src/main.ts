@@ -741,6 +741,7 @@ function run(room: string): void {
           document.body.classList.toggle('lowhp', low);
         }
         $('down').style.display = m.down ? 'block' : 'none';
+        document.body.classList.toggle('isdown', !!m.down);
         if (m.down)
           $('down').innerHTML =
             m.bleed < 0
