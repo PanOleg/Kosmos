@@ -27,4 +27,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Дані й документи: канон, інваріанти з даних, автотаблиці, посилання (пункт 1.1-07).
+      - run: python3 -I docs/документи/дані/перевірка.py
       - run: pnpm build:web

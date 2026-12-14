@@ -11,6 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
+    "measure": "MEASURE=1 vitest run packages/sim/test/measure.test.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "dev:screen": "pnpm --filter @horizon/screen dev"

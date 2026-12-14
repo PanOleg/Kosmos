@@ -1,6 +1,7 @@
 import { fighterCount } from '../config/classes';
+import { groupCount, groupUnits } from '../economy';
 import { randInt } from '../rng';
-import { BOSS_HP_MUL, PICKUPS, PLAYER_COUNT_MUL } from '../config/waves';
+import { BOSS_HP_MUL, PICKUPS } from '../config/waves';
 import { AIR_TYPES, SWARM } from '../config/enemies';
 import { swarmCount } from '../config/difficulty';
 import { SWARM_GROUPS } from './enemies';
@@ -50,25 +51,12 @@ export function createWaveState(): WaveState {
   };
 }
 
-function groupCount(game: Game, base: number, air = false): number {
-  const n = fighterCount(game.state.players);
-  const mods = game.config.mods;
-  const mul =
-    PLAYER_COUNT_MUL[Math.min(n, PLAYER_COUNT_MUL.length - 1)]! *
-    mods.enemyCount *
-    (air ? mods.droneRate : 1);
-  return Math.max(1, Math.round(base * mul));
-}
-
 type EnemyTypeArg = Parameters<typeof spawnEnemy>[1];
 const BOSS_TYPES: ReadonlySet<EnemyTypeArg> = new Set(['foreman', 'core']);
 
-/** Скільки окремих ворогів дає група (рій — десяток дронів за одиницю). */
+/** Скільки окремих ворогів дає група (рій — десяток дронів за одиницю); розрахунок — economy.ts. */
 function unitsOf(game: Game, type: EnemyTypeArg, base: number): number {
-  // Бос завжди один; більшій команді він стає міцнішим (DECISIONS.md, п. 39).
-  if (BOSS_TYPES.has(type)) return base;
-  const c = groupCount(game, base, AIR_TYPES.has(type));
-  return type === 'swarm' ? c * swarmCount(game.config.mods, SWARM.count) : c;
+  return groupUnits(game.config.mods, type, base, fighterCount(game.state.players));
 }
 
 /** Склад хвилі для підказки в паузі: типи в порядку появи й скільки їх буде для цієї команди. */
@@ -162,7 +150,7 @@ export function updateWaves(game: Game): void {
     spawnGroup(
       game,
       g.type,
-      BOSS_TYPES.has(g.type) ? g.count : groupCount(game, g.count, AIR_TYPES.has(g.type)),
+      groupCount(game.config.mods, g.type, g.count, fighterCount(s.players)),
       g.airlock,
     );
     w.nextGroup++;

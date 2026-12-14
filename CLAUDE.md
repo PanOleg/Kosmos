@@ -78,6 +78,7 @@ pnpm lint                   # eslint .
 pnpm typecheck              # tsc у кожному пакеті
 pnpm format                 # prettier --write .
 pnpm build:web              # збірка сайту, як у CI й на Vercel
+pnpm measure                # замір балансу ботами → docs/документи/дані/замір-ботів.md
 
 # після зміни чисел у конфігу чи мета-прогресі — оновити знімок даних:
 UPDATE_DATA=1 pnpm vitest run packages/sim/test/dataSnapshot.test.ts packages/screen/test/dataSnapshot.test.ts
@@ -87,7 +88,7 @@ python3 -I docs/документи/дані/перевірка.py
 python3 -I docs/документи/дані/перевірка.py --оновити
 ```
 
-CI на кожне відправлення коду виконує: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build:web`. Перевірка документів у CI не запускається — запускай її сам.
+CI на кожне відправлення коду виконує: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `перевірка.py`, `pnpm build:web`.
 
 Корисні параметри адреси екрана: `?quick&bots=3&seed=1` — одразу матч із ботами; `?debug` — кадри, виклики малювання, `window.game`; `?net=local` — пульти в сусідніх вкладках без мережі; `?watch=КОД` — другий екран.
 
