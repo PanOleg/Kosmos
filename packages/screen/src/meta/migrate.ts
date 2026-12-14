@@ -5,7 +5,7 @@
  * Без DOM і сховища: лише перетворення даних.
  */
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 type Doc = Record<string, unknown>;
 
@@ -62,6 +62,8 @@ export const MIGRATIONS: Record<number, (d: Doc) => Doc> = {
       },
     };
   },
+  /** 7 → 8, пункт 2-12: альбом знахідок і схованок за картами. Старі матчі знахідок не мали. */
+  7: (d) => ({ ...d, v: 8, album: {} }),
 };
 
 /**

@@ -1,5 +1,6 @@
 import type { MatchSummary, PlayerSummary } from '@horizon/sim/protocol';
 import { classColor, hexCss } from '../render/palette';
+import { FINDS } from '../meta/finds';
 import { t } from './i18n';
 import type { MatchOutcome } from '../meta/progress';
 
@@ -89,6 +90,17 @@ function metaBlock(o: MatchOutcome | undefined, mapId: string): string {
     const [map = '', type = '', tier = '1'] = k.split('/');
     const name = t.enemyNameByMap[map]?.[type] ?? t.enemyName[type] ?? type;
     lines.push(t.bestiaryUp(name, t.mapName[map] ?? map, t.tierName[Number(tier) - 1] ?? tier));
+  }
+  for (const k of o.newFinds ?? []) {
+    const [map = '', kind = '', idx = '0'] = k.split('/');
+    const mapName = t.mapName[map] ?? map;
+    if (kind === 'find')
+      lines.push(`<b>${t.findNew(t.findName[map]?.[Number(idx)] ?? k, mapName)}</b>`);
+    else {
+      const type = FINDS.cacheTrace[Number(idx)] ?? '';
+      const trace = t.enemyNameByMap[map]?.[type] ?? t.enemyName[type] ?? type;
+      lines.push(`<b>${t.cacheNew(t.cacheName[map] ?? kind, mapName, trace)}</b>`);
+    }
   }
   for (const id of o.weeklyDone ?? [])
     lines.push(`<b>${t.weeklyDone(t.weeklyName[id]?.[0] ?? id)}</b>`);

@@ -1,5 +1,6 @@
 import type { MatchSummary } from '@horizon/sim/protocol';
 import { SAVE_VERSION, checksum, migrate } from './migrate';
+import { addAlbum, type AlbumEntry, type FoundItem } from './finds';
 import { awardStars, kidSticker, unlockThreat } from './ladder';
 import {
   addBestiary,
@@ -75,6 +76,8 @@ export interface Progress {
   kidStickers: Record<string, number>;
   /** P-09: зіграні дні (не згоряють) і тижневі контракти. */
   contracts: Contracts;
+  /** 2-12: альбом карти — біти знайдених знахідок і відчинених схованок. */
+  album: Record<string, AlbumEntry>;
 }
 
 export interface BestiaryEntry {
@@ -131,6 +134,8 @@ export interface MatchOutcome {
   weekSealed: boolean;
   /** Позначка зіграних днів, якої щойно досягли, або 0. */
   dayMark: number;
+  /** Нові картки альбому: «карта/find|cache/номер» (2-12). */
+  newFinds: string[];
 }
 
 /** Контекст матчу, якого немає в підсумку. */
@@ -145,6 +150,8 @@ export interface MatchContext {
   custom?: boolean;
   /** Хто з гравців (за індексом) — людина; немає — усі люди. */
   humans?: boolean[];
+  /** Знахідки й схованки цього матчу (2-12). */
+  found?: FoundItem[];
 }
 
 export const SKINS = [
@@ -272,6 +279,7 @@ export function emptyProgress(): Progress {
     mastery: {},
     kidStickers: {},
     contracts: { daysPlayed: 0, lastDay: -1, streakLegacy: 0, week: -1, list: [], seals: [] },
+    album: {},
   };
 }
 
@@ -338,6 +346,7 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
   // Зіграні дні й контракти тижня (P-09): видача нового тижня — до поступу.
   const dayMark = playDay(p, ctx.day);
   issueWeek(p, ctx.day, fighters(s, ctx));
+  const album = addAlbum(p, s.map, ctx.found ?? []);
   const bestiaryUps = addBestiary(p, s);
 
   let contractDone = false;
@@ -364,6 +373,7 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
     tiers: bestiaryUps.map((k) => Number(k.split('/')[2])),
     stars: newStars.length,
     firstThreat: threatOpened > 1,
+    finds: album.fresh,
   });
   const crew = addCrewXp(p, crewXp);
   return {
@@ -382,6 +392,7 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
     weeklyDone: weekly.done,
     weekSealed: weekly.all,
     dayMark,
+    newFinds: album.keys,
   };
 }
 
@@ -484,8 +495,17 @@ function normalize(doc: Doc): Progress {
     mastery: counts(doc.mastery),
     kidStickers: counts(doc.kidStickers),
     contracts: normContracts(doc.contracts, e.contracts),
+    album: normAlbum(doc.album),
   } as Progress;
   return withRetro(out);
+}
+
+function normAlbum(v: unknown): Record<string, AlbumEntry> {
+  const out: Record<string, AlbumEntry> = {};
+  if (!isDoc(v)) return out;
+  for (const [k, e] of Object.entries(v))
+    if (isDoc(e)) out[k] = { finds: num(e.finds, 0) & 0x1ff, caches: num(e.caches, 0) & 7 };
+  return out;
 }
 
 /** Запис із версії 1: досвід екіпажу за вже зіграні матчі (2-07), рівно один раз. */

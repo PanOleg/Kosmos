@@ -80,6 +80,8 @@ import { BotSource, PhoneSource, type SourceContext } from './input/sources';
 import { setShadows } from './render/shadows';
 import { MAP_VOICE, dispatchMatchEvents, type MatchEventDeps } from './match/events';
 import { stepMirrorTicks } from './match/mirrorStep';
+import { FindRun } from './meta/finds';
+import { FindRenderer } from './render/finds';
 import { ErrorGate } from './frameGuard';
 import { keepScreenAwake } from './wake';
 import { AudioHint, needsAudioHint } from './ui/audioHint';
@@ -519,6 +521,9 @@ interface Match {
   enemyR: EnemyRenderer;
   bulletR: ProjectileRenderer;
   pickupR: PickupRenderer;
+  /** Знахідки й схованки (2-12): план від сіду матчу й їхній показ. */
+  finds: FindRun;
+  findR: FindRenderer;
   fx: FxDirector;
   abilityR: AbilityRenderer;
   rocketR: RocketRenderer;
@@ -630,6 +635,14 @@ function launch(
     enemyR,
     bulletR: new ProjectileRenderer(scene, game.state.projectiles.length),
     pickupR: new PickupRenderer(scene, game.state.pickups.length, game.config.map.id),
+    // Сід плану — стан генератора до першого кроку: той самий на хості й на другому екрані.
+    finds: new FindRun(
+      game.config.map.id,
+      game.state.rng.s,
+      game.config.waves,
+      progress.album[game.config.map.id] ?? { finds: 0, caches: 0 },
+    ),
+    findR: new FindRenderer(scene, game.config.map.id),
     fx,
     rocketR: new RocketRenderer(scene, game.state.rockets.length),
     hiddenR: new HiddenEnemyMarkers(scene, game.state.enemies.length, game.config.map.obstacles),
@@ -653,6 +666,7 @@ function launch(
   if (DEBUG) {
     (window as unknown as { game: Game }).game = game;
     (window as unknown as { hiddenR: HiddenEnemyMarkers }).hiddenR = match.hiddenR;
+    (window as unknown as { finds: FindRun }).finds = match.finds;
     // window.spawn('kamikaze', 3) — будь-який ворог біля випадкового люка/шлюзу.
     (window as unknown as { spawn: (t: EnemyType, n?: number) => void }).spawn = (t, n = 1) => {
       const pts = ['wasp', 'kamikaze', 'sniper', 'swarm'].includes(t)
@@ -721,6 +735,7 @@ function endMatch(): void {
   match.enemyR.dispose();
   match.bulletR.dispose();
   match.pickupR.dispose();
+  match.findR.dispose();
   match.rocketR.dispose();
   match.propR.dispose();
   match.bossR.dispose();
@@ -1162,6 +1177,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
       custom: !threat && !!m.settings.custom,
       // Клас бота зірок не дає (R201): хто керував слотом наприкінці матчу.
       humans: m.slots.map((s) => s.kind !== 'bot' && !lobby.botControlled(s)),
+      found: m.finds.found,
     });
     if (!mirror) {
       saveProgressNow();
@@ -1217,6 +1233,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
   m.bulletR.update(g.state.projectiles, alpha, m.classes);
   m.pickupR.update(g.state.pickups, alpha, time);
   m.pickupR.updateCapsule(g.state.capsule, time);
+  updateFinds(m, dt, time);
   m.fx.update(g, dt);
   m.abilityR.update(g, dt, time);
   m.rocketR.update(g.state.rockets, time);
@@ -1243,6 +1260,22 @@ function frameMatch(m: Match, now: number, dt: number): void {
  */
 function stepMirror(m: Match, mc: MirrorClient, dt: number): void {
   acc = stepMirrorTicks(m, mc, dt, acc, () => handleMatchEvents(m));
+}
+
+/** Знахідки й схованки (2-12): лише шар екрана, симуляції не чіпають. */
+function updateFinds(m: Match, dt: number, time: number): void {
+  const g = m.game;
+  if (g.state.phase !== 'playing') return;
+  const view = { wave: g.state.wave, players: g.state.players };
+  for (const f of m.finds.update(view, dt)) {
+    sfx.findTaken();
+    const map = g.config.map.id;
+    const name = f.kind === 'find' ? t.findName[map]?.[f.index] : t.cacheName[map];
+    m.hud.announce(f.kind === 'find' ? t.findTaken : t.cacheOpened, name ?? '', 2);
+  }
+  const near = m.findR.update(m.finds, view, time);
+  if (m.findR.chimeDue(near.near, time))
+    sfx.findChime(near.near, Math.max(-1, Math.min(1, near.x / 30)));
 }
 
 function debugLine(): string {

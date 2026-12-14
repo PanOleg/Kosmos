@@ -452,6 +452,18 @@ export class Sfx {
     window.setTimeout(() => this.tone('square', 990, 990, 0.14, 0.12), 110);
   }
 
+  /** Знахідка поруч (2-12): тихий дзвіночок; гучність — від близькості 0..1. */
+  findChime(near: number, pan: number): void {
+    this.tone('sine', 2093, 2093, 0.25, 0.03 + 0.06 * near, pan);
+  }
+
+  /** Знахідку взято чи схованку відчинено: три світлі ноти. */
+  findTaken(): void {
+    [1319, 1568, 2093].forEach((f, i) =>
+      window.setTimeout(() => this.tone('triangle', f, f, 0.18, 0.14), i * 90),
+    );
+  }
+
   pickup(pan: number, combo: number): void {
     const f = 880 * Math.pow(2, Math.min(combo, 12) / 12);
     this.tone('triangle', f, f * 1.5, 0.09, 0.15, pan);

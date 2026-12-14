@@ -9,8 +9,8 @@ const sample = (name: string) =>
   JSON.parse(readFileSync(resolve(__dirname, 'saves', name), 'utf8')) as Record<string, unknown>;
 
 describe('розділи збереження версії 2 гри', () => {
-  test('кожен розділ — окрема міграція: 2→3 загроза, 3→4 екіпаж, 4→5 бестіарій, 5→6 майстерність, 6→7 контракти', () => {
-    expect(SAVE_VERSION).toBe(7);
+  test('кожен розділ — окрема міграція: 2→3 загроза, 3→4 екіпаж, 4→5 бестіарій, 5→6 майстерність, 6→7 контракти, 7→8 альбом', () => {
+    expect(SAVE_VERSION).toBe(8);
     const v2 = sample('v2.json');
     const v3 = MIGRATIONS[2]!(v2);
     expect(v3.v).toBe(3);
@@ -33,6 +33,9 @@ describe('розділи збереження версії 2 гри', () => {
     expect(c.seals).toEqual([]);
     // Старий щоденний контракт лишається поряд із тижневими.
     expect(v7.contractDay).toBe(20425);
+    const v8 = MIGRATIONS[7]!(v7);
+    expect(v8.v).toBe(8);
+    expect(v8.album).toEqual({});
   });
 
   test('зразки версій 1 і 2 доходять до поточної без втрат', () => {

@@ -5,6 +5,7 @@
  * нагороди — лише вигляд і записи.
  */
 import type { MatchSummary } from '@horizon/sim/protocol';
+import { FINDS } from './finds';
 import type { BestiaryEntry, MatchContext, Progress } from './progress';
 
 export const CREW = {
@@ -94,6 +95,8 @@ export interface XpExtras {
   tiers?: number[];
   stars?: number;
   firstThreat?: boolean;
+  /** Нові знахідки й схованки (2-12). */
+  finds?: number;
 }
 
 /** Досвід за матч (R188, R191, R192): пресет не важить; стеля за матч. */
@@ -110,6 +113,7 @@ export function matchXp(s: MatchSummary, ctx: MatchContext, e: XpExtras): number
   for (const tier of e.tiers ?? []) xp += x.bestiaryTier[tier - 1] ?? 0;
   xp += x.star * (e.stars ?? 0);
   if (e.firstThreat) xp += x.firstThreat;
+  xp += FINDS.xpNew * (e.finds ?? 0);
   const left = s.players.reduce((n, q) => n + (q.partsLeft ?? 0), 0);
   xp += Math.min(x.leftoverMax, Math.floor(left / x.leftoverPer));
   return Math.min(x.cap, xp);

@@ -1,5 +1,6 @@
 import { MASTERY, starCount } from '../meta/ladder';
 import type { Progress } from '../meta/progress';
+import { FINDS, albumCount } from '../meta/finds';
 import {
   BESTIARY,
   CREW_REWARDS,
@@ -38,6 +39,9 @@ const css = `
 .station .bst { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: calc(3 * var(--u)) calc(8 * var(--u)); font-size: calc(12 * var(--u)); }
 .station .bst b { font-weight: 400; opacity: .55; text-align: center; }
 .station .bst span { opacity: .75; }
+.station .alb { display: grid; grid-template-columns: auto 1fr; gap: calc(3 * var(--u)) calc(8 * var(--u)); font-size: calc(12 * var(--u)); }
+.station .alb i { font-style: normal; opacity: .4; }
+.station .alb i.t3 { opacity: 1; color: #e4f6ff; }
 .station .bst i { font-style: normal; text-align: center; opacity: .35; }
 .station .bst i.t1 { opacity: .7; } .station .bst i.t2 { opacity: 1; color: #9fd0ff; } .station .bst i.t3 { opacity: 1; color: #ffcc55; }
 .station .mst { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: calc(2 * var(--u)) calc(8 * var(--u)); font-size: calc(13 * var(--u)); }
@@ -134,10 +138,30 @@ function bestiaryBlock(p: Progress): string {
   return `<div><h3>${t.bestiaryOf(tiers, all)}</h3><div class="bst"><span></span>${head}${rows}</div></div>`;
 }
 
+/** Альбом карт (2-12): знайдене кольорове, решта — силуети. */
+function albumBlock(p: Progress): string {
+  let total = 0;
+  const rows = Object.keys(FINDS.points)
+    .map((map) => {
+      const e = p.album[map] ?? { finds: 0, caches: 0 };
+      const c = albumCount(p, map);
+      total += c.finds + c.caches;
+      const items = (t.findName[map] ?? [])
+        .map((name, i) =>
+          e.finds & (1 << i) ? `<i class="t3" title="${name}">●</i>` : `<i title="?">○</i>`,
+        )
+        .join('');
+      return `<span>${t.mapName[map] ?? map}</span><span>${items} · ${t.albumCaches(c.caches)}</span>`;
+    })
+    .join('');
+  const all = Object.keys(FINDS.points).length * 12;
+  return `<div><h3>${t.albumOf(total, all)}</h3><div class="alb">${rows}</div></div>`;
+}
+
 /** Уся сторінка «Станції» з профілю. */
 export function stationHtml(p: Progress): string {
   return `<div class="box"><h2>${t.stationTitle}</h2><div class="cols">
-    ${crewBlock(p)}${weeklyBlock(p)}${bestiaryBlock(p)}
+    ${crewBlock(p)}${weeklyBlock(p)}${bestiaryBlock(p)}${albumBlock(p)}
     <div><h3>${t.masteryOf(starCount(p), MASTERY.total)}</h3>${masteryGrid(p)}</div>
   </div><div class="foot">${t.stationClose}</div></div>`;
 }
