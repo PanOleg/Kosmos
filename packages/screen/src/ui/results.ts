@@ -13,7 +13,7 @@ export interface ResultsView {
 
 const css = `
 .res { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: calc(22 * var(--u)); padding: calc(24 * var(--u)); background: radial-gradient(ellipse at 50% 30%, rgba(20,24,36,.88), rgba(4,5,9,.94));
+  justify-content: safe center; overflow-y: auto; gap: calc(14 * var(--u)); padding: calc(24 * var(--u)); background: radial-gradient(ellipse at 50% 30%, rgba(20,24,36,.88), rgba(4,5,9,.94));
   color: #e8ecf4; font-family: 'Inter', system-ui, sans-serif; opacity: 0; transition: opacity .6s; }
 .res.on { opacity: 1; }
 .res h1 { font-family: 'Exo 2', 'Inter', system-ui, sans-serif; margin: 0; font-size: calc(60 * var(--u)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--rc);
@@ -39,13 +39,22 @@ const css = `
   background: color-mix(in srgb, var(--c) 22%, transparent); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
 .res .team { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(30 * var(--u)); font-size: calc(15 * var(--u)); opacity: .8; letter-spacing: .04em; }
 .res .team b { font-size: calc(20 * var(--u)); color: #fff; margin-left: calc(6 * var(--u)); font-variant-numeric: tabular-nums; }
-.res .meta { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--u)); }
+/* Здобуте — рядами з переносом: після першого матчу рядків буває з десяток, стовпцем вони не влазять. */
+.res .meta { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: calc(1100 * var(--u)); gap: calc(6 * var(--u)) calc(8 * var(--u)); }
 .res .meta div { font-size: calc(16 * var(--u)); padding: calc(6 * var(--u)) calc(14 * var(--u)); border-radius: calc(99 * var(--u)); background: rgba(255,170,34,.14);
   border: 1px solid rgba(255,170,34,.45); }
 .res .meta b { color: #ffcf6a; }
 .res .next { font-size: calc(16 * var(--u)); opacity: .9; max-width: calc(760 * var(--u)); text-align: center; }
 .res .next b { color: #7dffb0; margin-right: calc(4 * var(--u)); }
 .res .foot { font-size: calc(15 * var(--u)); opacity: .65; letter-spacing: .04em; }
+.res.tight { gap: calc(9 * var(--u)); padding: calc(14 * var(--u)); }
+.res.tight h1 { font-size: calc(46 * var(--u)); }
+.res.tight .big { margin: calc(4 * var(--u)) 0; }
+.res.tight .big b { font-size: calc(34 * var(--u)); }
+.res.tight .row { padding: calc(2 * var(--u)) 0; font-size: calc(14 * var(--u)); }
+.res.tight .card { padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(10 * var(--u)); }
+.res.tight .aw { margin-top: calc(6 * var(--u)); }
+.res.tight .meta div { font-size: calc(14 * var(--u)); padding: calc(4 * var(--u)) calc(12 * var(--u)); }
 `;
 let styleInstalled = false;
 
@@ -68,13 +77,19 @@ function card(p: PlayerSummary, i: number): string {
     <div class="aw">${aw}</div></div>`;
 }
 
-function metaBlock(o: MatchOutcome | undefined, mapId: string): string {
+export function metaBlock(o: MatchOutcome | undefined, mapId: string): string {
   if (!o) return '';
   const lines: string[] = [];
-  for (const id of o.newAchievements) {
-    const [name] = t.achievement[id] ?? [id];
-    lines.push(`${t.newAchievement}: <b>${name}</b>`);
-  }
+  // Однорідне здобуте — одним рядком через «·»: «Нове досягнення: …» п'ять разів поспіль
+  // не влазить на екран ноутбука й нічого не додає.
+  const group = (one: string, many: string, names: string[]) => {
+    if (names.length) lines.push(`${names.length > 1 ? many : one}: <b>${names.join(' · ')}</b>`);
+  };
+  group(
+    t.newAchievement,
+    t.newAchievements,
+    o.newAchievements.map((id) => (t.achievement[id] ?? [id])[0]!),
+  );
   const recName: Record<string, string> = {
     bestWave: t.recBestWave,
     fastestWin: t.recFastest,
@@ -84,8 +99,10 @@ function metaBlock(o: MatchOutcome | undefined, mapId: string): string {
   for (const r of o.newRecords) lines.push(`${t.newRecord}: <b>${recName[r] ?? r}</b>`);
   if (o.contractDone) lines.push(`<b>${t.contractCompleted}</b>`);
   if (o.crewXp) lines.push(t.crewXpGained(o.crewXp));
-  for (const l of o.levelUps ?? []) lines.push(`<b>${t.crewLevelUp(l)}</b>`);
-  for (const r of o.rewards ?? []) lines.push(`${t.crewReward}: <b>${r}</b>`);
+  // Кілька рівнів за матч — один рядок з останнім: «2», «3», «4», «5» підряд нічого не додають.
+  const lastLevel = o.levelUps?.at(-1);
+  if (lastLevel !== undefined) lines.push(`<b>${t.crewLevelUp(lastLevel)}</b>`);
+  group(t.crewReward, t.crewRewards, o.rewards ?? []);
   for (const k of o.bestiaryUps ?? []) {
     const [map = '', type = '', tier = '1'] = k.split('/');
     const name = t.enemyNameByMap[map]?.[type] ?? t.enemyName[type] ?? type;
@@ -109,12 +126,21 @@ function metaBlock(o: MatchOutcome | undefined, mapId: string): string {
   if (o.boardPlace > 0) lines.push(`<b>${t.boardPlace(o.boardPlace)}</b>`);
   if (o.threatOpened > 0)
     lines.push(`<b>${t.threatOpened(o.threatOpened, t.mapName[mapId] ?? mapId)}</b>`);
+  // Кілька зірок одного класу на одній карті — лише найвища.
+  const best = new Map<string, number>();
   for (const k of o.newStars ?? []) {
     const [cls = '', map = '', star = '1'] = k.split('/');
-    lines.push(
-      `${t.newStar}: <b>${t.starName(t.className[cls] ?? cls, t.mapName[map] ?? map, Number(star))}</b>`,
-    );
+    const key = `${cls}/${map}`;
+    best.set(key, Math.max(best.get(key) ?? 0, Number(star)));
   }
+  group(
+    t.newStar,
+    t.newStars,
+    [...best].map(([key, star]) => {
+      const [cls = '', map = ''] = key.split('/');
+      return t.starName(t.className[cls] ?? cls, t.mapName[map] ?? map, star);
+    }),
+  );
   if (o.newSticker) lines.push(`<b>${t.newSticker(t.mapName[o.newSticker] ?? o.newSticker)}</b>`);
   return lines.length
     ? `<div class="meta">${lines.map((l) => `<div>${l}</div>`).join('')}</div>`
@@ -152,6 +178,8 @@ export function showResults(
     ${hint ? `<div class="next"><b>${t.hintLabel}:</b> ${hint}</div>` : ''}
     <div class="foot"></div>`;
   document.body.appendChild(el);
+  // Не влізло (низький ноутбук, перший матч із купою здобутого) — щільніший варіант.
+  if (el.scrollHeight > el.clientHeight) el.classList.add('tight');
   const foot = el.querySelector<HTMLElement>('.foot')!;
   // Цифри «набігають» за ~1.2 с — підсумок читається як подія, а не таблиця.
   const nums = [...el.querySelectorAll<HTMLElement>('[data-n]')];

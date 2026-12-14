@@ -169,7 +169,7 @@ const css = `
 .pmark.down b { animation: pmarkdown .7s ease-in-out infinite; }
 @keyframes pmarkdown { 50% { transform: scale(1.22); background: rgba(150,16,24,.9); box-shadow: 0 0 20u #ff3a2a; } }
 .pause { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; align-items: center; justify-content: center;
-  background: rgba(6, 9, 18, .62); backdrop-filter: blur(3px); text-align: center; }
+  background: rgba(6, 9, 18, .84); backdrop-filter: blur(6px); text-align: center; }
 .pause.on { display: flex; }
 .pause .pt { font-size: 64u; font-weight: 800; letter-spacing: .2em; }
 .pause .ps { font-size: 22u; opacity: .85; margin-top: 10u; letter-spacing: .06em; }
@@ -477,7 +477,7 @@ export class Hud {
               const nm = names[r.type] ?? t.enemyName[r.type] ?? r.type;
               return r.type === 'foreman' || r.type === 'core'
                 ? `<b>${nm}</b>`
-                : `${nm} ×${r.count}`;
+                : `${nm}\u00a0×${r.count}`; // «×9» не відривається від назви на новий рядок
             })
             .join(' · ');
         }

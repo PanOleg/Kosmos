@@ -16,7 +16,7 @@ export function subtitleText(id: string): string | null {
 const CSS = `
 .subs { position: fixed; left: 50%; bottom: calc(110 * var(--u, 1px)); transform: translateX(-50%);
   max-width: 70vw; padding: calc(8 * var(--u, 1px)) calc(18 * var(--u, 1px)); border-radius: calc(10 * var(--u, 1px));
-  background: rgba(0, 0, 0, .72); color: #fff; font-weight: 700; text-align: center;
+  background: rgba(0, 0, 0, .72); color: #fff; font-family: 'Inter', system-ui, sans-serif; font-weight: 700; text-align: center;
   font-size: calc(24 * var(--u, 1px)); line-height: 1.3; pointer-events: none; z-index: 30;
   opacity: 0; transition: opacity .2s; }
 .subs.on { opacity: 1; }

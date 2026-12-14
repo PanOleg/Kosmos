@@ -59,8 +59,9 @@ const css = `
 /* Поля з боків — щоб рядок не заходив під круглі кнопки «?» і діагностики в куті (40u кожна, help.ts і diagView.ts: разом 106u від краю). */
 .lobby .langbtn { position: absolute; left: calc(18 * var(--u)); bottom: calc(16 * var(--u)); height: calc(40 * var(--u)); min-width: calc(40 * var(--u)); padding: 0 calc(10 * var(--u)); border-radius: calc(20 * var(--u));
   border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font: 800 calc(14 * var(--u)) 'Inter', system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
-.lobby .hint { position: absolute; bottom: calc(18 * var(--u)); left: 0; right: 0; padding: 0 calc(124 * var(--u)); text-align: center; opacity: .55; font-size: calc(13 * var(--u));
-  line-height: 1.5; }
+/* Рядок клавіш скорочено до трьох (аналіз UX, T-01); решта — у довідці «Як грати» (H).
+   У лівій колонці під адресами: не налазить ні на налаштування, ні на підказку звуку внизу. */
+.lobby .keys { opacity: .6; font-size: calc(13 * var(--u)); white-space: nowrap; }
 .lobby .settings { margin-top: calc(18 * var(--u)); width: calc(474 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(10,12,18,.7);
   display: flex; flex-direction: column; gap: calc(10 * var(--u)); font-size: calc(14 * var(--u)); }
 .lobby .settings .row { display: flex; align-items: center; gap: calc(8 * var(--u)); }
@@ -79,8 +80,11 @@ const css = `
 .lobby .settings input[type=range] { flex: 1; accent-color: #ffaa22; }
 .lobby .settings .adv { display: none; flex-direction: column; gap: calc(6 * var(--u)); }
 .lobby .settings.open .adv { display: flex; }
-.lobby .crew { min-width: calc(220 * var(--u)); width: calc(300 * var(--u)); max-height: 92vh; overflow: hidden; padding: calc(12 * var(--u)) calc(16 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(10,12,18,.7); display: flex;
+/* Колонка закінчується над кутовими кнопками «≡» і «?» (56u від низу); не влізло — стискається
+   лише список досягнень (своя прокрутка), а контракт, рекорди, майстерність і кнопки профілю видно завжди. */
+.lobby .crew { min-width: calc(220 * var(--u)); width: calc(300 * var(--u)); max-height: calc(100vh - 140 * var(--u)); overflow: hidden; padding: calc(12 * var(--u)) calc(16 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(10,12,18,.7); display: flex;
   flex-direction: column; gap: calc(12 * var(--u)); font-size: calc(14 * var(--u)); }
+.lobby .crew > * { flex-shrink: 0; }
 .lobby .crew h3 { margin: 0; font-size: calc(13 * var(--u)); letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
 .lobby .crew .ct { padding: calc(10 * var(--u)) calc(12 * var(--u)); border-radius: calc(10 * var(--u)); background: rgba(255,170,34,.1); border: 1px solid rgba(255,170,34,.35); }
 .lobby .crew .ct.done { background: rgba(125,255,176,.1); border-color: rgba(125,255,176,.45); }
@@ -93,7 +97,8 @@ const css = `
 .lobby .crew .note { font-size: calc(12 * var(--u)); padding: calc(8 * var(--u)) calc(10 * var(--u)); border-radius: calc(8 * var(--u)); background: rgba(255,90,60,.14); border: 1px solid rgba(255,120,90,.45); }
 .lobby .crew .prof { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); margin-top: auto; }
 .lobby .crew .prof button { font-size: calc(11 * var(--u)); padding: calc(4 * var(--u)) calc(8 * var(--u)); border-radius: calc(8 * var(--u)); border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; cursor: pointer; }
-.lobby .crew .ach { display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)); }
+.lobby .crew .ach { display: flex; flex-wrap: wrap; align-content: flex-start; gap: calc(5 * var(--u)); flex-shrink: 1; min-height: calc(48 * var(--u));
+  overflow-y: auto; scrollbar-width: thin; }
 .lobby .crew .ach i { font-style: normal; font-size: calc(10 * var(--u)); padding: calc(2 * var(--u)) calc(6 * var(--u)); border-radius: calc(99 * var(--u)); background: rgba(255,255,255,.06);
   opacity: .4; }
 .lobby .crew .mst { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: calc(2 * var(--u)) calc(6 * var(--u)); font-size: calc(11 * var(--u)); }
@@ -187,7 +192,7 @@ export class LobbyView {
     this.codeEl.className = 'code';
     this.urlEl.className = 'url';
     this.watchEl.className = 'watch';
-    join.append(this.qr, this.codeEl, this.urlEl, this.watchEl);
+    join.append(this.qr, this.codeEl, this.urlEl, this.watchEl, this.keysEl);
     const right = document.createElement('div');
     this.slotsEl.className = 'slots';
     this.startEl.className = 'start';
@@ -198,8 +203,6 @@ export class LobbyView {
     this.linkEl.addEventListener('click', () => this.onLinkCard());
     right.append(this.slotsEl, this.linkEl, this.settingsEl, this.startEl);
     this.renderSettings();
-    const hint = this.hintEl;
-    hint.className = 'hint';
     this.crewEl.className = 'crew';
     this.crewEl.addEventListener('click', (e) => this.onCrewClick(e));
     this.fileInput.addEventListener('change', () => {
@@ -213,15 +216,16 @@ export class LobbyView {
       const l = this.langEl.dataset.lang;
       if (isLang(l)) this.onLangPick(l);
     });
-    this.root.append(join, right, this.crewEl, hint, this.langEl);
+    this.keysEl.className = 'keys';
+    this.root.append(join, right, this.crewEl, this.langEl);
     document.body.appendChild(this.root);
     this.relabel();
     onLang(() => this.relabel());
   }
 
   private readonly titleEl = document.createElement('div');
-  private readonly hintEl = document.createElement('div');
   private readonly langEl = document.createElement('button');
+  private readonly keysEl = document.createElement('div');
   private roomError: string | null = null;
   /** Вибір мови в налаштуваннях (2-13). */
   onLangPick: (lang: Lang) => void = () => {};
@@ -230,7 +234,7 @@ export class LobbyView {
   private relabel(): void {
     this.titleEl.innerHTML = `<div class="title">${t.title}</div><div class="sub">${t.scanToJoin}</div>`;
     this.linkEl.textContent = t.linkBanner;
-    this.hintEl.replaceChildren(t.lobbyKeysHint, document.createElement('br'), t.gamepadKeysHint);
+    this.keysEl.textContent = t.lobbyKeys;
     const other = LANGS.find((l) => l !== lang())!;
     this.langEl.dataset.lang = other;
     this.langEl.lang = other;

@@ -15,8 +15,6 @@ export const en: Strings = {
   slotChoosing: 'choosing a class',
   waitingReady: 'Waiting for everyone to be ready',
   pressStart: 'Everyone is ready — press Enter to start',
-  gamepadKeysHint:
-    'Gamepad: any button — join · ←/→ — class · A or Start — start · Y — map · X — difficulty · B — leave · Back — how to play',
   helpTitle: 'How to play',
   helpButtonTitle: 'How to play (H)',
   helpClose: 'H or Esc — close',
@@ -64,12 +62,14 @@ export const en: Strings = {
   priceMax: 'max',
   waveName: (n: number) => `Wave ${n}`,
   bossTitle: { foreman: 'Foreman', core: 'Station Core' },
+  lobbyKeys: 'Space — join · Enter — start · H — all keys',
+  helpKeysTitle: 'Keyboard',
+  helpKeys:
+    'Space — join · Q/E — class · M — map · N/J/V — music/sounds/voice · F — full screen · H — how to play · T — station · C — phone connection · Enter — ready/start · B — add a bot · Backspace — leave · D — difficulty · −/= — waves. In a match: 1–5 — buy between waves, Esc — pause.',
   helpGamepadTitle: 'Gamepad',
   helpGamepad:
-    'Any button in the lobby — join. Left stick or D-pad — move, A — ability, B or right trigger — dash, Start — pause. Between waves X, Y, LB, LT, Back — weapon, armor, ability, healing, second wind.',
+    'Any button in the lobby — join. Left stick or D-pad — move, A — ability, B or right trigger — dash, Start — pause. Between waves X, Y, LB, LT, Back — weapon, armor, ability, healing, second wind. In the lobby: ←/→ — class, A or Start — start, Y — map, X — difficulty, B — leave, Back — how to play.',
   startingIn: (s: number) => `Starting in ${s}`,
-  lobbyKeysHint:
-    'Keyboard: Space — join · Q/E — class · M — map · N/J/V — music/sounds/voice · F — full screen · H — how to play · T — station · C — phone connection · Enter — ready/start · B — add a bot · Backspace — leave · D — difficulty · −/= — waves',
   difficulty: 'Difficulty',
   preset: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
   wavesLabel: 'Waves',
@@ -91,6 +91,7 @@ export const en: Strings = {
   threatPassed: (n: number) => `Threat level ${n} cleared`,
   threatOpened: (n: number, map: string) => `Threat level ${n} unlocked — ${map}`,
   newStar: 'New mastery star',
+  newStars: 'New mastery stars',
   masteryOf: (n: number, all: number) => `Mastery ${n}/${all}`,
   stationTitle: 'Station',
   stationOpen: 'Station',
@@ -149,6 +150,7 @@ export const en: Strings = {
   crewXpGained: (n: number) => `Crew experience +${n}`,
   crewLevelUp: (n: number) => `New crew level: ${n}`,
   crewReward: 'Reward',
+  crewRewards: 'Rewards',
   bestiaryUp: (name: string, map: string, tier: string) => `Bestiary: ${name} (${map}) — “${tier}”`,
   weeklyDone: (name: string) => `Weekly contract done: ${name}`,
   findName: {
@@ -509,6 +511,7 @@ export const en: Strings = {
   boardPlace: (n: number) => `Place ${n} on the “Endless” board`,
   achievementsOf: (n: number, total: number) => `Achievements ${n} / ${total}`,
   newAchievement: 'New achievement',
+  newAchievements: 'New achievements',
   newRecord: 'New record',
   contractCompleted: 'Daily contract done',
   achievement: {

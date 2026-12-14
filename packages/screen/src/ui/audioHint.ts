@@ -14,17 +14,20 @@ export class AudioHint {
     this.el.textContent = t.audioHint;
     onLang(() => (this.el.textContent = t.audioHint));
     Object.assign(this.el.style, {
+      // Внизу посередині, між кутовими картками гравців і під магазином: не закриває ні QR
+      // у лобі, ні магазину між хвилями. Розмір — у масштабі екрана (--u), як решта написів.
       position: 'fixed',
-      left: '14px',
-      top: '50%',
-      transform: 'translateY(-50%)',
-      maxWidth: '190px',
-      padding: '8px 12px',
-      borderRadius: '10px',
-      borderLeft: '3px solid #ffaa22',
-      background: 'rgba(8,10,16,.78)',
+      left: '50%',
+      bottom: 'calc(14 * var(--u, 1px))',
+      transform: 'translateX(-50%)',
+      maxWidth: 'calc(600 * var(--u, 1px))',
+      padding: 'calc(7 * var(--u, 1px)) calc(14 * var(--u, 1px))',
+      borderRadius: 'calc(10 * var(--u, 1px))',
+      border: '1px solid rgba(255,170,34,.6)',
+      background: 'rgba(8,10,16,.82)',
       color: '#e8ecf4',
-      font: "13px/1.4 'Inter', system-ui, sans-serif",
+      textAlign: 'center',
+      font: "calc(14 * var(--u, 1px))/1.4 'Inter', system-ui, sans-serif",
       pointerEvents: 'none',
       // Над лобі (8) і HUD (6), під довідкою й журналом (30).
       zIndex: '9',

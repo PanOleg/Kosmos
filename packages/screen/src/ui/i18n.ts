@@ -12,8 +12,6 @@ const uk = {
   slotChoosing: 'обирає клас',
   waitingReady: 'Чекаємо, поки всі будуть готові',
   pressStart: 'Усі готові — Enter, щоб почати',
-  gamepadKeysHint:
-    'Геймпад: будь-яка кнопка — приєднатися · ←/→ — клас · A або Start — старт · Y — карта · X — складність · B — вийти · Back — як грати',
   // Довідка «Як грати» (help.ts): заголовки й тексти блоків по порядку.
   helpTitle: 'Як грати',
   helpButtonTitle: 'Як грати (H)',
@@ -61,12 +59,14 @@ const uk = {
   waveName: (n: number) => `Хвиля ${n}`,
   /** Назва хвилі з головним чи міні-босом на Станції. */
   bossTitle: { foreman: 'Прораб', core: 'Ядро станції' } as Record<string, string>,
+  lobbyKeys: 'Пробіл — приєднатися · Enter — старт · H — усі клавіші',
+  helpKeysTitle: 'Клавіатура',
+  helpKeys:
+    "Пробіл — приєднатися · Q/E — клас · M — карта · N/J/V — музика/звуки/озвучка · F — повний екран · H — як грати · T — станція · C — зв'язок із телефонами · Enter — готовий/старт · B — додати бота · Backspace — вийти · D — складність · −/= — хвилі. У матчі: 1–5 — покупки між хвилями, Esc — пауза.",
   helpGamepadTitle: 'Геймпад',
   helpGamepad:
-    'Будь-яка кнопка в лобі — приєднатися. Лівий стік або хрестовина — рух, A — здібність, B чи правий курок — ривок, Start — пауза. Між хвилями X, Y, LB, LT, Back — зброя, броня, здібність, аптечка, запасне життя.',
+    'Будь-яка кнопка в лобі — приєднатися. Лівий стік або хрестовина — рух, A — здібність, B чи правий курок — ривок, Start — пауза. Між хвилями X, Y, LB, LT, Back — зброя, броня, здібність, аптечка, запасне життя. У лобі: ←/→ — клас, A або Start — старт, Y — карта, X — складність, B — вийти, Back — як грати.',
   startingIn: (s: number) => `Старт через ${s}`,
-  lobbyKeysHint:
-    "Клавіатура: Пробіл — приєднатися · Q/E — клас · M — карта · N/J/V — музика/звуки/озвучка · F — повний екран · H — як грати · T — станція · C — зв'язок із телефонами · Enter — готовий/старт · B — додати бота · Backspace — вийти · D — складність · −/= — хвилі",
   difficulty: 'Складність',
   preset: { easy: 'Легко', normal: 'Нормально', hard: 'Важко' } as Record<string, string>,
   wavesLabel: 'Хвиль',
@@ -88,6 +88,7 @@ const uk = {
   threatPassed: (n: number) => `Пройдено рівень загрози ${n}`,
   threatOpened: (n: number, map: string) => `Відкрито рівень загрози ${n} — ${map}`,
   newStar: 'Нова зірка майстерності',
+  newStars: 'Нові зірки майстерності',
   masteryOf: (n: number, all: number) => `Майстерність ${n}/${all}`,
   // Меню «Станція» (пункти 2-07, 2-08, 2-10).
   stationTitle: 'Станція',
@@ -156,6 +157,7 @@ const uk = {
   crewXpGained: (n: number) => `Досвід екіпажу +${n}`,
   crewLevelUp: (n: number) => `Новий рівень екіпажу: ${n}`,
   crewReward: 'Нагорода',
+  crewRewards: 'Нагороди',
   bestiaryUp: (name: string, map: string, tier: string) =>
     `Бестіарій: ${name} (${map}) — «${tier}»`,
   weeklyDone: (name: string) => `Контракт тижня виконано: ${name}`,
@@ -536,6 +538,7 @@ const uk = {
   boardPlace: (n: number) => `Місце ${n} у таблиці «Без кінця»`,
   achievementsOf: (n: number, total: number) => `Досягнення ${n} / ${total}`,
   newAchievement: 'Нове досягнення',
+  newAchievements: 'Нові досягнення',
   newRecord: 'Новий рекорд',
   contractCompleted: 'Контракт дня виконано',
   achievement: {

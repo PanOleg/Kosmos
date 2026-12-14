@@ -9,12 +9,13 @@ const css = `
 .help { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
   background: rgba(4,6,12,.82); backdrop-filter: blur(calc(6 * var(--u))); font-family: 'Inter', system-ui, sans-serif; color: #e8ecf4; }
 .help.on { display: flex; }
-.help .box { width: min(calc(980 * var(--u)), 92vw); max-height: 90vh; overflow: auto; background: rgba(14,18,30,.96);
+.help .box { width: min(calc(1200 * var(--u)), 96vw); max-height: 90vh; overflow: auto; background: rgba(14,18,30,.96);
   border: 1px solid rgba(255,255,255,.14); border-radius: calc(16 * var(--u)); padding: calc(26 * var(--u)) calc(32 * var(--u)); }
 .help h2 { margin: 0 0 calc(14 * var(--u)); font-size: calc(26 * var(--u)); letter-spacing: .04em; }
-.help .grid { display: grid; grid-template-columns: 1fr 1fr; gap: calc(14 * var(--u)) calc(34 * var(--u)); }
+/* Три стовпці: з клавіатурою блоків десять, у два стовпці вони не влазять у 720 рядків. */
+.help .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(14 * var(--u)) calc(28 * var(--u)); }
 .help h3 { margin: 0 0 calc(4 * var(--u)); font-size: calc(14 * var(--u)); letter-spacing: .12em; text-transform: uppercase; color: #ffcc40; }
-.help p { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.5; opacity: .92; }
+.help p { margin: 0; font-size: calc(14 * var(--u)); line-height: 1.45; opacity: .92; }
 .help .cls b { display: inline-block; min-width: calc(96 * var(--u)); }
 .help .foot button { font: inherit; color: #ffcc40; background: none; border: 1px solid rgba(255,204,64,.5); border-radius: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(10 * var(--u)); cursor: pointer; }
 .help .credits { display: none; }
@@ -23,8 +24,7 @@ const css = `
 .help .credits ul { margin: 0; padding-left: calc(18 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.5; opacity: .92; }
 .help .foot { margin-top: calc(16 * var(--u)); font-size: calc(13 * var(--u)); opacity: .55; text-align: center; }
 /* Кутові кнопки — в одиницях --u, як решта інтерфейсу. Поруч ліворуч стоїть така сама кнопка
-   діагностики (diagView.ts): її right = 18 + 40 + 8; рядок підказки лобі (lobby.ts, .hint) має
-   бічні поля 124u, тож під кнопки не заходить. Міняти всі три місця разом. */
+   діагностики (diagView.ts): її right = 18 + 40 + 8. Міняти обидва місця разом. */
 .helpbtn { position: fixed; right: calc(18 * var(--u)); bottom: calc(16 * var(--u)); z-index: 30; width: calc(40 * var(--u)); height: calc(40 * var(--u)); padding: 0; border-radius: 50%;
   border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font-size: calc(20 * var(--u)); font-weight: 800; cursor: pointer; }
 `;
@@ -55,6 +55,7 @@ ${block(controls!)}
 <div class="cls"><h3>${t.helpClassesTitle}</h3><p>${classes}</p></div>
 ${rest.map(block).join('\n')}
 ${block([t.helpGamepadTitle, t.helpGamepad])}
+${block([t.helpKeysTitle, t.helpKeys])}
 ${block(last)}
 </div>
 <div class="foot"><button class="again">${t.hostAgain}</button> · <button class="cred">${t.creditsButton}</button> · ${t.helpClose}</div>
