@@ -17,6 +17,7 @@ import {
   BUY_LIFE,
   parsePeerServer,
   peerQuery,
+  classSignSvg,
 } from '@horizon/sim/protocol';
 import { ControllerNet } from './net';
 import { LocalNet } from './localNet';
@@ -473,8 +474,8 @@ function run(room: string): void {
     if (c === classId) return;
     classId = c;
     setPlayerColor(c ? CLASS_COLOR[c] : null);
-    $('cls').textContent = c ? CLASS_META[c].name : '';
-    $('ability-icon').textContent = c ? CLASS_META[c].icon : '';
+    $('ability-icon').innerHTML = c ? classSignSvg(c) : '';
+    $('cls').innerHTML = c ? `${classSignSvg(c)} ${CLASS_META[c].name}` : '';
   };
 
   const applyPhase = (p: ScreenPhase) => {
@@ -611,7 +612,9 @@ function run(room: string): void {
         ability.classList.toggle('poor', !!rv && !rv.affordable);
         ability.classList.toggle('ready', !rv && m.ability >= 1 && hasAbility(m.classId));
         ability.classList.toggle('none', !rv && !hasAbility(m.classId));
-        $('ability-icon').textContent = rv ? '✚' : m.classId ? CLASS_META[m.classId].icon : '';
+        // Знак-форма класу (пункт 1.1-12); «підняти» — свій значок.
+        const icon = rv ? '✚' : m.classId ? classSignSvg(m.classId) : '';
+        if ($('ability-icon').innerHTML !== icon) $('ability-icon').innerHTML = icon;
         $('ability-label').textContent = rv
           ? rv.affordable
             ? `ПІДНЯТИ · ⚙${rv.cost}`

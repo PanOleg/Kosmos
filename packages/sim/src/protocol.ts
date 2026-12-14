@@ -344,3 +344,21 @@ export function peerQuery(s: PeerServer | null): string {
   const port = s.port === (s.secure ? 443 : 9000) && s.host !== 'localhost' ? '' : `:${s.port}`;
   return `&peer=${encodeURIComponent(`${s.host}${port}${s.path === '/' ? '' : s.path}`)}`;
 }
+
+/**
+ * Знаки-форми класів (пункт 1.1-12, D-013): колір класу не єдина ознака — пари кольорів
+ * для дальтоніків майже не розрізняються. Шеврон — Штурмовик, шестикутник — Інженер,
+ * хрест — Медик, блискавка — Технік, коло — Малюк. Сітка 24×24, заливка одним кольором.
+ */
+export const CLASS_SIGN: Record<ClassId, string> = {
+  assault: 'M12 3 L22 14 L17 19 L12 13.5 L7 19 L2 14 Z',
+  engineer: 'M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z',
+  medic: 'M9 2 H15 V9 H22 V15 H15 V22 H9 V15 H2 V9 H9 Z',
+  tech: 'M14.5 1 L4 14 H11 L9.5 23 L20 9.5 H13 Z',
+  kid: 'M12 3 A9 9 0 1 1 11.99 3 Z',
+};
+
+/** Знак як вбудований SVG: розмір і колір — від тексту довкола (`1em`, `currentColor`). */
+export function classSignSvg(c: ClassId): string {
+  return `<svg class="sign" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="${CLASS_SIGN[c]}"/></svg>`;
+}

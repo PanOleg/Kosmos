@@ -15,7 +15,7 @@ const css = `
   justify-content: center; gap: calc(22 * var(--u)); padding: calc(24 * var(--u)); background: radial-gradient(ellipse at 50% 30%, rgba(20,24,36,.88), rgba(4,5,9,.94));
   color: #e8ecf4; font-family: 'Inter', system-ui, sans-serif; opacity: 0; transition: opacity .6s; }
 .res.on { opacity: 1; }
-.res h1 { margin: 0; font-size: calc(60 * var(--u)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--rc);
+.res h1 { font-family: 'Exo 2', 'Inter', system-ui, sans-serif; margin: 0; font-size: calc(60 * var(--u)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--rc);
   text-shadow: 0 0 calc(34 * var(--u)) color-mix(in srgb, var(--rc) 45%, transparent); }
 .res .sub { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(26 * var(--u)); font-size: calc(18 * var(--u)); opacity: .8; letter-spacing: .05em; }
 .res .sub b { color: #fff; font-weight: 700; }

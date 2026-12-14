@@ -22,7 +22,7 @@ const css = `
   background: radial-gradient(ellipse at center, rgba(5,6,10,.35), rgba(5,6,10,.85)); color: #e8ecf4; font-family: 'Inter', system-ui, sans-serif;
   font-size: calc(16 * var(--u)); }
 .lobby .join { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)); }
-.lobby .title { font-size: calc(44 * var(--u)); font-weight: 800; letter-spacing: .22em; color: #ffaa22; text-shadow: 0 0 calc(30 * var(--u)) rgba(255,90,20,.5); }
+.lobby .title { font-family: 'Exo 2', 'Inter', system-ui, sans-serif; font-size: calc(44 * var(--u)); font-weight: 800; letter-spacing: .22em; color: #ffaa22; text-shadow: 0 0 calc(30 * var(--u)) rgba(255,90,20,.5); }
 .lobby .sub { opacity: .65; letter-spacing: .08em; margin-top: calc(-6 * var(--u)); }
 /* qrcode ставить полотну інлайновий розмір у px — перекриваємо, щоб QR ріс разом з екраном. */
 .lobby canvas { border-radius: calc(12 * var(--u)); background: #fff; padding: calc(10 * var(--u)); box-sizing: content-box;
