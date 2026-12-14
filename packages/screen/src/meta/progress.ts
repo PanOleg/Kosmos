@@ -1,5 +1,6 @@
 import type { MatchSummary } from '@horizon/sim/protocol';
 import { SAVE_VERSION, checksum, migrate } from './migrate';
+import { awardStars, kidSticker, unlockThreat } from './ladder';
 
 /**
  * Мета-прогрес екіпажу (DECISIONS.md, п. 48): рекорди, досягнення, щоденний контракт.
@@ -92,6 +93,12 @@ export interface MatchOutcome {
   streak: number;
   /** Місце в таблиці нескінченного режиму (1..5) або 0. */
   boardPlace: number;
+  /** Щойно відкритий рівень загрози на карті матчу або 0 (P-02). */
+  threatOpened: number;
+  /** Нові зірки майстерності: «клас/карта/зірка» (P-05). */
+  newStars: string[];
+  /** Карта нової наліпки Малюка або ''. */
+  newSticker: string;
 }
 
 /** Контекст матчу, якого немає в підсумку. */
@@ -100,6 +107,12 @@ export interface MatchContext {
   /** Номер хвилі Прораба (1-based); 0 — немає. */
   foremanWave: number;
   day: number;
+  /** Рівень загрози матчу (P-02); немає — 0. */
+  threat?: number;
+  /** Ручні повзунки складності: перемога рівнів не відкриває. */
+  custom?: boolean;
+  /** Хто з гравців (за індексом) — людина; немає — усі люди. */
+  humans?: boolean[];
 }
 
 export const SKINS = [
@@ -303,6 +316,9 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
     contractDone,
     streak: liveStreak(p, ctx.day),
     boardPlace,
+    threatOpened: unlockThreat(p, s, ctx),
+    newStars: awardStars(p, s, ctx),
+    newSticker: kidSticker(p, s, ctx),
   };
 }
 

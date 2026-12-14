@@ -160,6 +160,31 @@
       "void"
     ]
   },
+  "mastery": {
+    "_source": "packages/screen/src/meta/ladder.ts",
+    "classes": [
+      "assault",
+      "engineer",
+      "medic",
+      "tech"
+    ],
+    "maps": [
+      "station",
+      "desert",
+      "ice",
+      "forest"
+    ],
+    "total": 48,
+    "thirdStarThreat": 3
+  },
+  "threatUnlock": {
+    "_source": "packages/screen/src/meta/ladder.ts",
+    "presets": [
+      "normal",
+      "hard"
+    ],
+    "noUnlockModifier": "rich"
+  },
   "names": {
     "_source": "packages/screen/src/ui/i18n.ts",
     "classes": {

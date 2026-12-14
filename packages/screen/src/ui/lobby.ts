@@ -9,6 +9,7 @@ import {
   PRESETS,
   WAVES_RANGE,
   MODIFIERS,
+  THREAT_FRAMES,
   type MapId,
   type ModifierId,
   type PresetId,
@@ -18,6 +19,7 @@ import type { LobbyHost } from '../net/lobby';
 import { classColor, hexCss } from '../render/palette';
 import { t } from './i18n';
 import { ACHIEVEMENTS, contractOf, liveStreak, type Progress } from '../meta/progress';
+import { MASTERY, difficultyCycle, starCount } from '../meta/ladder';
 
 const IS_MAC =
   /Mac/i.test(globalThis.navigator?.platform ?? '') ||
@@ -65,6 +67,9 @@ const css = `
 .lobby .settings button[data-mod], .lobby .settings button[data-endless] { padding: calc(5 * var(--u)) calc(6 * var(--u)); font-size: calc(12 * var(--u)); white-space: nowrap; }
 .lobby .settings button { font: inherit; color: inherit; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
   border-radius: calc(8 * var(--u)); padding: calc(5 * var(--u)) calc(12 * var(--u)); cursor: pointer; }
+.lobby .settings button.copper { box-shadow: inset 0 0 0 2px #c87533; }
+.lobby .settings button.gold { box-shadow: inset 0 0 0 2px #ffd34d; }
+.lobby .settings button:disabled { opacity: .35; cursor: default; }
 .lobby .settings button.on { background: #ffaa22; color: #14100a; border-color: #ffaa22; font-weight: 700; }
 .lobby .settings .val { min-width: calc(44 * var(--u)); text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .lobby .settings input[type=range] { flex: 1; accent-color: #ffaa22; }
@@ -87,6 +92,11 @@ const css = `
 .lobby .crew .ach { display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)); }
 .lobby .crew .ach i { font-style: normal; font-size: calc(10 * var(--u)); padding: calc(2 * var(--u)) calc(6 * var(--u)); border-radius: calc(99 * var(--u)); background: rgba(255,255,255,.06);
   opacity: .4; }
+.lobby .crew .mst { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: calc(2 * var(--u)) calc(6 * var(--u)); font-size: calc(11 * var(--u)); }
+.lobby .crew .mst b { font-weight: 400; opacity: .55; text-align: center; }
+.lobby .crew .mst span { opacity: .65; }
+.lobby .crew .mst i { font-style: normal; text-align: center; opacity: .35; letter-spacing: -.05em; }
+.lobby .crew .mst i.on { opacity: 1; color: #ffcc55; }
 .lobby .crew .ach i.on { opacity: 1; background: rgba(255,170,34,.2); border: 1px solid rgba(255,170,34,.5); }
 /* Вузьке вікно (менше 1024): панелі «Екіпаж» бракує місця — лишається тільки контракт дня
    одним рядком угорі; рекорди й досягнення сховані. */
@@ -117,6 +127,7 @@ export function loadSettings(): SessionSettings {
           ? v.modifiers.filter((m) => MODIFIERS.includes(m))
           : [],
         endless: v.endless === true,
+        threat: typeof v.threat === 'number' && v.threat > 0 ? Math.floor(v.threat) : 0,
       };
     }
   } catch {
@@ -223,6 +234,8 @@ export class LobbyView {
   setProgress(p: Progress, day: number): void {
     this.lastProgress = { p, day };
     this.beaten = new Set(Object.keys(p.records.mapWins).filter((m) => p.records.mapWins[m]! > 0));
+    this.openThreat = { ...p.threat };
+    this.clampThreat();
     this.renderSettings();
     const c = contractOf(day);
     const done = p.contractDay === day;
@@ -258,6 +271,8 @@ export class LobbyView {
       }
       <h3>${t.achievementsOf(got, ACHIEVEMENTS.length)}</h3>
       <div class="ach">${chips}</div>
+      <h3>${t.masteryOf(starCount(p), MASTERY.total)}</h3>
+      ${masteryGrid(p)}
       <div class="prof"><button data-prof="export">${t.profileExport}</button><button data-prof="import">${t.profileImport}</button><button data-prof="erase">${t.profileErase}</button></div>`;
   }
 
@@ -358,12 +373,32 @@ export class LobbyView {
             : '';
   }
 
-  /** Клавіатура: D — наступний пресет, −/= — кількість хвиль. */
+  /** Клавіатура й геймпад: D або X — наступна складність (пресети, далі відкриті рівні загрози). */
   cyclePreset(): void {
-    const i = PRESET_ORDER.indexOf(this.settings.preset);
-    this.settings.preset = PRESET_ORDER[(i + 1) % PRESET_ORDER.length]!;
-    this.settings.custom = null;
+    const s = this.settings;
+    const d = difficultyCycle(
+      { preset: s.preset, threat: s.threat ?? 0 },
+      this.openThreat[s.map ?? 'station'] ?? 0,
+    );
+    s.preset = d.preset;
+    s.threat = d.threat;
+    s.custom = null;
     this.commit();
+  }
+
+  /** Найвищий відкритий рівень загрози на обраній карті (P-02). */
+  private openOn(): number {
+    return this.openThreat[this.settings.map ?? 'station'] ?? 0;
+  }
+
+  /** Обраний рівень не вищий за відкритий на цій карті. */
+  private clampThreat(): void {
+    const s = this.settings;
+    s.threat = Math.max(0, Math.min(s.threat ?? 0, this.openOn()));
+    if (s.threat > 0) {
+      s.preset = 'normal';
+      s.custom = null;
+    }
   }
 
   stepWaves(d: number): void {
@@ -417,6 +452,7 @@ export class LobbyView {
 
   /** Карти, на яких екіпаж уже здолав Ядро, — зірочка на кнопці. */
   private beaten = new Set<string>();
+  private openThreat: Record<string, number> = {};
 
   /** Наступна карта по колу (клавіша M). */
   cycleMap(): void {
@@ -438,8 +474,14 @@ export class LobbyView {
       this.onLogAbout();
     } else if (b.dataset.map) {
       this.settings.map = b.dataset.map as MapId;
+      this.clampThreat();
+      this.commit();
+    } else if (b.dataset.threat) {
+      this.settings.threat = (this.settings.threat ?? 0) + Number(b.dataset.threat);
+      this.clampThreat();
       this.commit();
     } else if (b.dataset.preset) {
+      if (this.settings.threat) return;
       this.settings.preset = b.dataset.preset as PresetId;
       this.settings.custom = null;
       this.commit();
@@ -477,19 +519,30 @@ export class LobbyView {
   private renderSettings(): void {
     const s = this.settings;
     const base = PRESETS[s.preset];
+    const threat = s.threat ?? 0;
+    const lock = threat > 0 ? ` disabled title="${t.threatLocksPreset}"` : '';
     const presets = PRESET_ORDER.map(
       (p) =>
-        `<button data-preset="${p}" class="${p === s.preset ? 'on' : ''}">${t.preset[p]}</button>`,
+        `<button data-preset="${p}" class="${p === s.preset && !threat ? 'on' : ''}"${lock}>${t.preset[p]}</button>`,
     ).join('');
+    const open = this.openOn();
+    const threatRow = open
+      ? `<div class="row"><span class="lbl">${t.threatLabel}</span><button data-threat="-1">−</button><span class="val">${threat || t.threatOff}</span><button data-threat="1">+</button><span style="opacity:.6;margin-left:auto">${threat ? t.threatLocksPreset : ''}</span></div>`
+      : '';
     const sliders = CUSTOM_MODS.map((k) => {
       const v = s.custom?.[k] ?? base[k];
       return `<div class="row"><span class="lbl">${t.modName[k]}</span><input type="range" min="${MOD_RANGE.min}" max="${MOD_RANGE.max}" step="0.05" value="${v}" data-mod="${k}"><span class="val">×${v.toFixed(2)}</span></div>`;
     }).join('');
-    const open = this.settingsEl.classList.contains('open');
-    const maps = MAP_ORDER.map(
-      (m) =>
-        `<button data-map="${m}" class="${m === (s.map ?? 'station') ? 'on' : ''}"${this.beaten.has(m) ? ` title="${t.mapBeaten}"` : ''}>${t.mapName[m]}${this.beaten.has(m) ? ' ★' : ''}</button>`,
-    ).join('');
+    const advOpen = this.settingsEl.classList.contains('open');
+    const maps = MAP_ORDER.map((m) => {
+      // Пройдений рівень загрози — на один нижчий за відкритий (R187); рамка — мідь і золото.
+      const passed = Math.max(0, (this.openThreat[m] ?? 0) - 1);
+      const frame =
+        passed >= THREAT_FRAMES.gold ? ' gold' : passed >= THREAT_FRAMES.copper ? ' copper' : '';
+      const title = passed ? t.threatPassed(passed) : this.beaten.has(m) ? t.mapBeaten : '';
+      const mark = passed ? ` ★${passed}` : this.beaten.has(m) ? ' ★' : '';
+      return `<button data-map="${m}" class="${m === (s.map ?? 'station') ? 'on' : ''}${frame}"${title ? ` title="${title}"` : ''}>${t.mapName[m]}${mark}</button>`;
+    }).join('');
     const active = new Set(s.modifiers ?? []);
     const mods =
       MODIFIERS.map(
@@ -514,13 +567,37 @@ export class LobbyView {
 <div class="row"><span class="lbl">${t.a11yLabel}</span>${a11y}</div>
 <div class="row"><span class="lbl">${t.logLabel}</span><button data-log="upload" class="${this.logUpload ? 'on' : ''}" aria-pressed="${this.logUpload}">${this.logUpload ? '' : '🔇 '}${t.logUpload}</button><button data-log="about">${t.logAbout}</button></div>
 <div class="row wrap"><span class="lbl">${t.modsLabel}</span><div class="grp">${mods}</div></div>
-<div class="row"><span class="lbl">${t.difficulty}</span>${presets}<span class="preset-note" style="opacity:.6;margin-left:auto">${s.custom ? t.customized : ''}</span></div>
+${threatRow}<div class="row"><span class="lbl">${t.difficulty}</span>${presets}<span class="preset-note" style="opacity:.6;margin-left:auto">${s.custom ? t.customized : ''}</span></div>
 <div class="row"><span class="lbl">${t.wavesLabel}</span><button data-waves="-1">−</button><span class="val">${s.waves}</span><button data-waves="1">+</button><button data-adv="1" style="margin-left:auto">${t.advanced}</button></div>
-<div class="adv">${sliders}<div class="row"><button data-reset="1">${t.resetCustom}</button></div></div>`;
-    this.settingsEl.classList.toggle('open', open);
+<div class="adv">${threat ? '' : sliders}<div class="row"><button data-reset="1">${t.resetCustom}</button></div></div>`;
+    this.settingsEl.classList.toggle('open', advOpen);
   }
 
   show(on: boolean): void {
     this.root.style.display = on ? 'flex' : 'none';
   }
+}
+
+/** Таблиця майстерності «клас × карта» (R200): по три зірки в клітинці; рядок наліпок Малюка. */
+function masteryGrid(p: Progress): string {
+  const star = (bits: number, i: number) => (bits & (1 << i) ? '★' : '☆');
+  const head = MASTERY.maps.map((m) => `<b>${(t.mapName[m] ?? m).slice(0, 3)}</b>`).join('');
+  const rows = MASTERY.classes
+    .map((c) => {
+      const cells = MASTERY.maps
+        .map((m) => {
+          const bits = p.mastery[`${c}/${m}`] ?? 0;
+          return `<i class="${bits ? 'on' : ''}">${star(bits, 0)}${star(bits, 1)}${star(bits, 2)}</i>`;
+        })
+        .join('');
+      return `<span>${t.className[c] ?? c}</span>${cells}`;
+    })
+    .join('');
+  const kid = MASTERY.maps
+    .map(
+      (m) =>
+        `<i class="${p.kidStickers[m] !== undefined ? 'on' : ''}">${p.kidStickers[m] !== undefined ? '●' : '○'}</i>`,
+    )
+    .join('');
+  return `<div class="mst"><span></span>${head}${rows}<span>${t.className.kid ?? 'kid'}</span>${kid}</div>`;
 }

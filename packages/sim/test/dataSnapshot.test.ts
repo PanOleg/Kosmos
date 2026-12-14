@@ -62,6 +62,14 @@ function snapshot() {
     abilities: src('classes.ts', cfg.ABILITIES),
     autoaim: src('classes.ts', cfg.AUTOAIM),
     difficulty: src('difficulty.ts', cfg.PRESETS),
+    threat: src('threat.ts', {
+      base: cfg.THREAT_BASE,
+      levels: cfg.THREAT_LEVELS,
+      beyond: cfg.THREAT_BEYOND,
+      hardLevel: cfg.THREAT_HARD_LEVEL,
+      frames: cfg.THREAT_FRAMES,
+      max: cfg.THREAT_MAX,
+    }),
     session: src('index.ts', {
       modifiers: cfg.MODIFIERS,
       customMods: cfg.CUSTOM_MODS,

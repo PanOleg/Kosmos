@@ -21,6 +21,7 @@ import {
  * У звичайному прогоні тестів пропускається — це хвилини. Запуск:
  *   pnpm measure                       — усі пресети, 1–4 бійці, 5 сідів
  *   MEASURE_SEEDS=10 pnpm measure      — більше сідів
+ *   MEASURE_THREAT=7 pnpm measure      — рівень загрози (пресет тоді не діє)
  *   MEASURE_MAP=desert pnpm measure    — інша карта
  *   MEASURE_MODS=rich pnpm measure     — модифікатори через кому
  * Звіт — docs/документи/дані/замір-ботів.md (або MEASURE_OUT).
@@ -28,6 +29,7 @@ import {
 const RUN = !!process.env.MEASURE;
 const SEEDS = Number(process.env.MEASURE_SEEDS) || 5;
 const MAP = (process.env.MEASURE_MAP || 'station') as MapId;
+const THREAT = Number(process.env.MEASURE_THREAT) || 0;
 const MODS = (process.env.MEASURE_MODS || '').split(',').filter(Boolean) as ModifierId[];
 const OUT =
   process.env.MEASURE_OUT || resolve(__dirname, '../../../docs/документи/дані/замір-ботів.md');
@@ -64,7 +66,14 @@ interface Run {
 }
 
 function play(preset: PresetId, team: ClassId[], seed: number): Run {
-  const config = buildConfig({ preset, custom: null, waves: 9, map: MAP, modifiers: MODS });
+  const config = buildConfig({
+    preset,
+    custom: null,
+    waves: 9,
+    map: MAP,
+    modifiers: MODS,
+    threat: THREAT,
+  });
   const g = createGame(
     config,
     seed,
@@ -119,7 +128,7 @@ test.skipIf(!RUN)('замір ботами', { timeout: 60 * 60 * 1000 }, () => 
 
 Згенеровано \`pnpm measure\` (packages/sim/test/measure.test.ts). Руками не правити.
 
-- Карта: ${MAP}; модифікатори: ${MODS.length ? MODS.join(', ') : 'немає'}; хвиль: 9; сідів на рядок: ${SEEDS}.
+- Карта: ${MAP}; рівень загрози: ${THREAT}; модифікатори: ${MODS.length ? MODS.join(', ') : 'немає'}; хвиль: 9; сідів на рядок: ${SEEDS}.
 - Склад: 1 — Штурмовик; 2 — + Медик; 3 — + Інженер; 4 — + Технік. Усі гравці — боти.
 - «Деталей до Ядра» — зібрано за матч на бійця до початку хвилі Ядра (лише матчі, що дійшли до Ядра).
 - «Перша покупка» — номер хвилі, після якої хтось уперше купив покращення.

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { ACHIEVEMENTS, CONTRACTS, SKINS } from '../src/meta/progress';
 import { t } from '../src/ui/i18n';
+import { MASTERY, THREAT_NO_UNLOCK_MOD, THREAT_UNLOCK_PRESETS } from '../src/meta/ladder';
 
 /**
  * Знімок мета-прогресу для документів (docs/документи/дані/мета.json): перелік досягнень,
@@ -30,6 +31,12 @@ function snapshot() {
       _source: 'packages/screen/src/meta/progress.ts',
       count: SKINS.length,
       list: [...SKINS],
+    },
+    mastery: { _source: 'packages/screen/src/meta/ladder.ts', ...MASTERY },
+    threatUnlock: {
+      _source: 'packages/screen/src/meta/ladder.ts',
+      presets: THREAT_UNLOCK_PRESETS,
+      noUnlockModifier: THREAT_NO_UNLOCK_MOD,
     },
     names: {
       _source: 'packages/screen/src/ui/i18n.ts',

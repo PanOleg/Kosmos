@@ -1,3 +1,5 @@
+import { THREAT_HARD_LEVEL, threatMods } from './threat';
+
 /** Множники над базовим конфігом; пресети з BALANCE.md + агресивність з DECISIONS.md. */
 export interface DifficultyMods {
   enemyCount: number;
@@ -31,15 +33,7 @@ export const PRESETS: Record<'easy' | 'normal' | 'hard', DifficultyMods> = {
   },
   // «Важко» — сходинка для четвірки, що вперше виграла «Нормально» (рішення автора, Q-013,
   // пункт 1.1-09): сьомий рівень драбини загрози замість стіни ×2.96.
-  hard: {
-    enemyCount: 1.1,
-    enemyHp: 1.15,
-    enemySpeed: 1,
-    enemyDamage: 1.1,
-    droneRate: 1.15,
-    aggression: 1.08,
-    swarmSize: 1,
-  },
+  hard: threatMods(THREAT_HARD_LEVEL),
 };
 
 /** Скільки дронів у одному рої за цієї складності. */

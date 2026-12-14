@@ -1,6 +1,7 @@
 import { PLAYER } from './balance';
 import { CLASSES, AUTOAIM } from './classes';
 import { PRESETS, type DifficultyMods } from './difficulty';
+import { THREAT_MAX, threatMods } from './threat';
 import { MAP, MAPS, type MapDef, type MapId } from './map';
 import { buildWaves, dronesOnly, type WaveDef } from './waves';
 
@@ -44,6 +45,8 @@ export interface GameConfig {
   /** Нескінченний режим і ввімкнені модифікатори — для підсумку й рекордів. */
   endless: boolean;
   modifiers: ModifierId[];
+  /** Рівень загрози матчу (P-02); 0 — пресет. */
+  threat?: number;
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
@@ -71,6 +74,8 @@ export interface SessionSettings {
   modifiers?: ModifierId[];
   /** Нескінченний режим: після Ядра хвилі тривають. */
   endless?: boolean;
+  /** Рівень загрози (P-02); 0 чи немає — пресет і повзунки, як раніше. */
+  threat?: number;
 }
 
 /** Повзунки розширених налаштувань; шкода ворогів іде за пресетом. */
@@ -91,9 +96,11 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** Конфіг матчу з налаштувань сесії; некоректні значення обрізаються до допустимих. */
 export function buildConfig(s: SessionSettings): GameConfig {
+  const threat = Math.round(clamp(Number(s.threat) || 0, 0, THREAT_MAX));
   const base = PRESETS[s.preset] ?? PRESETS.normal;
-  const mods: DifficultyMods = { ...base };
-  if (s.custom)
+  // На рівні загрози пресет закріплено, повзунки не діють (R179, D-010).
+  const mods: DifficultyMods = threat > 0 ? threatMods(threat) : { ...base };
+  if (s.custom && threat === 0)
     for (const k of CUSTOM_MODS) {
       const v = s.custom[k];
       if (typeof v === 'number' && Number.isFinite(v))
@@ -124,6 +131,7 @@ export function buildConfig(s: SessionSettings): GameConfig {
     rules,
     endless: !!s.endless,
     modifiers: MODIFIERS.filter((m) => active.has(m)),
+    threat,
   };
 }
 
@@ -135,3 +143,4 @@ export * from './map';
 export * from './waves';
 export * from './upgrades';
 export * from './revive';
+export * from './threat';

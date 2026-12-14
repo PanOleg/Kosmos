@@ -1261,10 +1261,15 @@ function frameMatch(m: Match, now: number, dt: number): void {
     const summary = matchSummary(g);
     const day = dayNumber(new Date());
     // Рекорди й досягнення пише лише головний екран: другий бачить той самий підсумок.
+    const threat = g.config.threat ?? 0;
     const outcome = recordMatch(mirror ? loadProgress(null) : progress, summary, {
       preset: m.settings.preset,
       foremanWave: g.config.waves.findIndex((w) => w.boss === 'foreman') + 1,
       day,
+      threat,
+      custom: !threat && !!m.settings.custom,
+      // Клас бота зірок не дає (R201): хто керував слотом наприкінці матчу.
+      humans: m.slots.map((s) => s.kind !== 'bot' && !lobby.botControlled(s)),
     });
     if (!mirror) {
       saveProgressNow();
@@ -1273,7 +1278,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
     const hint = nextHint(summary, m.settings.preset);
     m.results = showResults(
       summary,
-      t.preset[m.settings.preset] ?? '',
+      threat ? t.threatName(threat) : (t.preset[m.settings.preset] ?? ''),
       outcome,
       hint ? (t.nextHint[hint] ?? '') : '',
     );

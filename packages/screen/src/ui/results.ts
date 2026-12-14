@@ -67,7 +67,7 @@ function card(p: PlayerSummary, i: number): string {
     <div class="aw">${aw}</div></div>`;
 }
 
-function metaBlock(o: MatchOutcome | undefined): string {
+function metaBlock(o: MatchOutcome | undefined, mapId: string): string {
   if (!o) return '';
   const lines: string[] = [];
   for (const id of o.newAchievements) {
@@ -83,6 +83,15 @@ function metaBlock(o: MatchOutcome | undefined): string {
   for (const r of o.newRecords) lines.push(`${t.newRecord}: <b>${recName[r] ?? r}</b>`);
   if (o.contractDone) lines.push(`<b>${t.contractCompleted(o.streak)}</b>`);
   if (o.boardPlace > 0) lines.push(`<b>${t.boardPlace(o.boardPlace)}</b>`);
+  if (o.threatOpened > 0)
+    lines.push(`<b>${t.threatOpened(o.threatOpened, t.mapName[mapId] ?? mapId)}</b>`);
+  for (const k of o.newStars ?? []) {
+    const [cls = '', map = '', star = '1'] = k.split('/');
+    lines.push(
+      `${t.newStar}: <b>${t.starName(t.className[cls] ?? cls, t.mapName[map] ?? map, Number(star))}</b>`,
+    );
+  }
+  if (o.newSticker) lines.push(`<b>${t.newSticker(t.mapName[o.newSticker] ?? o.newSticker)}</b>`);
   return lines.length
     ? `<div class="meta">${lines.map((l) => `<div>${l}</div>`).join('')}</div>`
     : '';
@@ -115,7 +124,7 @@ export function showResults(
         ? `<div class="team"><span>${t.teamKills}<b data-n="${total((p) => p.kills)}">0</b></span><span>${t.teamParts}<b data-n="${total((p) => p.parts)}">0</b></span><span>${t.teamRevives}<b data-n="${total((p) => p.revives)}">0</b></span></div>`
         : ''
     }
-    ${metaBlock(outcome)}
+    ${metaBlock(outcome, sum.map)}
     ${hint ? `<div class="next"><b>${t.hintLabel}:</b> ${hint}</div>` : ''}
     <div class="foot"></div>`;
   document.body.appendChild(el);

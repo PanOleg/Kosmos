@@ -141,14 +141,139 @@
       "swarmSize": 0.7
     },
     "hard": {
-      "enemyCount": 1.1,
       "enemyHp": 1.15,
-      "enemySpeed": 1,
+      "aggression": 1.08,
+      "enemyCount": 1.1,
       "enemyDamage": 1.1,
       "droneRate": 1.15,
-      "aggression": 1.08,
-      "swarmSize": 1
+      "swarmSize": 1,
+      "enemySpeed": 1
     }
+  },
+  "threat": {
+    "_source": "packages/sim/src/config/threat.ts",
+    "base": {
+      "enemyHp": 1,
+      "aggression": 1,
+      "enemyCount": 1,
+      "enemyDamage": 1,
+      "droneRate": 1,
+      "swarmSize": 0.7,
+      "enemySpeed": 1
+    },
+    "levels": [
+      {
+        "enemyHp": 1.08,
+        "aggression": 1,
+        "enemyCount": 1,
+        "enemyDamage": 1,
+        "droneRate": 1,
+        "swarmSize": 0.7,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.08,
+        "aggression": 1.08,
+        "enemyCount": 1,
+        "enemyDamage": 1,
+        "droneRate": 1,
+        "swarmSize": 0.7,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.08,
+        "aggression": 1.08,
+        "enemyCount": 1.06,
+        "enemyDamage": 1,
+        "droneRate": 1,
+        "swarmSize": 0.7,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.08,
+        "aggression": 1.08,
+        "enemyCount": 1.06,
+        "enemyDamage": 1.1,
+        "droneRate": 1,
+        "swarmSize": 0.7,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.08,
+        "aggression": 1.08,
+        "enemyCount": 1.06,
+        "enemyDamage": 1.1,
+        "droneRate": 1.15,
+        "swarmSize": 1,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.15,
+        "aggression": 1.08,
+        "enemyCount": 1.06,
+        "enemyDamage": 1.1,
+        "droneRate": 1.15,
+        "swarmSize": 1,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.15,
+        "aggression": 1.08,
+        "enemyCount": 1.1,
+        "enemyDamage": 1.1,
+        "droneRate": 1.15,
+        "swarmSize": 1,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.15,
+        "aggression": 1.08,
+        "enemyCount": 1.1,
+        "enemyDamage": 1.18,
+        "droneRate": 1.15,
+        "swarmSize": 1,
+        "enemySpeed": 1
+      },
+      {
+        "enemyHp": 1.15,
+        "aggression": 1.08,
+        "enemyCount": 1.1,
+        "enemyDamage": 1.18,
+        "droneRate": 1.15,
+        "swarmSize": 1,
+        "enemySpeed": 1.05
+      },
+      {
+        "enemyHp": 1.15,
+        "aggression": 1.15,
+        "enemyCount": 1.1,
+        "enemyDamage": 1.18,
+        "droneRate": 1.15,
+        "swarmSize": 1,
+        "enemySpeed": 1.05
+      }
+    ],
+    "beyond": {
+      "perLevel": {
+        "enemyHp": 0.05,
+        "enemyCount": 0.025,
+        "enemyDamage": 0.03,
+        "aggression": 0.02,
+        "enemySpeed": 0.01
+      },
+      "caps": {
+        "enemyCount": 1.4,
+        "enemyDamage": 1.9,
+        "aggression": 1.5,
+        "enemySpeed": 1.1
+      }
+    },
+    "hardLevel": 7,
+    "frames": {
+      "copper": 5,
+      "gold": 10
+    },
+    "max": 99
   },
   "session": {
     "_source": "packages/sim/src/config/index.ts",
