@@ -319,8 +319,12 @@
         font-weight: 700;
         z-index: 2;
       }
+      /* Стискається, коли в ряду тісно (кнопка запасного життя на вузькому телефоні) — кнопки ні. */
       .top .hp {
-        flex: 0 0 34%;
+        /* Стискається першою: у сто разів охочіше за назву класу. */
+        flex: 1 100 34%;
+        max-width: 34%;
+        min-width: 40px;
         height: 10px;
         background: rgba(255, 255, 255, 0.2);
         border-radius: 6px;
@@ -336,6 +340,10 @@
       }
       .top .sp {
         flex: 1;
+      }
+      .top .pts {
+        flex: none;
+        white-space: nowrap;
       }
       .top .sep {
         opacity: 0.4;
@@ -750,13 +758,37 @@
         min-width: 48px;
         min-height: 48px;
       }
+      .top .medkit {
+        flex: none;
+      }
       /* Малюк здібності не має (пункт 1.1-11, Q-016): кнопки без дії не видно. */
       .ability.none {
         visibility: hidden;
       }
+      /* Останнє, що стискається: назва класу з трикрапкою, знак лишається видно. */
       #cls {
         text-transform: uppercase;
         letter-spacing: 0.12em;
+        min-width: 0;
+        /* Майже не стискається, доки смужка здоров'я не дійшла до свого мінімуму. */
+        flex-shrink: 0.001;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* Вузький телефон (568–700 px): менші проміжки; між «Сюди!» і паузою — ті самі 16 px. */
+      @media (max-width: 700px) {
+        .top {
+          gap: 8px;
+          padding-left: 12px;
+          padding-right: 12px;
+        }
+        #ping {
+          margin-right: 8px;
+        }
+        #cls {
+          letter-spacing: 0.04em;
+        }
       }
       .top .hp i {
         background: var(--accent);
@@ -1033,7 +1065,7 @@
         <span id="hp-num" class="hp-num"></span>
         <span class="sp"></span>
         <button id="life" class="medkit life" hidden>♥ <span id="life-price">40</span></button>
-        <span>⚙ <span id="parts">0</span></span
+        <span class="pts">⚙ <span id="parts">0</span></span
         ><span class="sep">|</span><span id="cls"></span>
         <button
           id="ping"
