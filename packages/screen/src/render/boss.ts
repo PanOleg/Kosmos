@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { darkOutline } from './outline';
 import {
   CORE,
@@ -451,6 +452,11 @@ export class BossRenderer {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+  /** «Погляд» Сфінкса (3-05): промінь-декаль через центр і стрілки напряму обертання. */
+  private readonly gaze: THREE.Mesh;
+  private readonly gazeArrows: THREE.Mesh;
+  /** «Подих» Єті: сектор попередження й замет після удару — лише на підлозі. */
+  private readonly breath: THREE.Mesh;
   private readonly zone: THREE.Mesh;
   private readonly zoneFill: THREE.Mesh;
   private readonly laser: THREE.Mesh;
@@ -525,6 +531,42 @@ export class BossRenderer {
       b.renderOrder = 3;
       scene.add(b);
       this.beams.push(b);
+    }
+
+    // Перші фази пустелі й криги: лише підлога, не вище 0.15 м (аналіз левел-дизайнера, 7.4).
+    const floorMat = (color: number) =>
+      new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
+    this.gaze = new THREE.Mesh(
+      new THREE.PlaneGeometry(CORE.gazeLength * 2, CORE.gazeHalfWidth * 2).rotateX(-Math.PI / 2),
+      floorMat(P.danger),
+    );
+    // Стрілки: по трикутнику біля кінців променя, вістрям у бік обертання (локальна вісь y).
+    const tri = new THREE.Shape();
+    tri.moveTo(-0.7, 0);
+    tri.lineTo(0.7, 0);
+    tri.lineTo(0, 1.2);
+    tri.closePath();
+    const arrowParts: THREE.BufferGeometry[] = [];
+    // Другий промінь іде в протилежний бік: його стрілки перевернуті.
+    for (const r of [-20, -12, 12, 20])
+      arrowParts.push(
+        new THREE.ShapeGeometry(tri)
+          .rotateZ(r < 0 ? Math.PI : 0)
+          .translate(r, r < 0 ? -1.4 : 1.4, 0),
+      );
+    this.gazeArrows = new THREE.Mesh(
+      mergeGeometries(arrowParts)!.rotateX(-Math.PI / 2),
+      floorMat(0xffd070),
+    );
+    const half = ((CORE.breathAngle / 2) * Math.PI) / 180;
+    this.breath = new THREE.Mesh(
+      new THREE.CircleGeometry(CORE.breathLength, 24, -half, half * 2).rotateX(-Math.PI / 2),
+      floorMat(0x7ac8ff),
+    );
+    for (const m of [this.gaze, this.gazeArrows, this.breath]) {
+      m.visible = false;
+      m.renderOrder = 3;
+      scene.add(m);
     }
 
     const zoneMat = () =>
@@ -772,6 +814,7 @@ export class BossRenderer {
     else this.eyeLight.position.set(0, robot ? 4.75 * ease : 4.2, robot ? 3.5 : 3);
 
     this.updateGrid(boss, time);
+    this.updateBeast(boss, e, time);
     this.updateAirlock(boss, players, dt, time);
     this.updateAttack(boss, e, time);
     this.updateWeak(boss, e, enemies, time);
@@ -779,6 +822,7 @@ export class BossRenderer {
 
   private hideAll(): void {
     for (const b of this.beams) b.visible = false;
+    this.gaze.visible = this.gazeArrows.visible = this.breath.visible = false;
     this.zone.visible = this.zoneFill.visible = this.laser.visible = false;
     this.lockBeacon.visible = false;
     this.lockLight.intensity = 0;
@@ -787,9 +831,45 @@ export class BossRenderer {
     this.consoleRing.visible = this.consoleFill.visible = this.weakArc.visible = false;
   }
 
+  /** «Погляд» і «Подих» (3-05): промінь, стрілки, сектор і замет на підлозі. */
+  private updateBeast(boss: BossState, e: Enemy, time: number): void {
+    const kind = this.map.corePhase1 ?? 'grid';
+    const on = boss.phase === 1;
+    this.gaze.visible = this.gazeArrows.visible = this.breath.visible = false;
+    if (!on) return;
+    const blink = 0.5 + 0.5 * Math.sin(time * 14);
+    if (kind === 'gaze' && boss.grid > 0) {
+      const warn = boss.grid === 1;
+      for (const m of [this.gaze, this.gazeArrows]) {
+        m.position.set(toX(e.x), 0.07, toZ(e.y));
+        m.rotation.y = boss.gridAngle;
+      }
+      const gm = this.gaze.material as THREE.MeshBasicMaterial;
+      gm.opacity = warn ? 0.35 + 0.5 * blink : 0.95;
+      gm.color.setHex(warn ? P.danger : 0xff2a14);
+      this.gaze.scale.set(1, 1, warn ? 0.35 : 1);
+      this.gaze.visible = true;
+      // Стрілки — у попередженні: бік, куди піде промінь (локальна y → дзеркало для −1).
+      this.gazeArrows.scale.set(1, 1, boss.gazeDir);
+      (this.gazeArrows.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.5 * blink;
+      this.gazeArrows.visible = warn;
+      return;
+    }
+    if (kind === 'breath' && (boss.grid === 1 || boss.drift > 0)) {
+      const warn = boss.grid === 1;
+      this.breath.position.set(toX(e.x), warn ? 0.08 : 0.05, toZ(e.y));
+      this.breath.rotation.y = boss.gridAngle;
+      const bm = this.breath.material as THREE.MeshBasicMaterial;
+      // Попередження — блакитне, що блимає; після удару — білий замет, що тане наприкінці.
+      bm.color.setHex(warn ? 0x3a9cff : 0xf2f8ff);
+      bm.opacity = warn ? 0.45 + 0.4 * blink : 0.75 * Math.min(1, boss.drift / 60);
+      this.breath.visible = true;
+    }
+  }
+
   private updateGrid(boss: BossState, time: number): void {
     const R = this.map.radius;
-    const show = boss.phase === 1 && boss.grid > 0;
+    const show = boss.phase === 1 && boss.grid > 0 && (this.map.corePhase1 ?? 'grid') === 'grid';
     if (!show) {
       for (const b of this.beams) b.visible = false;
       return;
@@ -900,6 +980,7 @@ export class BossRenderer {
    * матеріали, буфер потоку повітря й карти тіней світильників. */
   dispose(): void {
     discard([this.root, this.zone, this.zoneFill, this.laser, this.lockBeacon]);
+    discard([this.gaze, this.gazeArrows, this.breath]);
     discard([this.lockLight, this.streaks, ...this.beams, ...this.torches]);
     this.weakArc.geometry = this.fullArcGeo;
     discard([this.consoleRing, this.consoleFill, this.weakArc, ...this.tethers]);

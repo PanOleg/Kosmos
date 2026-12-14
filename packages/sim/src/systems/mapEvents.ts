@@ -1,3 +1,4 @@
+import { breathSlowAt } from '../ai/core';
 import { MAP_EVENTS, MAP_EVENT_KIND } from '../config/mapEvents';
 import { slowAt } from '../config/map';
 import { emit } from '../events';
@@ -138,7 +139,8 @@ export function updateMapEvent(game: Game): void {
 
 /** Множник швидкості наземного в точці: статичні зони карти й подія, що діє. */
 export function slowAtGame(game: Game, x: number, y: number): number {
-  let m = slowAt(game.config.map, x, y);
+  // Замет «Подиху» Єті (3-05) — теж змінна зона.
+  let m = Math.min(slowAt(game.config.map, x, y), breathSlowAt(game, x, y));
   const ev = game.state.mapEvent;
   if (ev.phase !== 2) return m;
   if (ev.kind === MAP_EVENT_KIND.whirl) {

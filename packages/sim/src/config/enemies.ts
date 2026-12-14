@@ -312,6 +312,32 @@ export const CORE = {
   pawRadius: 3,
   pawDamage: 35,
   pawCombo: 2,
+  /**
+   * Сфінкс (пустеля), «Погляд» (пункт 3-05, R218; аналіз левел-дизайнера, 7.4): пряма через
+   * центр — два промені до стіни. Обертається 20°/с, після кожного оберту міняє напрям і знову
+   * попереджає. Шкода — за дотик, не частіше разу на gazeHitEvery с; перешкоди від gazeCover м
+   * заввишки промінь не проходить.
+   */
+  gazeLength: 27,
+  gazeHalfWidth: 1,
+  gazeSpeed: 20,
+  gazeWarn: 1.5,
+  gazeDamage: 40,
+  gazeHitEvery: 1,
+  gazeCover: 2,
+  /**
+   * Єті (крига), «Подих»: конус 60° завдовжки 22 м у бік найбільшої купки гравців, раз на
+   * breathEvery с. Після удару конус breathDrift с лежить заметом ×breathMul; у тіні перешкод
+   * від gazeCover м — ні шкоди, ні замету. Купка — гравці ближче за breathCluster м один до одного.
+   */
+  breathAngle: 60,
+  breathLength: 22,
+  breathEvery: 6,
+  breathWarn: 1.5,
+  breathDamage: 40,
+  breathDrift: 6,
+  breathMul: 0.6,
+  breathCluster: 5,
   // Фаза 2: шлюзи.
   airlockEvery: 10,
   airlockOpen: 4,

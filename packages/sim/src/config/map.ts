@@ -93,17 +93,21 @@ export interface StormDef {
   aimMul: number;
 }
 
+export type CorePhase1 = 'grid' | 'paws' | 'gaze' | 'breath';
+
 export interface MapDef {
   id: MapId;
   slowZones?: SlowZone[];
   storm?: StormDef;
   /** Групи ворогів діляться між кількома точками появи, а не виходять з однієї. */
   scatterSpawns?: boolean;
-  /**
-   * Боси-звірі (ліс, п. 76): перший бос не будує, а стрибає на гравця й кличе зграю з воріт;
-   * головний у першій фазі б'є лапами по гравцях замість лазерної сітки.
-   */
+  /** Боси-звірі (ліс, п. 76): перший бос не будує, а стрибає на гравця й кличе зграю з воріт. */
   beasts?: boolean;
+  /**
+   * Перша фаза головного боса (пункт 3-05, R218): лазерна сітка (типово), лапи (ліс, п. 76),
+   * «Погляд» Сфінкса (пустеля) чи «Подих» Єті (крига).
+   */
+  corePhase1?: CorePhase1;
   /** Цілющі місця (ліс, п. 77): хто стоїть усередині, повільно відновлює здоров'я. */
   healZones?: HealZone[];
   radius: number;
@@ -344,6 +348,7 @@ function buildDesertObstacles(): Obstacle[] {
 export const DESERT_MAP: MapDef = {
   ...MAP,
   id: 'desert',
+  corePhase1: 'gaze',
   obstacles: buildDesertObstacles(),
   // Зибучі піски: на відкритих місцях між секторами — зрізати кут через них дорожче.
   slowZones: [
@@ -439,6 +444,7 @@ function buildIceObstacles(): Obstacle[] {
 export const ICE_MAP: MapDef = {
   ...MAP,
   id: 'ice',
+  corePhase1: 'breath',
   obstacles: buildIceObstacles(),
   slowZones: [
     { x: 9.5, y: -9.5, r: 2.6, mul: 0.6 },
@@ -520,6 +526,7 @@ function buildForestObstacles(): Obstacle[] {
 export const FOREST_MAP: MapDef = {
   ...MAP,
   id: 'forest',
+  corePhase1: 'paws',
   obstacles: buildForestObstacles(),
   slowZones: [
     { x: 6, y: 7.5, r: 2.2, mul: 0.55 },

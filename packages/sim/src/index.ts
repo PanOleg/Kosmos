@@ -163,6 +163,9 @@ export {
   CORE_SWARM,
   CORE_CRANE,
   coreZone,
+  corePhase1Of,
+  inGaze,
+  inBreath,
   gridDistance,
 } from './ai/core';
 export type { BossState } from './entities/boss';

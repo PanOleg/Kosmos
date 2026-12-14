@@ -85,7 +85,8 @@ export function dispatchMatchEvents(m: MatchEventTarget, d: MatchEventDeps): voi
       m.waveKills.fill(0);
       voice.say('cleared', 1);
     } else if (e.type === 'bossPhase') {
-      m.hud.announce(t.bossPhase(e.b), e.b === 1 ? t.lightsOut : '', 2.2);
+      const hint = t.phase1Hint[g.config.map.corePhase1 ?? 'grid'];
+      m.hud.announce(t.bossPhase(e.b), e.b === 1 ? (hint ?? t.lightsOut) : '', hint ? 3 : 2.2);
       voice.say(
         e.b === 1
           ? desert

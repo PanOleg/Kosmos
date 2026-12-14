@@ -1,5 +1,5 @@
 import { fighterCount, isArmored } from '../config/classes';
-import { CORE_CRANE, CORE_LASER, coreZone, gridDistance } from './core';
+import { CORE_CRANE, CORE_LASER, corePhase1Of, coreZone, gridDistance, inBreath } from './core';
 import { CORE, FOREMAN, KAMIKAZE, SNIPER, SPIDER } from '../config/enemies';
 import { FOREMAN_STRIKE } from './foreman';
 import { SPIDER_FLIGHT, SPIDER_WINDUP } from './spider';
@@ -295,7 +295,44 @@ export function botInput(
       if (d < 4) danger = true;
     }
   }
-  if (boss.grid === 1 && gridDistance(boss, p.x, p.y) < CORE.gridHalfWidth + 0.6) {
+  const phase1 = boss.phase === 1 && boss.index >= 0 ? corePhase1Of(game) : 'grid';
+  const ce = boss.index >= 0 ? s.enemies[boss.index]! : undefined;
+  if (phase1 === 'gaze' && ce && boss.grid > 0) {
+    // «Погляд» (3-05): у попередженні відходимо від лінії; коли промінь насувається —
+    // проскакуємо крізь нього ривком (невразливий), а не тікаємо по колу.
+    const c = dcos(boss.gridAngle);
+    const sn = dsin(boss.gridAngle);
+    const dx = p.x - ce.x;
+    const dy = p.y - ce.y;
+    const along = dx * c + dy * sn;
+    const perp = -dx * sn + dy * c;
+    const side = perp >= 0 ? 1 : -1;
+    if (boss.grid === 1) {
+      if (Math.abs(perp) < CORE.gazeHalfWidth + 0.8) {
+        ax += -sn * side * 3;
+        ay += c * side * 3;
+      }
+    } else {
+      const rate = along * boss.gazeDir * ((CORE.gazeSpeed * Math.PI) / 180);
+      const t = Math.abs(rate) > 0.01 ? perp / rate : 99;
+      if (Math.abs(perp) <= CORE.gazeHalfWidth + 0.3 || (t > 0 && t < 0.45)) {
+        ax += sn * side * 4;
+        ay += -c * side * 4;
+        danger = true;
+      }
+    }
+  } else if (phase1 === 'breath' && ce && boss.grid === 1 && inBreath(boss, ce.x, ce.y, p.x, p.y)) {
+    // «Подих»: з конуса — убік від його осі, найкоротшим шляхом.
+    const c = dcos(boss.gridAngle);
+    const sn = dsin(boss.gridAngle);
+    const side = -(p.x - ce.x) * sn + (p.y - ce.y) * c >= 0 ? 1 : -1;
+    ax += -sn * side * 4;
+    ay += c * side * 4;
+  } else if (
+    phase1 === 'grid' &&
+    boss.grid === 1 &&
+    gridDistance(boss, p.x, p.y) < CORE.gridHalfWidth + 0.6
+  ) {
     const nx = dcos(boss.gridAngle);
     const ny = dsin(boss.gridAngle);
     const side =

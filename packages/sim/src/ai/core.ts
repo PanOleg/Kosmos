@@ -3,12 +3,13 @@ import { CORE, SWARM, TURRET } from '../config/enemies';
 import { CORE_WEAK } from '../config/coreWeak';
 import { swarmCount } from '../config/difficulty';
 import { PLAYER_COUNT_MUL } from '../config/waves';
-import { resolveCircle } from '../collision/world';
+import { hasLineOfSight, resolveCircle } from '../collision/world';
+import type { CorePhase1 } from '../config/map';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import { TEAM_ENEMY } from '../entities/projectile';
 import { emit } from '../events';
-import { DT, secToTicks, dcos, dsin, sq, dhypot } from '../math';
+import { DT, secToTicks, dcos, dsin, sq, dhypot, datan2 } from '../math';
 import { randInt, randRange } from '../rng';
 import type { Game } from '../state';
 import { spawnProjectile } from '../systems/combat';
@@ -73,6 +74,10 @@ function enterPhase(game: Game, phase: number): void {
   b.weakT = 0;
   b.weakMul = 1;
   b.weakBack = false;
+  b.gazeDir = 1;
+  b.gazeTurn = 0;
+  b.drift = 0;
+  for (let i = 0; i < b.gazeHit.length; i++) b.gazeHit[i] = 0;
   const e = game.state.enemies[b.index]!;
   if (phase === 1) spawnWallTurrets(game);
   emit(game.events, 'bossPhase', e.x, e.y, 0, 0, b.index, phase);
@@ -129,6 +134,7 @@ export function onCoreKilled(game: Game): void {
   s.boss.airlock = -1;
   s.boss.airlockState = 0;
   s.boss.grid = 0;
+  s.boss.drift = 0;
   for (let i = 0; i < s.enemies.length; i++) {
     const o = s.enemies[i]!;
     if (!o.alive) continue;
@@ -218,8 +224,144 @@ export function coreZone(b: Game['state']['boss']): { radius: number; warn: numb
     : { radius: CORE.craneRadius, warn: CORE.craneWarn };
 }
 
+/** Яка перша фаза в цієї карти (R218). */
+export function corePhase1Of(game: Game): CorePhase1 {
+  return game.config.map.corePhase1 ?? 'grid';
+}
+
+/** Чи бачить стовп боса точку: перешкоди від gazeCover м заввишки дають тінь (R218). */
+function exposed(game: Game, e: Enemy, x: number, y: number): boolean {
+  // Промінь виходить із краю тіла: сам стовп реактора тіні не дає.
+  const d = dhypot(x - e.x, y - e.y);
+  if (d <= e.radius) return true;
+  const k = e.radius / d;
+  return hasLineOfSight(game.world, e.x + (x - e.x) * k, e.y + (y - e.y) * k, x, y, CORE.gazeCover);
+}
+
+/** Чи накриває промінь «Погляду» точку (обидва промені — одна пряма через центр). */
+export function inGaze(
+  b: Game['state']['boss'],
+  cx: number,
+  cy: number,
+  x: number,
+  y: number,
+): boolean {
+  const dx = x - cx;
+  const dy = y - cy;
+  const c = dcos(b.gridAngle);
+  const s = dsin(b.gridAngle);
+  const along = dx * c + dy * s;
+  const perp = -dx * s + dy * c;
+  return Math.abs(perp) <= CORE.gazeHalfWidth && Math.abs(along) <= CORE.gazeLength;
+}
+
+/** Чи в конусі «Подиху» точка (кут — gridAngle, вершина — центр боса). */
+export function inBreath(
+  b: Game['state']['boss'],
+  cx: number,
+  cy: number,
+  x: number,
+  y: number,
+): boolean {
+  const dx = x - cx;
+  const dy = y - cy;
+  const d = dhypot(dx, dy);
+  if (d > CORE.breathLength || d < 0.01) return false;
+  const cosHalf = dcos(((CORE.breathAngle / 2) * Math.PI) / 180);
+  return (dx * dcos(b.gridAngle) + dy * dsin(b.gridAngle)) / d >= cosHalf;
+}
+
+/** Множник кроку в заметі «Подиху» (1 — замету немає або точка в тіні). */
+export function breathSlowAt(game: Game, x: number, y: number): number {
+  const b = game.state.boss;
+  if (b.drift <= 0 || b.index < 0) return 1;
+  const e = game.state.enemies[b.index]!;
+  return inBreath(b, e.x, e.y, x, y) && exposed(game, e, x, y) ? CORE.breathMul : 1;
+}
+
+/**
+ * Сфінкс, «Погляд»: grid 1 — нерухома лінія попередження gazeWarn с; grid 2 — промінь
+ * обертається, після повного оберту — знову попередження й зворотний напрям.
+ */
+function gazePhase(game: Game, e: Enemy, index: number): void {
+  const b = game.state.boss;
+  b.gridT++;
+  for (let i = 0; i < b.gazeHit.length; i++) if (b.gazeHit[i]! > 0) b.gazeHit[i]!--;
+  if (b.grid === 0) {
+    // Початок фази: промінь стає на випадковий кут.
+    b.grid = 1;
+    b.gridT = 0;
+    b.gridAngle = randRange(game.state.rng, 0, Math.PI);
+    b.gazeTurn = 0;
+    emit(game.events, 'gridWarn', e.x, e.y, b.gazeDir, 0, index, 1, CORE.gazeWarn);
+    return;
+  }
+  if (b.grid === 1) {
+    if (b.gridT < secToTicks(CORE.gazeWarn)) return;
+    b.grid = 2;
+    b.gridT = 0;
+    emit(game.events, 'gridFire', e.x, e.y, 0, 0, index, 1);
+  }
+  const w = ((CORE.gazeSpeed * Math.PI) / 180) * DT;
+  b.gridAngle += b.gazeDir * w;
+  b.gazeTurn += w;
+  for (const p of game.state.players) {
+    // Ривок невразливий: крізь промінь проходять, і відлік паузи шкоди не починається.
+    if (p.down || p.invuln > 0 || (b.gazeHit[p.slot] ?? 0) > 0) continue;
+    if (!inGaze(b, e.x, e.y, p.x, p.y) || !exposed(game, e, p.x, p.y)) continue;
+    damagePlayer(game, p, CORE.gazeDamage * game.config.mods.enemyDamage, p.x, p.y);
+    b.gazeHit[p.slot] = secToTicks(CORE.gazeHitEvery);
+  }
+  if (b.gazeTurn >= Math.PI * 2) {
+    b.gazeDir = -b.gazeDir;
+    b.gazeTurn = 0;
+    b.grid = 1;
+    b.gridT = 0;
+    emit(game.events, 'gridWarn', e.x, e.y, b.gazeDir, 0, index, 1, CORE.gazeWarn);
+  }
+}
+
+/** Єті, «Подих»: раз на breathEvery с конус у бік найбільшої купки; після удару — замет. */
+function breathPhase(game: Game, e: Enemy, index: number): void {
+  const b = game.state.boss;
+  const aggr = game.config.mods.aggression;
+  if (b.drift > 0) b.drift--;
+  b.gridT++;
+  if (b.grid === 0) {
+    if (b.gridT < secToTicks(CORE.breathEvery / aggr)) return;
+    const ps = aliveTargets(game);
+    let best: Player | undefined;
+    let bestN = -1;
+    for (const p of ps) {
+      let n = 0;
+      for (const o of ps) if (sq(o.x - p.x) + sq(o.y - p.y) <= sq(CORE.breathCluster)) n++;
+      if (n > bestN) {
+        bestN = n;
+        best = p;
+      }
+    }
+    if (!best) return;
+    b.grid = 1;
+    b.gridT = 0;
+    b.gridAngle = datan2(best.y - e.y, best.x - e.x);
+    emit(game.events, 'gridWarn', e.x, e.y, 0, 0, index, 2, CORE.breathWarn);
+    return;
+  }
+  if (b.gridT < secToTicks(CORE.breathWarn)) return;
+  for (const p of game.state.players)
+    if (!p.down && inBreath(b, e.x, e.y, p.x, p.y) && exposed(game, e, p.x, p.y))
+      damagePlayer(game, p, CORE.breathDamage * game.config.mods.enemyDamage, e.x, e.y);
+  b.drift = secToTicks(CORE.breathDrift);
+  b.grid = 0;
+  b.gridT = 0;
+  emit(game.events, 'gridFire', e.x, e.y, 0, 0, index, 2);
+}
+
 function phase1(game: Game, e: Enemy, index: number): void {
-  if (game.config.map.beasts) return pawPhase(game, e, index);
+  const kind = corePhase1Of(game);
+  if (kind === 'paws') return pawPhase(game, e, index);
+  if (kind === 'gaze') return gazePhase(game, e, index);
+  if (kind === 'breath') return breathPhase(game, e, index);
   const b = game.state.boss;
   const aggr = game.config.mods.aggression;
   b.gridT++;

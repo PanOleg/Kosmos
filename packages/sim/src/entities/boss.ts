@@ -44,6 +44,13 @@ export interface BossState {
   weakBack: boolean;
   wx: number;
   wy: number;
+  /** «Погляд» (3-05): напрям обертання ±1 і скільки радіан пройдено в цьому оберті. */
+  gazeDir: number;
+  gazeTurn: number;
+  /** Тики до наступної можливої шкоди «Погляду» — за слотом гравця. */
+  gazeHit: number[];
+  /** «Подих»: тики, скільки ще лежить замет у конусі (кут — gridAngle). */
+  drift: number;
 }
 
 export function createBossState(): BossState {
@@ -77,5 +84,9 @@ export function createBossState(): BossState {
     weakBack: false,
     wx: 0,
     wy: 0,
+    gazeDir: 1,
+    gazeTurn: 0,
+    gazeHit: [0, 0, 0, 0],
+    drift: 0,
   };
 }
