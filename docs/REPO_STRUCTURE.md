@@ -1,76 +1,103 @@
 # Структура репозиторію
 
-Монорепозиторій на pnpm workspaces з трьома пакетами: чиста симуляція, екран, пульт. Симуляція не імпортує нічого з браузера, тому пізніше запуститься на сервері без змін.
+Монорепозиторій на pnpm workspaces: чиста симуляція, екран, пульт і дві серверні функції Vercel. Симуляція не імпортує нічого з браузера й запускається на Node без змін. Дерево звірено з репозиторієм 14.12.2026 (пункт 1.1-25); повніший опис і причини — [технічний дизайн](документи/04-технічний-дизайн.md), розділ 11.
 
 ## Дерево
 
 ```
-horizon/
-├─ package.json              # pnpm workspaces, спільні скрипти
-├─ pnpm-workspace.yaml
-├─ tsconfig.base.json
-├─ packages/
-│  ├─ sim/                   # чиста ігрова симуляція, без DOM і Three.js
-│  │  ├─ src/
-│  │  │  ├─ index.ts         # createGame(config, seed) → step(inputs) → state
-│  │  │  ├─ config/          # balance.ts, waves.ts, classes.ts, enemies.ts, map.ts
-│  │  │  ├─ entities/        # player.ts, enemy.ts, projectile.ts, pickup.ts
-│  │  │  ├─ systems/         # movement, autoaim, combat, waves, pickups, revive, ai/
-│  │  │  ├─ ai/              # behaviors: cover, flank, swarm, kamikaze, boss phases
-│  │  │  ├─ collision/       # кола й прямокутники, сітка для широкої фази
-│  │  │  ├─ rng.ts           # детермінований генератор з сідом
-│  │  │  ├─ protocol.ts      # типи вводу, стану, повідомлень екран↔пульт
-│  │  │  └─ serialize.ts     # компактна серіалізація стану
-│  │  └─ test/               # vitest: детермінізм, хвилі, автоприціл, баланс-симуляції
-│  ├─ screen/                # гра на ноутбуці або телевізорі
-│  │  ├─ index.html
-│  │  └─ src/
-│  │     ├─ main.ts          # ігровий цикл: фіксований крок sim, рендер з інтерполяцією
-│  │     ├─ render/          # Three.js: scene, camera, arena, entities, effects, pools
-│  │     ├─ audio/           # Web Audio: синтезовані звуки, менеджер
-│  │     ├─ input/           # keyboard.ts, bots.ts, net.ts → єдиний PlayerInput
-│  │     ├─ net/             # host.ts (PeerJS), room code, QR, reconnect
-│  │     ├─ ui/              # lobby, session settings, HUD, pause, results
-│  │     └─ debug/           # overlay: fps, latency, hitboxes, wave skip
-│  └─ controller/            # сторінка пульта для телефона
-│     ├─ index.html
-│     └─ src/
-│        ├─ main.ts
-│        ├─ joystick.ts      # віртуальний стік, великі зони дотику
-│        ├─ net.ts           # PeerJS client, фіксована частота відправки
-│        ├─ classSelect.ts
-│        └─ feedback.ts      # колір, здоров'я, вібрація, wake lock
-└─ docs/
-   └─ concepts/              # посилання на концепт-арти
+/
+├── api/                      серверні функції Vercel
+│   ├── _shared.js            перевірка Origin, обмежувачі частоти
+│   ├── log.js                приймач журналів діагностики → Vercel Blob
+│   ├── log-cleanup.js        щодобове прибирання старих журналів (cron)
+│   └── turn.js               видача облікових даних TURN (Cloudflare, запасний Metered)
+├── packages/
+│   ├── sim/                  чиста симуляція (@horizon/sim), нуль залежностей
+│   │   ├── src/
+│   │   │   ├── index.ts          createGame, step — фіксований крок 1/60 с
+│   │   │   ├── state.ts          стан гри: звичайні дані, серіалізуються в JSON
+│   │   │   ├── rng.ts            генератор із сідом
+│   │   │   ├── math.ts           DT, детермінована математика (dsin, dcos, datan2…)
+│   │   │   ├── protocol.ts       PlayerInput, повідомлення й пакети, PROTOCOL_VERSION
+│   │   │   ├── serialize.ts      знімок і хеш стану
+│   │   │   ├── restore.ts        відновлення зі знімка (другий екран, resync)
+│   │   │   ├── economy.ts        розрахунок доходу деталей із конфігу (без стану гри)
+│   │   │   ├── events.ts         події кроку для рендеру й звуку
+│   │   │   ├── diag.ts           кільцевий журнал діагностики
+│   │   │   ├── config/           УСІ числа балансу: balance, classes, enemies, waves,
+│   │   │   │                     upgrades, revive, difficulty, map, index
+│   │   │   ├── ai/               файл на тип ворога + playerBot.ts (бот гравця)
+│   │   │   ├── collision/        world, spatial, cover, perches
+│   │   │   ├── entities/         player, enemy, boss, projectile, rocket, pickup, prop
+│   │   │   └── systems/          movement, autoaim, combat, damage, abilities, waves,
+│   │   │                         enemies, navigation, pickups, props, revive, rockets,
+│   │   │                         upgrades, summary
+│   │   └── test/             Vitest: детермінізм, хеші між рушіями, хвилі, баланс, знімок даних
+│   ├── screen/               екран (@horizon/screen): гра на ноутбуці чи телевізорі
+│   │   ├── index.html, gallery.html, record.html
+│   │   ├── public/           classes (WebP), fonts, models, textures, voice, значки, маніфест
+│   │   ├── src/
+│   │   │   ├── main.ts           цикл, стани, події матчу
+│   │   │   ├── net/              transport, peerjsHost, localHost, lobby, ice, roomCode,
+│   │   │   │                     mirrorHost, mirrorClient (другий екран)
+│   │   │   ├── input/            keyboard, gamepad — джерела того самого PlayerInput
+│   │   │   ├── render/           сцена, арени, вороги, герої, ефекти, постобробка,
+│   │   │   │                     models (завантаження за картою), assetUrl (хеш вмісту)
+│   │   │   ├── audio/            music, sfx (синтез), voice, voices, prefs
+│   │   │   ├── ui/               i18n (усі рядки екрана), lobby, hud, results, help,
+│   │   │   │                     credits, hostSteps, linkCard, linkReport, subtitles,
+│   │   │   │                     mirror, diagView, audioHint
+│   │   │   ├── meta/             progress (профіль «Екіпаж»), migrate, hint
+│   │   │   ├── sw/               service worker: policy, sw, register
+│   │   │   ├── debug/            overlay (?debug)
+│   │   │   └── quality.ts, frameGuard.ts, wake.ts, a11y.ts, diag.ts, gallery.ts, record.ts
+│   │   └── test/
+│   └── controller/           пульт (@horizon/controller): сторінка для телефона
+│       ├── index.html        розмітка, стилі й поки що рядки пульта
+│       ├── public/           classes (WebP), значки, маніфест
+│       ├── src/              main, joystick, dash, inputThrottle, classSelect, classMeta,
+│       │                     feedback, rules, net, localNet, transport, ice, diag
+│       └── test/
+├── e2e/                      наскрізні тести Playwright: пульт, гравець, другий екран,
+│                             геймпад, робота без мережі, детермінізм у трьох рушіях
+├── test/api/                 тести серверних функцій і заголовків vercel.json
+├── scripts/
+│   ├── build-web.mjs         складає один сайт: пульт у /controller/
+│   ├── sw-plugin.mjs         ідентифікатор збірки, список для service worker, хеші асетів
+│   ├── assets_registry.py    оновлює реєстр асетів
+│   ├── art/                  безплатний конвеєр моделей і текстур (Python, Blender)
+│   └── voice/                lines.json (тексти фраз), process.sh
+├── docs/
+│   ├── PROMPT.md             канон, пропозиції команди, рішення команди
+│   ├── DECISIONS.md          журнал рішень чинної гри
+│   ├── REPO_STRUCTURE.md     цей файл
+│   ├── аналіз/               розбір сценарію й аналіз ролей
+│   ├── документи/            передвиробничі документи; почати з 00-індекс.md
+│   │   └── дані/             гра.json, мета.json, пропозиції.json, фрази.json,
+│   │                         канон.json, асети.json, перевірка.py
+│   └── models/, concepts/, chatgpt-pack/   матеріали графіки
+├── .github/workflows/ci.yml
+├── vercel.json, package.json, pnpm-workspace.yaml, pnpm-lock.yaml
+└── tsconfig.base.json, eslint.config.js, vitest.config.ts, playwright.config.ts
 ```
 
 ## Залежності
 
 | Пакет | Залежності | Навіщо |
 | --- | --- | --- |
-| sim | жодних рантайм-залежностей | Чистота й переносимість на сервер |
+| sim | жодних | Чистота, детермінізм, запуск на Node |
 | screen | three, peerjs, qrcode | Рендер, зв'язок, QR у лобі |
 | controller | peerjs | Зв'язок |
-| корінь | typescript, vite, vitest, eslint, prettier | Інструменти |
+| корінь | `@vercel/blob` (функції `api/`); для розробки — typescript, vite, vitest, eslint, prettier, playwright | Журнали й інструменти |
 
-Фізика: власні колізії кіл і прямокутників у `sim/collision`. Для цієї гри Rapier надлишковий: немає стеків тіл і складної динаміки, а детермінізм власного коду простіший.
+Версії — `pnpm-lock.yaml`; що й коли оновлювати — технічний дизайн, розділ 2.
 
 ## Ключові інваріанти
 
-- `sim` компілюється з `lib: ["ES2022"]` без `DOM`; будь-який імпорт браузерного API ламає збірку.
-- Усередині `sim` немає `Math.random` і `Date.now`; лише `rng` із сідом і крок симуляції.
-- Один крок симуляції = 1/60 с; `screen` викликає `step` стільки разів, скільки накопичилося часу.
-- `PlayerInput` однаковий для клавіатури, бота й телефона: `{ move: {x, y}, ability: boolean }`.
-- Усі числа балансу живуть у `sim/src/config`, у коді систем літералів немає.
-
-## Перші коміти
-
-1. Скелет монорепозиторію, лінтер, порожні пакети, `pnpm dev` піднімає екран.
-2. `sim`: rng, крок, гравець із рухом, арена з колізіями. Тест детермінізму: два прогони з одним сідом дають однаковий стан.
-3. `screen`: сцена, камера, арена з примітивів, персонаж, клавіатура. Можна бігати.
-4. `sim`: Скаут з простим переслідуванням, автоприціл, снаряди, шкода, смерть.
-5. `screen`: ефекти стрільби й влучання, звук, тремтіння камери. Перша перевірка відчуття.
-6. `sim`: укриття на арені, Стрілець з поведінкою укриття. Ривок гравця.
-7. Одна хвиля з конфігу, деталі, екран результатів. Вертикальний зріз готовий, плейтест.
-8. `controller` + `net`: лобі, QR, другий гравець з телефона.
-9. Далі по одній системі: класи, покращення, решта ворогів, воскресіння, хвилі, міні-бос, бос.
+- `sim` компілюється з `lib: ["ES2022"]` без `DOM`: імпорт браузерного API ламає збірку.
+- У `sim` немає `Math.random`, `Date.now`, `performance.now` і недетермінованих `Math.sin`, `cos`, `atan2`, `exp`, `hypot`, оператора `**` — лише `state.rng` і функції з `math.ts`. Це ловить ESLint.
+- Один крок симуляції — 1/60 с (`DT` у `math.ts`); екран викликає `step` стільки разів, скільки накопичилося часу, а рендер інтерполює.
+- `PlayerInput` однаковий для пульта, клавіатури, геймпада й бота: `{ move: {x, y}, ability, dash, buy }`; `buy` — номер товару від 1 до 5 або 0.
+- Усі числа балансу живуть у `sim/src/config`; їхній знімок — `docs/документи/дані/гра.json`.
+- Рядки інтерфейсу екрана — лише `screen/src/ui/i18n.ts`.
+- Кожен файл у `packages/*/public` має запис у `docs/документи/дані/асети.json`.
