@@ -509,7 +509,8 @@
           transform 0.08s,
           background 0.15s;
       }
-      .ability svg {
+      /* Лише кільце перезаряджання: знак класу всередині кнопки — теж svg, його не чіпати. */
+      .ability .ring-svg {
         position: absolute;
         inset: -14px;
         width: calc(100% + 28px);
@@ -942,15 +943,20 @@
         opacity: 0.35;
       }
       /* Режим «підняти напарника»: кнопка здібності зеленіє й показує ціну. */
+      /* Назва — у межах кола: довгі назви («Лікувальне поле») переносяться, а не ріжуться кільцем. */
       .ability-label {
         position: absolute;
-        bottom: 18%;
-        left: 0;
-        right: 0;
+        bottom: 14%;
+        left: 50%;
+        transform: translateX(-50%);
+        /* Кожне слово — своїм рядком; ширина — найдовше слово. */
+        width: min-content;
         text-align: center;
-        font-size: 15px;
+        /* Коло — min(46vh, 40vw): на малому телефоні (568×320) і шрифт менший. */
+        font-size: clamp(10px, 3.2vh, 12px);
+        line-height: 1.1;
         font-weight: 800;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.02em;
       }
       .ability.revive {
         background: rgba(63, 212, 90, 0.35);
@@ -1057,7 +1063,7 @@
       </div>
       <div id="right" class="zone right">
         <div id="ability" class="ability">
-          <svg viewBox="0 0 100 100">
+          <svg class="ring-svg" viewBox="0 0 100 100">
             <circle
               cx="50"
               cy="50"
