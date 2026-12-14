@@ -1,4 +1,5 @@
 import type { MatchSummary } from '@horizon/sim/protocol';
+import { SAVE_VERSION, checksum, migrate } from './migrate';
 
 /**
  * Мета-прогрес екіпажу (DECISIONS.md, п. 48): рекорди, досягнення, щоденний контракт.
@@ -37,7 +38,12 @@ export interface BoardEntry {
 }
 
 export interface Progress {
-  v: 1;
+  /** Версія формату збереження (migrate.ts). */
+  v: typeof SAVE_VERSION;
+  /** Коли записано, мс від епохи; 0 — ще ні. Пише екран, не симуляція. */
+  savedAt: number;
+  /** Ідентифікатор збірки, що записала профіль. */
+  build: string;
   records: Records;
   /** id досягнення → день (номер дня від епохи), коли отримано. */
   achievements: Record<string, number>;
@@ -163,7 +169,9 @@ export function dayNumber(d: Date): number {
 
 export function emptyProgress(): Progress {
   return {
-    v: 1,
+    v: SAVE_VERSION,
+    savedAt: 0,
+    build: '',
     records: {
       matches: 0,
       wins: 0,
@@ -267,29 +275,226 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
 export interface KeyValue {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
+  removeItem?(k: string): void;
 }
 
-const KEY = 'horizon-progress';
+/*
+ * Збереження (пункт 1.1-03; технічний дизайн, розділ 4.3). Читання: основний ключ → проміжний
+ * `-new` → резервні копії → порожній профіль. Запис у два кроки: спершу `-new`, перечитати, тоді
+ * основний. Перед першим записом після міграції старий запис іде в резервну копію; копій дві.
+ */
+export const PROGRESS_KEY = 'horizon-progress';
+const NEW_KEY = `${PROGRESS_KEY}-new`;
+export const BACKUP_KEYS = [`${PROGRESS_KEY}-bak`, `${PROGRESS_KEY}-bak-2`] as const;
+const FILE_FORMAT = 'horizon-profile';
 
-export function loadProgress(store: KeyValue | null): Progress {
+type Doc = Record<string, unknown>;
+const isDoc = (v: unknown): v is Doc => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const counts = (v: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  if (isDoc(v)) for (const [k, n] of Object.entries(v)) if (typeof n === 'number') out[k] = n;
+  return out;
+};
+
+/**
+ * Перевірка форми після міграції: кожне поле — свого типу або типове значення. Невідомі поля
+ * лишаються як є, щоб стара збірка не губила розділи новішої.
+ */
+function normalize(doc: Doc): Progress {
+  const e = emptyProgress();
+  const r = isDoc(doc.records) ? doc.records : {};
+  const records = { ...e.records } as Records;
+  for (const k of Object.keys(e.records) as (keyof Records)[]) {
+    const def = e.records[k];
+    (records as unknown as Doc)[k] = typeof def === 'number' ? num(r[k], def) : counts(r[k]);
+  }
+  const board = Array.isArray(doc.board)
+    ? doc.board.filter(
+        (b): b is BoardEntry => isDoc(b) && typeof b.wave === 'number' && typeof b.map === 'string',
+      )
+    : [];
+  return {
+    ...doc,
+    v: SAVE_VERSION,
+    savedAt: num(doc.savedAt, 0),
+    build: typeof doc.build === 'string' ? doc.build : '',
+    records,
+    achievements: counts(doc.achievements),
+    contractDay: num(doc.contractDay, -1),
+    streak: num(doc.streak, 0),
+    board: board.slice(0, 5),
+  } as Progress;
+}
+
+/** Документ без поля суми, якщо сума збігається; null — зіпсований чи підроблений. */
+function verified(d: Doc): Doc | null {
+  if (!('sum' in d)) return d;
+  const { sum, ...rest } = d;
+  return sum === checksum(rest) ? rest : null;
+}
+
+/** Рядок сховища → профіль; 'newer' — записала новіша версія гри; null — не годиться. */
+function readDoc(raw: string | null): { p: Progress; from: number } | 'newer' | null {
+  if (!raw) return null;
+  let d: unknown;
   try {
-    const raw = store?.getItem(KEY);
-    if (!raw) return emptyProgress();
-    const p = JSON.parse(raw) as Progress;
-    if (p.v !== 1) return emptyProgress();
-    // Нові поля рекордів у старих збереженнях.
-    p.records = { ...emptyProgress().records, ...p.records };
-    p.board ??= [];
-    return p;
+    d = JSON.parse(raw);
   } catch {
+    return null;
+  }
+  const doc = isDoc(d) ? verified(d) : null;
+  if (!doc) return null;
+  const m = migrate(doc);
+  if (m === 'newer' || m === null) return m;
+  return { p: normalize(m.doc), from: m.from };
+}
+
+/** Профіль для запису: поточна версія, час і збірка, контрольна сума наприкінці. */
+function serialize(p: Progress, build: string, extra: Doc = {}): string {
+  const rest: Doc = { ...(p as unknown as Doc) };
+  delete rest.sum;
+  const doc: Doc = { ...extra, ...rest, v: SAVE_VERSION, savedAt: Date.now(), build };
+  return JSON.stringify({ ...doc, sum: checksum(doc) });
+}
+
+export class ProgressStore {
+  /** Основний запис зроблено новішою версією гри: граємо в пам'яті, нічого не пишемо. */
+  newer = false;
+  /** З якої версії мігровано (null — міграції не було). */
+  migratedFrom: number | null = null;
+  /** Звідки взято профіль: відновлення з копії варто записати в журнал. */
+  source: 'main' | 'new' | 'backup' | 'empty' = 'empty';
+  private rawBeforeMigration: string | null = null;
+
+  constructor(
+    private readonly store: KeyValue | null,
+    private readonly build: string,
+  ) {}
+
+  private get(k: string): string | null {
+    try {
+      return this.store?.getItem(k) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  load(): Progress {
+    this.newer = false;
+    this.migratedFrom = null;
+    this.rawBeforeMigration = null;
+    this.source = 'empty';
+    const order: [string, 'main' | 'new' | 'backup'][] = [
+      [PROGRESS_KEY, 'main'],
+      [NEW_KEY, 'new'],
+      [BACKUP_KEYS[0], 'backup'],
+      [BACKUP_KEYS[1], 'backup'],
+    ];
+    for (const [key, source] of order) {
+      const raw = this.get(key);
+      const r = readDoc(raw);
+      if (r === 'newer') {
+        if (key === PROGRESS_KEY) {
+          this.newer = true;
+          return emptyProgress();
+        }
+        continue;
+      }
+      if (!r) continue;
+      this.source = source;
+      if (r.from < SAVE_VERSION) {
+        this.migratedFrom = r.from;
+        this.rawBeforeMigration = raw;
+      }
+      return r.p;
+    }
     return emptyProgress();
   }
+
+  /** false — записати не вдалося (квота, приватний режим): екран скаже про це раз за сесію. */
+  save(p: Progress): boolean {
+    if (this.newer) return true;
+    if (!this.store) return false;
+    try {
+      if (this.rawBeforeMigration) {
+        this.pushBackup(this.rawBeforeMigration);
+        this.rawBeforeMigration = null;
+      }
+      const text = serialize(p, this.build);
+      this.store.setItem(NEW_KEY, text);
+      if (this.store.getItem(NEW_KEY) !== text) return false;
+      this.store.setItem(PROGRESS_KEY, text);
+      this.store.removeItem?.(NEW_KEY);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Копія поточного запису — перед імпортом чи іншою заміною профілю. */
+  backupCurrent(): void {
+    const raw = this.get(PROGRESS_KEY);
+    if (raw) this.pushBackup(raw);
+  }
+
+  private pushBackup(raw: string): void {
+    try {
+      const prev = this.store?.getItem(BACKUP_KEYS[0]);
+      if (prev) this.store?.setItem(BACKUP_KEYS[1], prev);
+      this.store?.setItem(BACKUP_KEYS[0], raw);
+    } catch {
+      // Немає місця на копію — основний запис усе одно важливіший.
+    }
+  }
+
+  /** «Стерти профіль»: основний запис, проміжний і копії. Відновити неможливо. */
+  erase(): void {
+    for (const k of [PROGRESS_KEY, NEW_KEY, ...BACKUP_KEYS]) {
+      try {
+        this.store?.removeItem?.(k);
+      } catch {
+        // Див. вище.
+      }
+    }
+    this.newer = false;
+    this.migratedFrom = null;
+    this.rawBeforeMigration = null;
+  }
 }
 
-export function saveProgress(store: KeyValue | null, p: Progress): void {
+/** Файл профілю для перенесення на інший пристрій (експорт). */
+export function profileFile(p: Progress, build: string): string {
+  return serialize(p, build, { format: FILE_FORMAT });
+}
+
+/** Причина відмови імпорту — ключ рядка інтерфейсу. */
+export type ImportError = 'broken' | 'format' | 'checksum' | 'newer';
+
+/** Файл профілю → профіль поточної версії або причина відмови. */
+export function parseProfileFile(text: string): Progress | ImportError {
+  let d: unknown;
   try {
-    store?.setItem(KEY, JSON.stringify(p));
+    d = JSON.parse(text);
   } catch {
-    // Приватний режим або переповнене сховище: прогрес просто не збережеться.
+    return 'broken';
   }
+  if (!isDoc(d) || d.format !== FILE_FORMAT) return 'format';
+  const doc = verified(d);
+  if (!doc) return 'checksum';
+  const rest = { ...doc };
+  delete rest.format;
+  const m = migrate(rest);
+  if (m === 'newer') return 'newer';
+  if (!m) return 'broken';
+  return normalize(m.doc);
+}
+
+/** Скорочення для простих випадків і старих тестів. */
+export function loadProgress(store: KeyValue | null): Progress {
+  return new ProgressStore(store, '').load();
+}
+
+export function saveProgress(store: KeyValue | null, p: Progress): boolean {
+  return new ProgressStore(store, p.build).save(p);
 }

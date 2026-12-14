@@ -54,7 +54,15 @@ import { discard, logGpuMemory } from './render/dispose';
 import { models } from './render/models';
 import { Hud } from './ui/hud';
 import { showResults, type ResultsView } from './ui/results';
-import { dayNumber, loadProgress, recordMatch, saveProgress } from './meta/progress';
+import {
+  ProgressStore,
+  dayNumber,
+  loadProgress,
+  parseProfileFile,
+  profileFile,
+  recordMatch,
+  type Progress,
+} from './meta/progress';
 import { LobbyView } from './ui/lobby';
 import { t } from './ui/i18n';
 import { CLASS_IDS, LobbyHost, PAUSE_BY_SCREEN, type Slot } from './net/lobby';
@@ -290,7 +298,71 @@ const store = (() => {
     return null;
   }
 })();
-const progress = loadProgress(store);
+// Збереження з міграціями й резервними копіями (пункт 1.1-03).
+const progressStore = new ProgressStore(store, String(__ASSET_V__));
+const progress = progressStore.load();
+if (progressStore.migratedFrom !== null)
+  diag.add('сторінка', `профіль переведено з версії ${progressStore.migratedFrom}`);
+if (progressStore.source === 'new' || progressStore.source === 'backup') {
+  diag.add(
+    'сторінка',
+    `основний запис профілю не прочитався — відновлено (${progressStore.source})`,
+  );
+  lobbyView.setNotice(t.saveRestored);
+}
+if (progressStore.newer) {
+  diag.add('сторінка', 'профіль записано новішою версією гри — не перезаписую');
+  lobbyView.setNotice(t.saveNewer);
+}
+// Safari й інші браузери можуть стерти сховище сайту, яким давно не користувались.
+void navigator.storage
+  ?.persist?.()
+  .then((ok) => diag.add('сторінка', ok ? 'сховище стійке' : 'сховище може стерти браузер'))
+  .catch(() => {});
+let saveWarned = false;
+function saveProgressNow(): void {
+  if (progressStore.save(progress) || saveWarned) return;
+  saveWarned = true;
+  diag.add('помилка', 'прогрес не записався у сховище');
+  lobbyView.setNotice(t.saveFailed);
+}
+/** Замінити профіль на місці: решта коду тримає посилання на той самий об'єкт. */
+function replaceProgress(next: Progress): void {
+  for (const k of Object.keys(progress)) delete (progress as unknown as Record<string, unknown>)[k];
+  Object.assign(progress, next);
+  lobbyView.setProgress(progress, dayNumber(new Date()));
+}
+lobbyView.onProfileExport = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(
+    new Blob([profileFile(progress, String(__ASSET_V__))], { type: 'application/json' }),
+  );
+  a.download = `horizon-profile-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+const profileLine = (p: Progress) =>
+  t.profileSummary(p.records.matches, p.records.wins, Object.keys(p.achievements).length);
+lobbyView.onProfileImport = (text) => {
+  const next = parseProfileFile(text);
+  if (typeof next === 'string') {
+    window.alert(t.profileImportError[next] ?? next);
+    return;
+  }
+  if (!window.confirm(t.profileImportConfirm(profileLine(progress), profileLine(next)))) return;
+  progressStore.backupCurrent();
+  replaceProgress(next);
+  saveProgressNow();
+  diag.add('сторінка', 'профіль відновлено з файлу');
+  lobbyView.setNotice(t.profileImported);
+};
+lobbyView.onProfileErase = () => {
+  if (!window.confirm(t.profileEraseConfirm)) return;
+  progressStore.erase();
+  replaceProgress(progressStore.load());
+  diag.add('сторінка', 'профіль стерто');
+  lobbyView.setNotice('');
+};
 lobbyView.setProgress(progress, dayNumber(new Date()));
 const keyboardLayout = new Map<Slot, KeyLayout>();
 const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -999,7 +1071,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
       day,
     });
     if (!mirror) {
-      saveProgress(store, progress);
+      saveProgressNow();
       lobbyView.setProgress(progress, day);
     }
     const hint = nextHint(summary, m.settings.preset);

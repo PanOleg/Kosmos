@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "records": {
+    "matches": 14,
+    "wins": 3,
+    "kills": 2140,
+    "revives": 41,
+    "parts": 9310,
+    "bestWave": 10,
+    "fastestWin": 1312,
+    "bestKills": 187,
+    "endlessBest": 22,
+    "classKills": { "assault": 980, "engineer": 420, "medic": 310, "tech": 402, "kid": 28 },
+    "classRevives": { "medic": 31, "assault": 6, "kid": 4 },
+    "classWins": { "engineer": 2, "medic": 3, "assault": 3 },
+    "mapWins": { "station": 2, "desert": 1 }
+  },
+  "achievements": {
+    "first": 20405,
+    "wave5": 20405,
+    "foreman": 20407,
+    "victory": 20410,
+    "angel": 20411,
+    "hundred": 20411,
+    "regular": 20420,
+    "medic30": 20420,
+    "desertWin": 20421,
+    "endless20": 20422
+  },
+  "contractDay": 20425,
+  "streak": 2,
+  "board": [
+    { "wave": 22, "players": 3, "map": "station", "day": 20422 },
+    { "wave": 17, "players": 2, "map": "desert", "day": 20419 }
+  ]
+}

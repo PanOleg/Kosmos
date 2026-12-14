@@ -70,6 +70,9 @@ const css = `
 .lobby .crew .rec span { opacity: .65; }
 .lobby .crew .rec b { font-variant-numeric: tabular-nums; text-align: right; }
 .lobby .crew .board { font-size: calc(12 * var(--u)); opacity: .85; display: flex; flex-direction: column; gap: calc(2 * var(--u)); margin-top: calc(-6 * var(--u)); }
+.lobby .crew .note { font-size: calc(12 * var(--u)); padding: calc(8 * var(--u)) calc(10 * var(--u)); border-radius: calc(8 * var(--u)); background: rgba(255,90,60,.14); border: 1px solid rgba(255,120,90,.45); }
+.lobby .crew .prof { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); margin-top: auto; }
+.lobby .crew .prof button { font-size: calc(11 * var(--u)); padding: calc(4 * var(--u)) calc(8 * var(--u)); border-radius: calc(8 * var(--u)); border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; cursor: pointer; }
 .lobby .crew .ach { display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)); }
 .lobby .crew .ach i { font-style: normal; font-size: calc(10 * var(--u)); padding: calc(2 * var(--u)) calc(6 * var(--u)); border-radius: calc(99 * var(--u)); background: rgba(255,255,255,.06);
   opacity: .4; }
@@ -165,12 +168,43 @@ export class LobbyView {
     hint.className = 'hint';
     hint.textContent = t.lobbyKeysHint;
     this.crewEl.className = 'crew';
+    this.crewEl.addEventListener('click', (e) => this.onCrewClick(e));
+    this.fileInput.addEventListener('change', () => {
+      const f = this.fileInput.files?.[0];
+      this.fileInput.value = '';
+      if (f) void f.text().then((s) => this.onProfileImport(s));
+    });
     this.root.append(join, right, this.crewEl, hint);
     document.body.appendChild(this.root);
   }
 
+  /** Повідомлення про збереження над панеллю «Екіпаж»; '' — прибрати. */
+  private notice = '';
+  /** Збереження профілю у файл, відновлення з файлу, стирання (пункт 1.1-03). */
+  onProfileExport: () => void = () => {};
+  onProfileImport: (text: string) => void = () => {};
+  onProfileErase: () => void = () => {};
+  private readonly fileInput = Object.assign(document.createElement('input'), {
+    type: 'file',
+    accept: '.json,application/json',
+  });
+  private lastProgress: { p: Progress; day: number } | null = null;
+
+  setNotice(text: string): void {
+    this.notice = text;
+    if (this.lastProgress) this.setProgress(this.lastProgress.p, this.lastProgress.day);
+  }
+
+  private onCrewClick(e: Event): void {
+    const a = (e.target as HTMLElement).closest('button')?.dataset.prof;
+    if (a === 'export') this.onProfileExport();
+    else if (a === 'import') this.fileInput.click();
+    else if (a === 'erase') this.onProfileErase();
+  }
+
   /** Панель «Екіпаж»: контракт дня й серія, рекорди, досягнення (DECISIONS.md, п. 48). */
   setProgress(p: Progress, day: number): void {
+    this.lastProgress = { p, day };
     this.beaten = new Set(Object.keys(p.records.mapWins).filter((m) => p.records.mapWins[m]! > 0));
     this.renderSettings();
     const c = contractOf(day);
@@ -185,7 +219,7 @@ export class LobbyView {
       const on = p.achievements[a.id] !== undefined;
       return `<i class="${on ? 'on' : ''}" title="${desc}">${on ? '' : '🔒 '}${name}</i>`;
     }).join('');
-    this.crewEl.innerHTML = `<h3>${t.crew}</h3>
+    this.crewEl.innerHTML = `${this.notice ? `<div class="note">${this.notice}</div>` : ''}<h3>${t.crew}</h3>
       <div class="ct ${done ? 'done' : ''}"><span>${t.contract}${done ? ` · ${t.contractDone}` : ''}${streak ? ` · ${t.streak(streak)}` : ''}</span><b>${t.contractText[c.id] ?? c.id}</b></div>
       <div class="rec">
         <span>${t.recMatches}</span><b>${r.matches}</b>
@@ -206,7 +240,8 @@ export class LobbyView {
           : ''
       }
       <h3>${t.achievementsOf(got, ACHIEVEMENTS.length)}</h3>
-      <div class="ach">${chips}</div>`;
+      <div class="ach">${chips}</div>
+      <div class="prof"><button data-prof="export">${t.profileExport}</button><button data-prof="import">${t.profileImport}</button><button data-prof="erase">${t.profileErase}</button></div>`;
   }
 
   setRoom(query: string, code: string | null, controllerUrl: string, error = ''): void {

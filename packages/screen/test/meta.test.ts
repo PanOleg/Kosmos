@@ -171,11 +171,13 @@ describe('meta progress', () => {
     const store = {
       getItem: (k: string) => m.get(k) ?? null,
       setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
     };
     const p = emptyProgress();
     recordMatch(p, sum(), ctx());
     saveProgress(store, p);
     expect(loadProgress(store).records.matches).toBe(1);
+    // Резервних копій немає (міграції не було) — зіпсований запис дає порожній профіль.
     m.set('horizon-progress', '{oops');
     expect(loadProgress(store).records.matches).toBe(0);
   });
