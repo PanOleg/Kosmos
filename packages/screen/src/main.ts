@@ -51,6 +51,7 @@ import { Sfx } from './audio/sfx';
 import { PostFx } from './render/post';
 import { AbilityRenderer } from './render/abilities';
 import { PropRenderer, RocketRenderer } from './render/hazards';
+import { HiddenEnemyMarkers, tallEdges } from './render/xray';
 import { BossRenderer } from './render/boss';
 import { discard, logGpuMemory } from './render/dispose';
 import { models } from './render/models';
@@ -281,6 +282,8 @@ function makeArena(settings: SessionSettings): ArenaView {
   arenaSettings = settings;
   const map = buildConfig(settings).map;
   const a = map.id === 'station' ? buildArena(map) : buildDesertArena(map);
+  // Світла кромка високих перешкод (пункт 1.1-15).
+  a.group.add(tallEdges(map.obstacles));
   fogBase = a.sky.fogDensity;
   (scene.background as THREE.Color).setHex(a.sky.background);
   (scene.fog as THREE.FogExp2).color.setHex(a.sky.fog);
@@ -503,6 +506,7 @@ interface Match {
   fx: FxDirector;
   abilityR: AbilityRenderer;
   rocketR: RocketRenderer;
+  hiddenR: HiddenEnemyMarkers;
   propR: PropRenderer;
   bossR: BossRenderer;
   hud: Hud;
@@ -606,6 +610,7 @@ function launch(
     pickupR: new PickupRenderer(scene, game.state.pickups.length, game.config.map.id),
     fx,
     rocketR: new RocketRenderer(scene, game.state.rockets.length),
+    hiddenR: new HiddenEnemyMarkers(scene, game.state.enemies.length, game.config.map.obstacles),
     propR: new PropRenderer(scene, game.state.props.length),
     bossR: new BossRenderer(scene, game.config.map),
     abilityR: new AbilityRenderer(scene, fx.sparks, sfx, cam, game.state.players.length),
@@ -624,6 +629,7 @@ function launch(
   diagView.setButtonVisible(false);
   if (DEBUG) {
     (window as unknown as { game: Game }).game = game;
+    (window as unknown as { hiddenR: HiddenEnemyMarkers }).hiddenR = match.hiddenR;
     // window.spawn('kamikaze', 3) — будь-який ворог біля випадкового люка/шлюзу.
     (window as unknown as { spawn: (t: EnemyType, n?: number) => void }).spawn = (t, n = 1) => {
       const pts = ['wasp', 'kamikaze', 'sniper', 'swarm'].includes(t)
@@ -1164,6 +1170,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
   m.fx.update(g, dt);
   m.abilityR.update(g, dt, time);
   m.rocketR.update(g.state.rockets, time);
+  m.hiddenR.update(g.state.enemies, alpha, cam.camera, time);
   m.propR.update(g.state.props, dt);
   m.bossR.update(g.state.boss, g.state.enemies, ps, dt, time);
   // Фаза 1 Ядра: станція гасить світло, лишаються ліхтарі гравців і світні смуги.

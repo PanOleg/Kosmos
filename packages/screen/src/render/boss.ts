@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { darkOutline } from './outline';
 import {
   CORE,
   CORE_CRANE,
@@ -533,6 +534,7 @@ export class BossRenderer {
       zoneMat(),
     );
     this.zone.position.y = 0.04;
+    this.zone.add(darkOutline(0.93, 1, 0.05));
     this.zoneFill.position.y = 0.035;
     this.zone.visible = this.zoneFill.visible = false;
     scene.add(this.zone, this.zoneFill);

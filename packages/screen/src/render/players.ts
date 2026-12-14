@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { darkOutline } from './outline';
 import type { ClassId, Player } from '@horizon/sim';
 import { PALETTE, classColor } from './palette';
 import { BOX, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
@@ -370,6 +371,7 @@ export class PlayerView {
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 }),
     );
     this.ring.position.y = 0.02;
+    this.ring.add(darkOutline(0.62, 0.78));
     this.root.add(this.ring);
     // Контактна тінь-пляма: «ставить» персонажа на підлогу й без карти тіней (слабкий екран).
     const blob = new THREE.Mesh(BLOB_GEO, BLOB_MAT);

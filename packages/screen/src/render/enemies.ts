@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { darkOutline } from './outline';
 import {
   GUNNER,
   GUNNER_PEEK,
@@ -512,6 +513,7 @@ export function buildEnemyVisual(type: EnemyType, instanced = false): EnemyVisua
   );
   ring.position.y = 0.03;
   ring.visible = false;
+  ring.add(darkOutline(0.75, 1));
   root.add(ring);
   // Лазер прицілювання Стрільця: тонка лінія до цілі — видно, звідки і куди прилетить.
   const laser = new THREE.Mesh(

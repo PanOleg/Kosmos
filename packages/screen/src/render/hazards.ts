@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { darkOutline } from './outline';
 import type { Prop, Rocket } from '@horizon/sim';
 import { PALETTE } from './palette';
 import { toX, toZ } from './coords';
@@ -46,6 +47,7 @@ export class RocketRenderer {
       );
       const missile = new THREE.Mesh(missileGeo, missileMat);
       zone.position.y = 0.035;
+      zone.add(darkOutline(0.93, 1, 0.05));
       fill.position.y = 0.03;
       for (const m of [zone, fill, missile]) {
         m.visible = false;
