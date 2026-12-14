@@ -6,6 +6,8 @@ import { ACHIEVEMENTS, CONTRACTS, SKINS } from '../src/meta/progress';
 import { t } from '../src/ui/i18n';
 import { MASTERY, THREAT_NO_UNLOCK_MOD, THREAT_UNLOCK_PRESETS } from '../src/meta/ladder';
 import { BESTIARY, CREW, CREW_REWARDS, DAY_MARKS, WEEKLY } from '../src/meta/station';
+import { FINDS } from '../src/meta/finds';
+import { MAP_STAGES, STAGES } from '../src/meta/stages';
 
 /**
  * Знімок мета-прогресу для документів (docs/документи/дані/мета.json): перелік досягнень,
@@ -36,6 +38,22 @@ function snapshot() {
     mastery: { _source: 'packages/screen/src/meta/ladder.ts', ...MASTERY },
     crew: { _source: 'packages/screen/src/meta/station.ts', ...CREW, rewards: CREW_REWARDS },
     bestiary: { _source: 'packages/screen/src/meta/station.ts', ...BESTIARY },
+    finds: {
+      _source: 'packages/screen/src/meta/finds.ts',
+      revealRadius: FINDS.revealRadius,
+      pickupRadius: FINDS.pickupRadius,
+      cacheStand: FINDS.cacheStand,
+      perMatch: FINDS.perMatch,
+      xpNew: FINDS.xpNew,
+      cacheTrace: [...FINDS.cacheTrace],
+      perMap: Object.fromEntries(
+        Object.entries(FINDS.points).map(([k, v]) => [
+          k,
+          { finds: v.finds.length, caches: v.caches.length },
+        ]),
+      ),
+    },
+    stages: { _source: 'packages/screen/src/meta/stages.ts', ...STAGES, map: MAP_STAGES },
     weekly: {
       _source: 'packages/screen/src/meta/station.ts',
       dayMarks: DAY_MARKS,

@@ -1,7 +1,7 @@
 import { MASTERY, starCount } from '../meta/ladder';
 import type { Progress } from '../meta/progress';
 import { FINDS, albumCount } from '../meta/finds';
-import { STAGES } from '../meta/stages';
+import { MAP_STAGES, STAGES } from '../meta/stages';
 import {
   BESTIARY,
   CREW_REWARDS,
@@ -161,11 +161,47 @@ function albumBlock(p: Progress): string {
 }
 
 /** Уся сторінка «Станції» з профілю. */
-export function stationHtml(p: Progress, stage = { now: 0, open: 0 }): string {
-  const next = STAGES.station.levels[stage.open + 1];
-  const look = `<div class="look">${t.stageLine(stage.now, t.stageName[stage.now] ?? '')}${
-    stage.open > 0 ? ` · ${t.stagePick}` : ''
-  }${next ? ` · ${t.stageNext(next)}` : ''}</div>`;
+/** Що показати в рядку вигляду: карта з лобі, її стадія й час доби. */
+export interface StationLook {
+  mapId: string;
+  now: number;
+  open: number;
+  /** Зірки карти; null — станція (стадії за рівнем екіпажу). */
+  stars: number | null;
+  /** Вибраний час доби; -1 — випадково з відкритих. */
+  variant: number;
+  variants: number[];
+}
+const NO_LOOK: StationLook = {
+  mapId: 'station',
+  now: 0,
+  open: 0,
+  stars: null,
+  variant: -1,
+  variants: [0],
+};
+
+function lookLine(l: StationLook): string {
+  const station = l.stars === null;
+  const names = station ? t.stageName : (t.mapStageName[l.mapId] ?? []);
+  const parts = [t.stageLine(t.mapName[l.mapId] ?? l.mapId, l.now, names[l.now] ?? '')];
+  if (station) {
+    const next = STAGES.station.levels[l.open + 1];
+    if (next) parts.push(t.stageNext(next));
+  } else {
+    const next = MAP_STAGES.thresholds[l.open + 1];
+    parts.push(next ? t.starsNext(l.stars ?? 0, next) : t.starsAll(l.stars ?? 0));
+  }
+  if (l.open > 0) parts.push(t.stagePick);
+  if (l.variants.length > 1) {
+    const v = l.variant === -1 ? t.todRandom : (t.todName[l.mapId]?.[l.variant] ?? '');
+    parts.push(t.todLine(v));
+  }
+  return `<div class="look">${parts.join(' · ')}</div>`;
+}
+
+export function stationHtml(p: Progress, l: StationLook = NO_LOOK): string {
+  const look = lookLine(l);
   return `<div class="box"><h2>${t.stationTitle}</h2>${look}<div class="cols">
     ${crewBlock(p)}${weeklyBlock(p)}${bestiaryBlock(p)}${albumBlock(p)}
     <div><h3>${t.masteryOf(starCount(p), MASTERY.total)}</h3>${masteryGrid(p)}</div>
@@ -175,7 +211,7 @@ export function stationHtml(p: Progress, stage = { now: 0, open: 0 }): string {
 export class StationOverlay {
   private readonly root = document.createElement('div');
   private progress: Progress | null = null;
-  private stage = { now: 0, open: 0 };
+  private look: StationLook = NO_LOOK;
 
   constructor() {
     const style = document.createElement('style');
@@ -192,17 +228,17 @@ export class StationOverlay {
 
   setProgress(p: Progress): void {
     this.progress = p;
-    if (this.open) this.root.innerHTML = stationHtml(p, this.stage);
+    if (this.open) this.root.innerHTML = stationHtml(p, this.look);
   }
 
-  /** Стадія станції (3-01): яка показана й яка найвища відкрита. */
-  setStage(now: number, open: number): void {
-    this.stage = { now, open };
-    if (this.open && this.progress) this.root.innerHTML = stationHtml(this.progress, this.stage);
+  /** Вигляд карти з лобі (3-01, 3-02): стадія, зірки, час доби. */
+  setLook(look: StationLook): void {
+    this.look = look;
+    if (this.open && this.progress) this.root.innerHTML = stationHtml(this.progress, look);
   }
 
   show(on: boolean): void {
-    if (on && this.progress) this.root.innerHTML = stationHtml(this.progress, this.stage);
+    if (on && this.progress) this.root.innerHTML = stationHtml(this.progress, this.look);
     this.root.classList.toggle('on', on);
   }
 

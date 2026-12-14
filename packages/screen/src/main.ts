@@ -24,7 +24,7 @@ import { roomCode } from './net/roomCode';
 import { SwUpdater, updateSafe } from './sw/register';
 import { HostSteps } from './ui/hostSteps';
 import { LinkCard } from './ui/linkCard';
-import { StationOverlay } from './ui/stationView';
+import { StationOverlay, type StationLook } from './ui/stationView';
 import { HelpOverlay } from './ui/help';
 import { DiagView } from './ui/diagView';
 import { diag, logErr, logNet, startUpload, watchPage } from './diag';
@@ -81,7 +81,15 @@ import { setShadows } from './render/shadows';
 import { MAP_VOICE, dispatchMatchEvents, type MatchEventDeps } from './match/events';
 import { stepMirrorTicks } from './match/mirrorStep';
 import { FindRun } from './meta/finds';
-import { pickStage, stationCalm, stationStageOpen } from './meta/stages';
+import {
+  mapStageOpen,
+  mapStars,
+  mapVariantsOpen,
+  pickStage,
+  pickVariant,
+  stationCalm,
+  stationStageOpen,
+} from './meta/stages';
 import { FindRenderer } from './render/finds';
 import { ErrorGate } from './frameGuard';
 import { keepScreenAwake } from './wake';
@@ -257,7 +265,7 @@ const help = new HelpOverlay();
 const station = new StationOverlay();
 function toggleStation(): void {
   station.setProgress(progress);
-  station.setStage(stationStage(), stationStageOpen(progress));
+  station.setLook(stationLook());
   station.toggle();
 }
 // Картка «Зв'язок із телефонами» (пункт 1.1-16): клавіша C або плашка в лобі.
@@ -308,14 +316,17 @@ let stormK = 0;
 let ambience: Ambience | null = null;
 /** Налаштування, з якими збудовано поточну арену. */
 let arenaSettings: SessionSettings;
-/** Стадія станції (3-01); до завантаження профілю — чинний вигляд. */
-let stationStage: () => number = () => 0;
+/** Стадія й час доби карти (3-01, 3-02); до завантаження профілю — чинний вигляд. */
+let lookStage: (mapId: string) => number = () => 0;
+let lookVariant: (mapId: string) => number = () => 0;
 /** ?debug: window.stage(n) — показати стадію n без рівня екіпажу (для огляду вигляду). */
 let forcedStage: number | null = null;
 function makeArena(settings: SessionSettings): ArenaView {
   arenaSettings = settings;
   const map = buildConfig(settings).map;
-  const a = map.id === 'station' ? buildArena(map, stationStage()) : buildDesertArena(map);
+  const stage = lookStage(map.id);
+  const variant = map.id === 'station' ? 0 : lookVariant(map.id);
+  const a = map.id === 'station' ? buildArena(map, stage) : buildDesertArena(map, stage, variant);
   // Світла кромка високих перешкод (пункт 1.1-15).
   a.group.add(tallEdges(map.obstacles));
   fogBase = a.sky.fogDensity;
@@ -332,7 +343,11 @@ function makeArena(settings: SessionSettings): ArenaView {
   music.setTheme(map.id);
   voice.setTheme(map.id === 'station' ? 'station' : 'desert');
   scene.environmentIntensity = envBase;
-  ambience = createAmbience(map.id);
+  ambience = createAmbience(map.id, {
+    // Ліс: «Тихий дощ» — краплі; «Серце лісу» — блакитний пилок, не як світіння Світляка.
+    rain: map.id === 'forest' && variant === 3,
+    pollen: map.id === 'forest' && stage >= 3 ? 0x9ad8ff : undefined,
+  });
   a.group.add(ambience.group);
   scene.add(a.group);
   return a;
@@ -385,46 +400,102 @@ const store = (() => {
 const progressStore = new ProgressStore(store, String(__ASSET_V__));
 const progress = progressStore.load();
 /**
- * Стадія станції (3-01): найвища відкрита або вибрана в «Станції» (клавіша V). Вибір — не
- * прогрес, а налаштування вигляду цього екрана: окремий ключ, як підказки карт.
+ * Вигляд карт (3-01, 3-02): стадія — найвища відкрита або вибрана в «Станції» (клавіша V),
+ * час доби — клавіша B. Вибір — не прогрес, а налаштування вигляду цього екрана: окремі ключі,
+ * як підказки карт.
  */
 const LOOK_KEY = 'horizon-look';
-stationStage = (): number => {
+const TOD_KEY = 'horizon-tod';
+function readLook(key: string): Record<string, number> {
+  try {
+    const raw = store?.getItem(key);
+    if (!raw) return {};
+    const v: unknown = JSON.parse(raw);
+    // Перший формат (3-01): лише число — стадія станції.
+    if (typeof v === 'number') return { station: v };
+    if (!v || typeof v !== 'object') return {};
+    const out: Record<string, number> = {};
+    for (const [k, n] of Object.entries(v)) if (Number.isInteger(n)) out[k] = n as number;
+    return out;
+  } catch {
+    return {};
+  }
+}
+function writeLook(key: string, map: string, n: number): void {
+  try {
+    store?.setItem(key, JSON.stringify({ ...readLook(key), [map]: n }));
+  } catch {
+    // Не збереглось — діє до перебудови арени.
+  }
+}
+function stageOpen(mapId: string): number {
+  return mapId === 'station' ? stationStageOpen(progress) : mapStageOpen(progress, mapId);
+}
+lookStage = (mapId: string): number => {
   if (forcedStage !== null) return forcedStage;
   // Другий екран показує чинний вигляд: прогрес екіпажу живе на головному.
   if (params.has('watch')) return 0;
-  let picked: number | undefined;
-  try {
-    const v = Number(store?.getItem(LOOK_KEY) ?? NaN);
-    if (Number.isInteger(v)) picked = v;
-  } catch {
-    // Сховище недоступне — найвища відкрита.
-  }
-  return pickStage(stationStageOpen(progress), picked);
+  return pickStage(stageOpen(mapId), readLook(LOOK_KEY)[mapId]);
 };
-// Арену лобі збудовано до завантаження профілю — зі стадією 0.
-if (currentMapId === 'station' && stationStage() !== 0) {
+/** Варіант часу доби: типово — випадково з відкритих, щоразу при побудові арени. */
+lookVariant = (mapId: string): number => {
+  if (params.has('watch')) return 0;
+  const open = mapVariantsOpen(mapId, lookStage(mapId));
+  return pickVariant(open, readLook(TOD_KEY)[mapId] ?? -1, Math.random());
+};
+// Арену лобі збудовано до завантаження профілю — з чинним виглядом.
+if (
+  lookStage(currentMapId) !== 0 ||
+  mapVariantsOpen(currentMapId, lookStage(currentMapId)).length > 1
+) {
   discard([arena.group]);
   arena = makeArena(lobbyView.settings);
 }
+function rebuildLobbyArena(force = false): void {
+  if (match && !force) return;
+  discard([arena.group]);
+  arena = makeArena(arenaSettings);
+}
 if (DEBUG)
-  (window as unknown as { stage: (n: number) => void }).stage = (n) => {
-    forcedStage = n;
-    discard([arena.group]);
-    arena = makeArena(arenaSettings);
+  Object.assign(window as unknown as Record<string, unknown>, {
+    /** Показати стадію n без прогресу (для огляду вигляду). */
+    stage: (n: number) => {
+      forcedStage = n;
+      rebuildLobbyArena(true);
+    },
+    /** Вибрати час доби карти з лобі (-1 — випадково). */
+    tod: (n: number) => {
+      writeLook(TOD_KEY, currentMapId, n);
+      rebuildLobbyArena(true);
+    },
+  });
+/** V у «Станції»: наступна відкрита стадія карти з лобі. */
+function cycleStage(): void {
+  const open = stageOpen(currentMapId);
+  writeLook(LOOK_KEY, currentMapId, (lookStage(currentMapId) + 1) % (open + 1));
+  rebuildLobbyArena();
+}
+/** B у «Станції»: час доби — «випадково», далі кожен відкритий. */
+function cycleVariant(): void {
+  const open = mapVariantsOpen(currentMapId, lookStage(currentMapId));
+  if (open.length < 2) return;
+  const cur = readLook(TOD_KEY)[currentMapId] ?? -1;
+  const order = [-1, ...open];
+  const next = order[(order.indexOf(cur) + 1) % order.length] ?? -1;
+  writeLook(TOD_KEY, currentMapId, next);
+  rebuildLobbyArena();
+}
+function stationLook(): StationLook {
+  const mapId = currentMapId;
+  const now = lookStage(mapId);
+  return {
+    mapId,
+    now,
+    open: stageOpen(mapId),
+    stars: mapId === 'station' ? null : mapStars(progress, mapId),
+    variant: readLook(TOD_KEY)[mapId] ?? -1,
+    variants: mapVariantsOpen(mapId, now),
   };
-function cycleStationStage(): void {
-  const open = stationStageOpen(progress);
-  const next = (stationStage() + 1) % (open + 1);
-  try {
-    store?.setItem(LOOK_KEY, String(next));
-  } catch {
-    // Не збереглось — діє до перезавантаження арени.
-  }
-  if (!match && currentMapId === 'station') {
-    discard([arena.group]);
-    arena = makeArena(arenaSettings);
-  }
 }
 if (progressStore.migratedFrom !== null)
   diag.add('сторінка', `профіль переведено з версії ${progressStore.migratedFrom}`);
@@ -935,9 +1006,10 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (station.open) {
-    if (e.code === 'KeyV' && !e.repeat) {
-      cycleStationStage();
-      station.setStage(stationStage(), stationStageOpen(progress));
+    if ((e.code === 'KeyV' || e.code === 'KeyB') && !e.repeat) {
+      if (e.code === 'KeyV') cycleStage();
+      else cycleVariant();
+      station.setLook(stationLook());
     }
     return;
   }

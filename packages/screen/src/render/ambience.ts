@@ -74,8 +74,30 @@ function rng(seed: number): () => number {
   };
 }
 
-export function createAmbience(mapId: string): Ambience {
-  const look = LOOKS[mapId] ?? LOOKS.station!;
+/**
+ * Вигляд стадій (3-02): «Тихий дощ» Лісу — краплі замість пилку в тому самому Points;
+ * «Серце лісу» — пилок блакитний, не схожий на світіння Світляка.
+ */
+export interface AmbienceLook {
+  rain?: boolean;
+  pollen?: number;
+}
+
+export function createAmbience(mapId: string, opts: AmbienceLook = {}): Ambience {
+  const base = LOOKS[mapId] ?? LOOKS.station!;
+  const look: Look = opts.rain
+    ? {
+        ...base,
+        color: 0xa8c8ff,
+        size: 0.07,
+        opacity: 0.55,
+        wind: [0.2, -6, 0.1],
+        top: 8,
+        additive: false,
+      }
+    : opts.pollen !== undefined
+      ? { ...base, color: opts.pollen }
+      : base;
   const group = new THREE.Group();
   const r = rng(7);
   const pos = new Float32Array(look.count * 3);

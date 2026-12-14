@@ -78,6 +78,8 @@ export interface Progress {
   contracts: Contracts;
   /** 2-12: альбом карти — біти знайдених знахідок і відчинених схованок. */
   album: Record<string, AlbumEntry>;
+  /** 3-02: зіграні матчі за картами (зірки карти). */
+  mapPlays: Record<string, number>;
 }
 
 export interface BestiaryEntry {
@@ -280,6 +282,7 @@ export function emptyProgress(): Progress {
     kidStickers: {},
     contracts: { daysPlayed: 0, lastDay: -1, streakLegacy: 0, week: -1, list: [], seals: [] },
     album: {},
+    mapPlays: {},
   };
 }
 
@@ -305,6 +308,7 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
   const newRecords: string[] = [];
   const bestKills = Math.max(0, ...s.players.map((q) => q.kills));
   r.matches++;
+  p.mapPlays[s.map] = (p.mapPlays[s.map] ?? 0) + 1;
   if (s.beatCore) {
     r.wins++;
     r.mapWins[s.map] = (r.mapWins[s.map] ?? 0) + 1;
@@ -496,6 +500,7 @@ function normalize(doc: Doc): Progress {
     kidStickers: counts(doc.kidStickers),
     contracts: normContracts(doc.contracts, e.contracts),
     album: normAlbum(doc.album),
+    mapPlays: counts(doc.mapPlays),
   } as Progress;
   return withRetro(out);
 }

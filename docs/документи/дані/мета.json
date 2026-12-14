@@ -440,6 +440,87 @@
       "forest"
     ]
   },
+  "finds": {
+    "_source": "packages/screen/src/meta/finds.ts",
+    "revealRadius": 8,
+    "pickupRadius": 1.5,
+    "cacheStand": 1.5,
+    "perMatch": 2,
+    "xpNew": 10,
+    "cacheTrace": [
+      "shell",
+      "sniper",
+      "swarm"
+    ],
+    "perMap": {
+      "station": {
+        "finds": 9,
+        "caches": 3
+      },
+      "desert": {
+        "finds": 9,
+        "caches": 3
+      },
+      "ice": {
+        "finds": 9,
+        "caches": 3
+      },
+      "forest": {
+        "finds": 9,
+        "caches": 3
+      }
+    }
+  },
+  "stages": {
+    "_source": "packages/screen/src/meta/stages.ts",
+    "station": {
+      "levels": [
+        0,
+        2,
+        4,
+        7,
+        11,
+        16
+      ]
+    },
+    "budget": {
+      "drawCalls": 1,
+      "triangles": 3000
+    },
+    "map": {
+      "stars": {
+        "match": 1,
+        "win": 2,
+        "find": 1
+      },
+      "thresholds": [
+        0,
+        3,
+        8,
+        15
+      ],
+      "variants": {
+        "desert": [
+          0,
+          1,
+          2,
+          3,
+          2
+        ],
+        "ice": [
+          0,
+          1,
+          2
+        ],
+        "forest": [
+          0,
+          1,
+          2,
+          2
+        ]
+      }
+    }
+  },
   "weekly": {
     "_source": "packages/screen/src/meta/station.ts",
     "dayMarks": [

@@ -10,7 +10,7 @@ const sample = (name: string) =>
 
 describe('розділи збереження версії 2 гри', () => {
   test('кожен розділ — окрема міграція: 2→3 загроза, 3→4 екіпаж, 4→5 бестіарій, 5→6 майстерність, 6→7 контракти, 7→8 альбом', () => {
-    expect(SAVE_VERSION).toBe(8);
+    expect(SAVE_VERSION).toBe(9);
     const v2 = sample('v2.json');
     const v3 = MIGRATIONS[2]!(v2);
     expect(v3.v).toBe(3);

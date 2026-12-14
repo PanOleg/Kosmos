@@ -5,7 +5,7 @@
  * Без DOM і сховища: лише перетворення даних.
  */
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 type Doc = Record<string, unknown>;
 
@@ -64,6 +64,17 @@ export const MIGRATIONS: Record<number, (d: Doc) => Doc> = {
   },
   /** 7 → 8, пункт 2-12: альбом знахідок і схованок за картами. Старі матчі знахідок не мали. */
   7: (d) => ({ ...d, v: 8, album: {} }),
+  /**
+   * 8 → 9, пункт 3-02: зіграні матчі за картами — для зірок карти. Раніше їх не рахували;
+   * нижня межа — перемоги на карті (кожна перемога — зіграний матч).
+   */
+  8: (d) => {
+    const r = (d.records ?? {}) as Record<string, unknown>;
+    const wins = (r.mapWins ?? {}) as Record<string, unknown>;
+    const plays: Record<string, number> = {};
+    for (const [k, v] of Object.entries(wins)) if (typeof v === 'number' && v > 0) plays[k] = v;
+    return { ...d, v: 9, mapPlays: plays };
+  },
 };
 
 /**

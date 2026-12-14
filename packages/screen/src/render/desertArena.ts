@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { MapDef, Obstacle } from '@horizon/sim';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { toX, toZ } from './coords';
-import { SHADOW_HALF, followShadow, type ArenaView } from './arena';
+import { SHADOW_HALF, followShadow, type ArenaSky, type ArenaView } from './arena';
 import { contactShadows } from './contact';
 import { shared } from './dispose';
 import { models } from './models';
@@ -22,6 +22,8 @@ const SUN_OFFSET = new THREE.Vector3(-25, 45, 18);
 /** Груба куля для дюн, мішків і острівців: з пласким затіненням різниці не видно, трикутників утричі менше. */
 const LOW = shared(new THREE.SphereGeometry(0.5, 8, 5));
 const BAG = shared(new THREE.SphereGeometry(0.5, 6, 4));
+/** Квіти й вогники стадій (3-02): 8 трикутників замість 168 у сфери. */
+const GEM = shared(new THREE.OctahedronGeometry(0.5, 0));
 const DESERT = {
   rock: [0xa8714a, 0x8f5e3e, 0xb98a5c, 0x9c6844],
   dune: [0xdcb37a, 0xd4a96e, 0xe6c290],
@@ -247,7 +249,7 @@ function propModel(out: THREE.Group, key: string, o: Obstacle): boolean {
   return true;
 }
 
-export function buildDesertArena(map: MapDef): ArenaView {
+export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView {
   ICY = map.id === 'ice';
   WOOD = map.id === 'forest';
   C = WOOD ? FOREST : ICY ? ICE : DESERT;
@@ -385,7 +387,7 @@ export function buildDesertArena(map: MapDef): ArenaView {
   for (const src of map.obstacles) {
     const o = { ...src, tag: (SAME_AS[src.tag] ?? src.tag) as string };
     if (o.tag === 'core' && o.kind === 'circle') {
-      reactor = WOOD ? crystalAltar(o.r, o.height) : drillRig(o.r, o.height);
+      reactor = WOOD ? crystalAltar(o.r, o.height, stage >= 3) : drillRig(o.r, o.height);
       g.add(reactor);
       continue;
     }
@@ -609,6 +611,9 @@ export function buildDesertArena(map: MapDef): ArenaView {
         );
       }
 
+  // ---------- Стадії карти (3-02): лише вигляд, усе в тих самих злитих мешах ----------
+  stageDecor(map, stage, solid, glow, free);
+
   const solidMesh = new THREE.Mesh(
     merge(solid),
     new THREE.MeshStandardMaterial({
@@ -699,17 +704,24 @@ export function buildDesertArena(map: MapDef): ArenaView {
   }
 
   // ---------- Світло: яскравий день (пустеля) або полярні сутінки (крижана база) ----------
-  const HEMI = WOOD ? 1.5 : ICY ? 1.25 : 1.7;
-  const SUN = WOOD ? 1.7 : ICY ? 2.1 : 3.2;
+  const V = variantLook(variant);
+  const HEMI = V.hemi ?? (WOOD ? 1.5 : ICY ? 1.25 : 1.7);
+  const SUN = V.sun ?? (WOOD ? 1.7 : ICY ? 2.1 : 3.2);
+  const sunOffset = V.sunOffset ?? SUN_OFFSET;
+  if (V.groundMul)
+    (ground.material as THREE.MeshStandardMaterial).color.multiplyScalar(V.groundMul);
   const hemi = new THREE.HemisphereLight(
-    WOOD ? 0x7a9cff : ICY ? 0xbcd4f0 : 0xfff2dc,
-    WOOD ? 0x1f5a48 : ICY ? 0x6a7c98 : 0xb08a5a,
+    V.hemiColors?.[0] ?? (WOOD ? 0x7a9cff : ICY ? 0xbcd4f0 : 0xfff2dc),
+    V.hemiColors?.[1] ?? (WOOD ? 0x1f5a48 : ICY ? 0x6a7c98 : 0xb08a5a),
     HEMI,
   );
   g.add(hemi);
   // У лісі «сонце» — місяць: холодне світло згори, тіні дерев лишаються.
-  const sun = new THREE.DirectionalLight(WOOD ? 0xb0d0ff : ICY ? 0xd8e6ff : 0xfff0d6, SUN);
-  sun.position.set(-25, 45, 18);
+  const sun = new THREE.DirectionalLight(
+    V.sunColor ?? (WOOD ? 0xb0d0ff : ICY ? 0xd8e6ff : 0xfff0d6),
+    SUN,
+  );
+  sun.position.copy(sunOffset);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   const sc = sun.shadow.camera;
@@ -723,44 +735,45 @@ export function buildDesertArena(map: MapDef): ArenaView {
   g.add(sun, sun.target);
 
   let dark = 0;
+  const baseSky: ArenaSky = WOOD
+    ? {
+        background: 0x060a1e,
+        fog: 0x0e2e3a,
+        fogDensity: 0.0075,
+        env: 0.5,
+        exposure: 1.1,
+        bloom: [1.0, 0.6],
+        grade: { shadowTint: 0x180a40, contrast: 1.12, saturation: 1.3, vignette: 0.5 },
+        // Звірі розфарбовані самі: множник не потрібен.
+        enemyTint: 0xffffff,
+      }
+    : ICY
+      ? {
+          background: 0x18284a,
+          fog: 0xb8cce0,
+          fogDensity: 0.0048,
+          env: 0.7,
+          exposure: 0.95,
+          bloom: [1.9, 0.45],
+          grade: { shadowTint: 0x0a1a40, contrast: 1.15, saturation: 1.1, vignette: 0.4 },
+          // Звірі криги розфарбовані під сніг самі (п. 73) — лише трохи притемнюємо.
+          enemyTint: 0xc4c8d2,
+        }
+      : {
+          background: 0xc9dcea,
+          fog: 0xe8d6b8,
+          fogDensity: 0.0042,
+          env: 0.85,
+          exposure: 1.0,
+          bloom: [2.4, 0.4],
+          // Холодні сині тіні проти теплого піску, більше контрасту, слабша віньєтка.
+          grade: { shadowTint: 0x05103a, contrast: 1.2, saturation: 1.18, vignette: 0.3 },
+          // Темна сталь: світло-сірі роботи на світлому піску губились.
+          enemyTint: 0x6f7480,
+        };
   return {
     group: g,
-    sky: WOOD
-      ? {
-          background: 0x060a1e,
-          fog: 0x0e2e3a,
-          fogDensity: 0.0075,
-          env: 0.5,
-          exposure: 1.1,
-          bloom: [1.0, 0.6],
-          grade: { shadowTint: 0x180a40, contrast: 1.12, saturation: 1.3, vignette: 0.5 },
-          // Звірі розфарбовані самі: множник не потрібен.
-          enemyTint: 0xffffff,
-        }
-      : ICY
-        ? {
-            background: 0x18284a,
-            fog: 0xb8cce0,
-            fogDensity: 0.0048,
-            env: 0.7,
-            exposure: 0.95,
-            bloom: [1.9, 0.45],
-            grade: { shadowTint: 0x0a1a40, contrast: 1.15, saturation: 1.1, vignette: 0.4 },
-            // Звірі криги розфарбовані під сніг самі (п. 73) — лише трохи притемнюємо.
-            enemyTint: 0xc4c8d2,
-          }
-        : {
-            background: 0xc9dcea,
-            fog: 0xe8d6b8,
-            fogDensity: 0.0042,
-            env: 0.85,
-            exposure: 1.0,
-            bloom: [2.4, 0.4],
-            // Холодні сині тіні проти теплого піску, більше контрасту, слабша віньєтка.
-            grade: { shadowTint: 0x05103a, contrast: 1.2, saturation: 1.18, vignette: 0.3 },
-            // Темна сталь: світло-сірі роботи на світлому піску губились.
-            enemyTint: 0x6f7480,
-          },
+    sky: { ...baseSky, ...V.sky, grade: { ...baseSky.grade, ...V.sky?.grade } },
     setDarkness(k: number) {
       dark = k;
     },
@@ -768,7 +781,7 @@ export function buildDesertArena(map: MapDef): ArenaView {
       if (reactor) reactor.visible = on;
     },
     update(time: number, focus?: THREE.Vector3) {
-      followShadow(sun, SUN_OFFSET, focus);
+      followShadow(sun, sunOffset, focus);
       // Фаза 1 Ядра в пустелі — піщана буря: світло меркне, лишаються вогні й ліхтарі.
       hemi.intensity = HEMI * (1 - 0.82 * dark);
       sun.intensity = SUN * (1 - 0.92 * dark);
@@ -1072,7 +1085,7 @@ function crystals(x: number, y: number, rad: number, r: () => number): Part[] {
 }
 
 /** Серце лісу на місці бурової: кам'яне коло з рунами й великий кристал; повільно обертається. */
-function crystalAltar(rad: number, h: number): THREE.Object3D {
+function crystalAltar(rad: number, h: number, veins = false): THREE.Object3D {
   const parts: Part[] = [];
   const glowParts: Part[] = [];
   parts.push(part(CYL, C.rock[0]!, [0, 0.3, 0], [rad * 2, 0.6, rad * 2]));
@@ -1086,6 +1099,25 @@ function crystalAltar(rad: number, h: number): THREE.Object3D {
       part(BOX, LUM[k % LUM.length]!, [x * 1.03, 1.4, z * 1.03], [0.16, 0.7, 0.44], [0, -a, 0.08]),
     );
   }
+  // Стадія 3 Лісу «Серце лісу»: світні прожилки вгору по колоні (той самий світний меш).
+  if (veins)
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.2;
+      for (let j = 0; j < 3; j++)
+        glowParts.push(
+          part(
+            BOX,
+            0xffe08a,
+            [
+              Math.cos(a + j * 0.15) * rad * 0.28,
+              1 + j * (h / 3.5),
+              Math.sin(a + j * 0.15) * rad * 0.28,
+            ],
+            [0.06, h / 3.2, 0.06],
+            [0.15 * Math.sin(a), 0, 0.15 * Math.cos(a)],
+          ),
+        );
+    }
   const top = h + 1.2;
   glowParts.push(part(CONE4, LUM[0]!, [0, 0.6 + top * 0.55, 0], [1.3, top, 1.3]));
   glowParts.push(part(CONE4, LUM[3]!, [0.7, 1.5, 0.3], [0.6, 2, 0.6], [0.3, 0.5, -0.35]));
@@ -1108,4 +1140,240 @@ function crystalAltar(rad: number, h: number): THREE.Object3D {
   grp.add(m, gm);
   grp.userData.dynamic = true;
   return grp;
+}
+
+/**
+ * Варіанти часу доби (3-02; аналіз левел-дизайнера, 6.2): лише небо, світло й колір землі.
+ * Туман не густіший за чинний; уночі ворог світлішає, щоб лишатися контрастним (enemyTint).
+ */
+interface VariantLook {
+  sky?: Partial<Omit<ArenaSky, 'grade'>> & { grade?: Partial<ArenaSky['grade']> };
+  hemi?: number;
+  /** Колір розсіяного світла згори й знизу. */
+  hemiColors?: [number, number];
+  sun?: number;
+  sunColor?: number;
+  sunOffset?: THREE.Vector3;
+  groundMul?: number;
+}
+
+function variantLook(variant: number): VariantLook {
+  if (!variant) return {};
+  const list: VariantLook[] = WOOD
+    ? [
+        {},
+        // Світанок у тумані: світле бірюзове тло, щільність туману та сама.
+        {
+          sky: {
+            background: 0x7fb8b4,
+            fog: 0x8cc0b8,
+            grade: { saturation: 1.1, shadowTint: 0x10283a },
+          },
+          hemi: 1.8,
+          sunColor: 0xffe0c0,
+        },
+        // Місячна ніч: холодне низьке світло, довгі тіні від дерев.
+        {
+          sun: 2.1,
+          sunColor: 0xa0c0ff,
+          sunOffset: new THREE.Vector3(-42, 20, 12),
+          sky: { background: 0x030616, env: 0.35 },
+        },
+        // Тихий дощ: темніше й зеленіше, краплі замість пилку (ambience.ts).
+        { hemi: 1.3, sky: { fog: 0x1a3640, grade: { saturation: 1.15, shadowTint: 0x0a2030 } } },
+      ]
+    : ICY
+      ? [
+          {},
+          // Полярний день: блідо-блакитне тло; поріг bloom вищий, щоб сніг не сліпив.
+          { sky: { background: 0xcfe4f4, exposure: 1.05, bloom: [2.2, 0.45] }, sun: 2.4 },
+          // Полярна ніч: темно, холодне світло, сильніше сяйво.
+          {
+            sky: {
+              background: 0x060c20,
+              fog: 0x8fa4c4,
+              exposure: 0.85,
+              env: 0.35,
+              bloom: [1.9, 0.55],
+              enemyTint: 0xd8dce6,
+            },
+            hemi: 0.9,
+            sun: 1.3,
+            sunColor: 0x8fa8ff,
+            hemiColors: [0x6a80c8, 0x303a58],
+          },
+        ]
+      : [
+          {},
+          // Світанок: рожево-персикове тло, низьке сонце, довгі тіні.
+          {
+            sky: { background: 0xf0c8b8, fog: 0xf2c9a8 },
+            sun: 2.4,
+            sunColor: 0xffc8a0,
+            sunOffset: new THREE.Vector3(-44, 20, 26),
+          },
+          // Вечір: тепле бічне світло з іншого боку, пісок темніший.
+          {
+            sky: { background: 0xe0a080, fog: 0xd8a078, env: 0.65 },
+            sun: 2.6,
+            sunColor: 0xffa870,
+            sunOffset: new THREE.Vector3(40, 22, -22),
+            hemi: 1.35,
+            groundMul: 0.9,
+          },
+          // Зоряна ніч: темно-синє тло; ворог світлий на темному.
+          {
+            sky: {
+              background: 0x0a1430,
+              fog: 0x1a2440,
+              exposure: 0.8,
+              env: 0.3,
+              enemyTint: 0xd8dce6,
+            },
+            hemi: 0.9,
+            sun: 1.2,
+            sunColor: 0x9ab0ff,
+            hemiColors: [0x5a70c0, 0x2a2440],
+          },
+          // Після дощу: рідший серпанок, темний вологий пісок.
+          { sky: { fogDensity: 0.0035 }, groundMul: 0.8, hemi: 1.55 },
+        ];
+  return list[variant] ?? {};
+}
+
+/**
+ * Декор стадій Пустелі, Криги й Лісу (3-02; аналіз левел-дизайнера, 5.4–5.6). Усе — частини
+ * тих самих злитих мешів (0 нових викликів малювання), не вище 0.15 м на відкритій землі,
+ * інакше — на перешкодах. Без світляків і грибів (силуети ворогів Лісу, R212): мох, папороть,
+ * квіти. Фауни (ящірки, пуночки, кроти) немає: для неї потрібні моделі чи спрайти.
+ */
+function stageDecor(
+  map: MapDef,
+  stage: number,
+  solid: Part[],
+  glow: Part[],
+  free: (x: number, y: number, m: number) => boolean,
+): void {
+  if (stage <= 0) return;
+  // Окремий генератор: решта декору карти від стадії не зсувається.
+  const r = rng(9100 + stage);
+  const R = map.radius;
+  type Circle = Extract<Obstacle, { kind: 'circle' }>;
+  const circles = map.obstacles.filter((o): o is Circle => o.kind === 'circle');
+  const tagOf = (o: Circle) => SAME_AS[o.tag] ?? o.tag;
+  const scatter = (
+    n: number,
+    ok: (x: number, y: number) => boolean,
+    put: (x: number, y: number, k: number) => void,
+  ) => {
+    for (let tries = 0, k = 0; tries < n * 12 && k < n; tries++) {
+      const a = r() * Math.PI * 2;
+      const d = 3.5 + r() * (R - 4.5);
+      const x = Math.cos(a) * d;
+      const y = Math.sin(a) * d;
+      if (!free(x, y, 0.3) || !ok(x, y)) continue;
+      put(x, y, k++);
+    }
+  };
+  const tuft = (x: number, y: number, color: number, h: number) => {
+    for (let k = 0; k < 2; k++)
+      solid.push(
+        part(
+          CONE4,
+          color,
+          P(x + (r() - 0.5) * 0.3, y + (r() - 0.5) * 0.3, h / 2),
+          [0.07, h, 0.07],
+          [(r() - 0.5) * 1.1, r() * 3, (r() - 0.5) * 1.1],
+        ),
+      );
+  };
+  const FLOWERS = [0xff7ab0, 0xffe07a, 0xffffff, 0xb08aff];
+  const flower = (x: number, y: number, k: number) =>
+    solid.push(part(GEM, FLOWERS[k % 4]!, P(x, y, 0.06), [0.14, 0.07, 0.14]));
+
+  if (WOOD) {
+    // 1. Мох на брилах і пнях (зелені шапки), папороть біля коріння дерев.
+    for (const o of circles)
+      if (tagOf(o) !== 'tree' && o.tag !== 'core')
+        solid.push(
+          part(LOW, 0x4f9a3a, P(o.x, o.y, o.height + 0.02), [o.r * 1.4, 0.18, o.r * 1.4]),
+        );
+    for (const o of circles)
+      if (tagOf(o) === 'tree')
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + r();
+          tuft(o.x + Math.cos(a) * (o.r + 0.5), o.y + Math.sin(a) * (o.r + 0.5), 0x3f8a4a, 0.14);
+        }
+    // 2. Квіткові кільця довкола відьминих кіл: заразом краще видно межу зони.
+    if (stage >= 2)
+      for (const z of map.healZones ?? []) {
+        const n = Math.round(z.r * 10);
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * Math.PI * 2;
+          flower(z.x + Math.cos(a) * (z.r + 0.45), z.y + Math.sin(a) * (z.r + 0.45), k);
+        }
+      }
+    // 3. «Серце лісу» — прожилки на вівтарі (crystalAltar) і пилок іншого кольору (ambience.ts).
+    return;
+  }
+  if (ICY) {
+    // 1. Візерунки інею на льоду: тонкі світлі плями на землі.
+    scatter(
+      28,
+      () => true,
+      (x, y) => {
+        const s = 0.6 + r() * 0.8;
+        solid.push(part(CYL, 0xf4fbff, P(x, y, 0.004), [s, 0.004, s * 0.7], [0, r() * 3, 0]));
+      },
+    );
+    // 2. Сяйво: відблиски на брилах.
+    if (stage >= 2)
+      for (const o of circles)
+        if (tagOf(o) !== 'palm' && o.tag !== 'core')
+          glow.push(
+            part(GEM, 0x9ae8ff, P(o.x + o.r * 0.4, o.y, o.height * 0.9), [0.18, 0.18, 0.18]),
+          );
+    // 3. «Станція живе»: вогники на ялинах.
+    if (stage >= 3)
+      for (const o of circles)
+        if (tagOf(o) === 'palm')
+          for (let k = 0; k < 10; k++) {
+            const a = r() * Math.PI * 2;
+            const h = 1 + r() * 2.4;
+            const rr = o.r * (0.9 - h * 0.12);
+            glow.push(
+              part(
+                GEM,
+                k % 2 ? 0xffd27a : 0xff8a6a,
+                P(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * rr, h),
+                [0.12, 0.12, 0.12],
+              ),
+            );
+          }
+    return;
+  }
+  // Пустеля. 1. Перші паростки: кільця трави під пальмами й ще 30 кущиків.
+  for (const o of circles)
+    if (tagOf(o) === 'palm')
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + r() * 0.3;
+        tuft(o.x + Math.cos(a) * (o.r + 0.35), o.y + Math.sin(a) * (o.r + 0.35), 0x7aa04a, 0.15);
+      }
+  scatter(
+    30,
+    () => true,
+    (x, y) => tuft(x, y, 0x8a9a4a, 0.14),
+  );
+  // 2. Оаза: темний вологий пісок довкола пальм.
+  if (stage >= 2)
+    for (const o of circles)
+      if (tagOf(o) === 'palm')
+        solid.push(part(CYL, 0xa8875a, P(o.x, o.y, 0.005), [o.r * 2.9, 0.006, o.r * 2.9]));
+  // 3. Квітуча пустеля: квіткові килими на півдні й заході.
+  if (stage >= 3)
+    scatter(
+      90,
+      (x, y) => y < -6 || x < -6,
+      (x, y, k) => flower(x, y, k),
+    );
 }
