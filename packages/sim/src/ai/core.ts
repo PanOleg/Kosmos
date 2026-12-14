@@ -7,7 +7,7 @@ import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import { TEAM_ENEMY } from '../entities/projectile';
 import { emit } from '../events';
-import { DT, secToTicks } from '../math';
+import { DT, secToTicks, dcos, dsin, sq, dhypot } from '../math';
 import { randInt, randRange } from '../rng';
 import type { Game } from '../state';
 import { spawnProjectile } from '../systems/combat';
@@ -77,15 +77,15 @@ function spawnWallTurrets(game: Game): void {
     for (let tryN = 0; tryN < 8; tryN++) {
       const a = base + (tryN % 2 ? 1 : -1) * Math.ceil(tryN / 2) * 0.08;
       const r = CORE.wallTurretR - Math.floor(tryN / 4) * 2;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r;
+      const x = dcos(a) * r;
+      const y = dsin(a) * r;
       const c = resolveCircle(game.world, x, y, TURRET.radius + 0.3);
-      if ((c.x - x) ** 2 + (c.y - y) ** 2 > 0.01) continue;
+      if (sq(c.x - x) + sq(c.y - y) > 0.01) continue;
       const i = spawnAdd(game, 'turret', x, y);
       if (i >= 0) {
         const t = game.state.enemies[i]!;
-        t.fx = -Math.cos(a);
-        t.fy = -Math.sin(a);
+        t.fx = -dcos(a);
+        t.fy = -dsin(a);
       }
       break;
     }
@@ -140,7 +140,7 @@ export function updateCore(game: Game, e: Enemy, index: number): void {
   e.stun = 0;
   const tp = e.target >= 0 ? game.state.players[e.target] : undefined;
   if (tp && !tp.down) {
-    const d = Math.hypot(tp.x - e.x, tp.y - e.y) || 1;
+    const d = dhypot(tp.x - e.x, tp.y - e.y) || 1;
     e.fx = (tp.x - e.x) / d;
     e.fy = (tp.y - e.y) / d;
   }
@@ -155,7 +155,7 @@ export function updateCore(game: Game, e: Enemy, index: number): void {
 
 /** Відстань від точки до найближчого променя сітки. */
 export function gridDistance(b: Game['state']['boss'], x: number, y: number): number {
-  const d = x * Math.cos(b.gridAngle) + y * Math.sin(b.gridAngle) - b.gridOffset;
+  const d = x * dcos(b.gridAngle) + y * dsin(b.gridAngle) - b.gridOffset;
   const sp = CORE.gridSpacing;
   const m = ((d % sp) + sp) % sp;
   return Math.min(m, sp - m);
@@ -188,7 +188,7 @@ function pawPhase(game: Game, e: Enemy, index: number): void {
   if (b.attackT < secToTicks(CORE.pawWarn)) return;
   const r2 = CORE.pawRadius * CORE.pawRadius;
   for (const o of game.state.players)
-    if (!o.down && (o.x - b.tx) ** 2 + (o.y - b.ty) ** 2 <= r2)
+    if (!o.down && sq(o.x - b.tx) + sq(o.y - b.ty) <= r2)
       damagePlayer(game, o, CORE.pawDamage * game.config.mods.enemyDamage, b.tx, b.ty);
   emit(game.events, 'craneHit', b.tx, b.ty, 0, 0, index, 1, CORE.pawRadius);
   b.attackState = 0;
@@ -278,7 +278,7 @@ function phase2(game: Game, e: Enemy, index: number): void {
     const li =
       b.airlock >= 0 ? (b.airlock + 2) % locks.length : randInt(s.rng, 0, locks.length - 1);
     const a = locks[li]!;
-    const l = Math.hypot(a.x, a.y) || 1;
+    const l = dhypot(a.x, a.y) || 1;
     const mul = PLAYER_COUNT_MUL[Math.min(fighterCount(s.players), PLAYER_COUNT_MUL.length - 1)]!;
     const scale = mul * game.config.mods.enemyCount;
     // Стеля живих Скаутів: без неї затягнута фаза заповнювала весь пул ворогів.
@@ -307,7 +307,7 @@ function pullPlayers(game: Game, ax: number, ay: number): void {
     if (d <= CORE.suckRadius) {
       knockDown(game, p);
       // Лежить біля шлюзу, усередині арени — напарник може підняти.
-      const l = Math.hypot(ax, ay) || 1;
+      const l = dhypot(ax, ay) || 1;
       const c = resolveCircle(game.world, ax - (ax / l) * 3, ay - (ay / l) * 3, r);
       p.x = p.px = c.x;
       p.y = p.py = c.y;
@@ -341,7 +341,7 @@ function phase3(game: Game, e: Enemy, index: number): void {
           const t = k === 0 ? p : (pick(game) ?? p);
           const a = randRange(s.rng, 0, Math.PI * 2);
           const off = k === 0 ? 0 : randRange(s.rng, 1.5, 3);
-          launchRocket(game, e.x, e.y, t.x + Math.cos(a) * off, t.y + Math.sin(a) * off, e.damage);
+          launchRocket(game, e.x, e.y, t.x + dcos(a) * off, t.y + dsin(a) * off, e.damage);
         }
         emit(game.events, 'enemyShot', e.x, e.y, e.fx, e.fy, index, 3);
         b.attack = (b.attack + 1) % 4;
@@ -362,7 +362,7 @@ function phase3(game: Game, e: Enemy, index: number): void {
           const size = swarmCount(game.config.mods, SWARM.count);
           for (let i = 0; i < size; i++) {
             const ang = (i / size) * Math.PI * 2;
-            spawnAdd(game, 'swarm', v.x + Math.cos(ang) * 1.2, v.y + Math.sin(ang) * 1.2, group);
+            spawnAdd(game, 'swarm', v.x + dcos(ang) * 1.2, v.y + dsin(ang) * 1.2, group);
           }
           emit(game.events, 'enemyWindup', e.x, e.y, v.x, v.y, index, 9, 0);
         }
@@ -413,7 +413,7 @@ function phase3(game: Game, e: Enemy, index: number): void {
   if (b.attack === CORE_CRANE && b.attackT >= secToTicks(CORE.craneWarn)) {
     const r2 = CORE.craneRadius * CORE.craneRadius;
     for (const o of s.players)
-      if (!o.down && (o.x - b.tx) ** 2 + (o.y - b.ty) ** 2 <= r2)
+      if (!o.down && sq(o.x - b.tx) + sq(o.y - b.ty) <= r2)
         damagePlayer(game, o, CORE.craneDamage * game.config.mods.enemyDamage, b.tx, b.ty);
     emit(game.events, 'craneHit', b.tx, b.ty, 0, 0, index, 1, CORE.craneRadius);
     finish(b);

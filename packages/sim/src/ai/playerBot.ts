@@ -64,6 +64,7 @@ import { shopOpen, upgradePrice, wholeParts } from '../systems/upgrades';
 import { reviveCost } from '../systems/revive';
 import { REVIVE } from '../config/revive';
 import { UPGRADE_ORDER } from '../config/upgrades';
+import { dasin, dcos, dhypot, dsin, sq } from '../math';
 
 /**
  * Бот-напарник: розробка, тести й підміна гравця, що відключився (DECISIONS.md, п. 57).
@@ -88,7 +89,7 @@ function avoidSlow(zones: SlowZone[], px: number, py: number, ux: number, uy: nu
   for (const z of zones) {
     const wx = z.x - px;
     const wy = z.y - py;
-    const d = Math.hypot(wx, wy) || 0.01;
+    const d = dhypot(wx, wy) || 0.01;
     const R = z.r + SLOW_MARGIN;
     if (d < R) {
       // На краю або всередині: прибираємо рух до центру; усередині ще й штовхаємо назовні.
@@ -103,7 +104,7 @@ function avoidSlow(zones: SlowZone[], px: number, py: number, ux: number, uy: nu
         inside = true;
         ux -= nx * 1.5;
         uy -= ny * 1.5;
-      } else if (Math.hypot(ux, uy) < 0.2) {
+      } else if (dhypot(ux, uy) < 0.2) {
         // Ішли просто в центр: далі — уздовж краю.
         ux = -ny;
         uy = nx;
@@ -114,13 +115,13 @@ function avoidSlow(zones: SlowZone[], px: number, py: number, ux: number, uy: nu
       if (along <= 0 || Math.abs(cross) >= R) continue;
       if (along - Math.sqrt(R * R - cross * cross) > SLOW_LOOK) continue;
       // Дотична до кола з того боку, куди вже хилиться напрямок.
-      const a = Math.asin(R / d) * (cross >= 0 ? 1 : -1);
-      const c = Math.cos(a);
-      const sn = Math.sin(a);
+      const a = dasin(R / d) * (cross >= 0 ? 1 : -1);
+      const c = dcos(a);
+      const sn = dsin(a);
       ux = (wx * c - wy * sn) / d;
       uy = (wx * sn + wy * c) / d;
     }
-    const l = Math.hypot(ux, uy) || 1;
+    const l = dhypot(ux, uy) || 1;
     ux /= l;
     uy /= l;
   }
@@ -177,7 +178,7 @@ export function botInput(
     if (zr > 0) {
       const zx = p.x - e.tx;
       const zy = p.y - e.ty;
-      const zd = Math.hypot(zx, zy) || 0.01;
+      const zd = dhypot(zx, zy) || 0.01;
       if (zd < zr + 1) {
         ax += (zx / zd) * 5;
         ay += (zy / zd) * 5;
@@ -185,7 +186,7 @@ export function botInput(
       }
     }
     // Лазер Снайпера цілить у нас — крок убік від променя; перед пострілом — ривок.
-    if (e.type === 'sniper' && e.ai === SNIPER_AIM && (e.tx - p.x) ** 2 + (e.ty - p.y) ** 2 < 2.5) {
+    if (e.type === 'sniper' && e.ai === SNIPER_AIM && sq(e.tx - p.x) + sq(e.ty - p.y) < 2.5) {
       const d = Math.sqrt(d2) || 1;
       const side = (s.tick >> 6) % 2 === slot % 2 ? 1 : -1;
       ax += (-dy / d) * side * 3;
@@ -222,7 +223,7 @@ export function botInput(
     if (!r.alive) continue;
     const zx = p.x - r.x;
     const zy = p.y - r.y;
-    const zd = Math.hypot(zx, zy) || 0.01;
+    const zd = dhypot(zx, zy) || 0.01;
     if (zd < r.radius + 1) {
       ax += (zx / zd) * 5;
       ay += (zy / zd) * 5;
@@ -235,7 +236,7 @@ export function botInput(
   if (boss.phase > 0 && boss.attackState === 1 && boss.attack === CORE_CRANE) {
     const zx = p.x - boss.tx;
     const zy = p.y - boss.ty;
-    const zd = Math.hypot(zx, zy) || 0.01;
+    const zd = dhypot(zx, zy) || 0.01;
     const zr = coreZone(boss).radius;
     if (zd < zr + 1) {
       ax += (zx / zd) * 5;
@@ -244,25 +245,25 @@ export function botInput(
     }
   }
   if (boss.phase === 3 && boss.attackState === 1 && boss.attack === CORE_LASER) {
-    if ((boss.tx - p.x) ** 2 + (boss.ty - p.y) ** 2 < 2.5) {
-      const l = Math.hypot(p.x, p.y) || 1;
+    if (sq(boss.tx - p.x) + sq(boss.ty - p.y) < 2.5) {
+      const l = dhypot(p.x, p.y) || 1;
       ax += (-p.y / l) * 3;
       ay += (p.x / l) * 3;
     }
   }
   if (boss.airlockState > 0 && boss.airlock >= 0) {
     const al = game.config.map.airlocks[boss.airlock]!;
-    const d = Math.hypot(al.x - p.x, al.y - p.y);
+    const d = dhypot(al.x - p.x, al.y - p.y);
     if (d < 16) {
-      const l = Math.hypot(p.x, p.y) || 1;
+      const l = dhypot(p.x, p.y) || 1;
       ax += (-p.x / l) * 3;
       ay += (-p.y / l) * 3;
       if (d < 4) danger = true;
     }
   }
   if (boss.grid === 1 && gridDistance(boss, p.x, p.y) < CORE.gridHalfWidth + 0.6) {
-    const nx = Math.cos(boss.gridAngle);
-    const ny = Math.sin(boss.gridAngle);
+    const nx = dcos(boss.gridAngle);
+    const ny = dsin(boss.gridAngle);
     const side =
       gridDistance(boss, p.x + nx * 0.1, p.y + ny * 0.1) > gridDistance(boss, p.x, p.y) ? 1 : -1;
     ax += nx * side * 3;
@@ -276,11 +277,11 @@ export function botInput(
     for (const e of s.enemies) {
       if (!e.alive) continue;
       // Велике тіло (Ядро на реакторі) — ідемо до його краю зі свого боку, а не в центр.
-      const ed = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+      const ed = dhypot(p.x - e.x, p.y - e.y) || 1;
       const off = e.radius > 1.5 ? e.radius + 1 : 0;
       const tx = e.x + ((p.x - e.x) / ed) * off;
       const ty = e.y + ((p.y - e.y) / ed) * off;
-      const d2 = (tx - p.x) ** 2 + (ty - p.y) ** 2;
+      const d2 = sq(tx - p.x) + sq(ty - p.y);
       if (d2 < nd) {
         nd = d2;
         nx = tx;
@@ -328,7 +329,7 @@ export function botInput(
     if (!k.alive) continue;
     // У бою по деталі в зибучі піски не ходимо; коли спокійно — можна.
     if (near > 0 && slowAt(map, k.x, k.y) < 1) continue;
-    const d = (k.x - p.x) ** 2 + (k.y - p.y) ** 2;
+    const d = sq(k.x - p.x) + sq(k.y - p.y);
     if (d < pd) {
       pd = d;
       px = k.x;
@@ -358,7 +359,7 @@ export function botInput(
   if (cn > 0) {
     const tx = hurt && medic ? medic.x : cx / cn;
     const ty = hurt && medic ? medic.y : cy / cn;
-    const d = Math.hypot(tx - p.x, ty - p.y) || 1;
+    const d = dhypot(tx - p.x, ty - p.y) || 1;
     const limit = hurt && medic ? 3 : 7;
     if (d > limit) {
       const w = Math.min(2, (d - limit) * 0.4) * (hurt ? 1.5 : 1);
@@ -369,7 +370,7 @@ export function botInput(
 
   // Покликали «Сюди!» — іде до того, хто кликав.
   if (rally) {
-    const d = Math.hypot(rally.x - p.x, rally.y - p.y) || 1;
+    const d = dhypot(rally.x - p.x, rally.y - p.y) || 1;
     if (d > 3) {
       ax += ((rally.x - p.x) / d) * 2.5;
       ay += ((rally.y - p.y) / d) * 2.5;
@@ -382,8 +383,8 @@ export function botInput(
 
   // Легке кружляння, щоб не стояти мішенню: детерміновано від тику.
   const t = s.tick * 0.01 + slot * 1.7;
-  ax += Math.cos(t) * 0.25;
-  ay += Math.sin(t) * 0.25;
+  ax += dcos(t) * 0.25;
+  ay += dsin(t) * 0.25;
 
   // Упалий напарник і деталей вистачає — іде піднімати: тягне сильніше за все, крім небезпеки.
   let rescue = -1;
@@ -391,7 +392,7 @@ export function botInput(
     let rd = Infinity;
     for (const o of s.players) {
       if (o === p || !o.down || o.out) continue;
-      const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
+      const d = sq(o.x - p.x) + sq(o.y - p.y);
       if (d < rd) {
         rd = d;
         rescue = o.slot;
@@ -445,7 +446,7 @@ export function botInput(
   // Біля упалого тримає кнопку (підйом), решту логіки здібності пропускає.
   if (
     rescue >= 0 &&
-    (s.players[rescue]!.x - p.x) ** 2 + (s.players[rescue]!.y - p.y) ** 2 <= REVIVE.range ** 2
+    sq(s.players[rescue]!.x - p.x) + sq(s.players[rescue]!.y - p.y) <= sq(REVIVE.range)
   ) {
     out.ability = true;
     return;
@@ -488,7 +489,7 @@ export function botInput(
       case 'medic':
         // Поле лікує всіх у радіусі 4 м, і себе теж.
         out.ability = s.players.some(
-          (o) => !o.down && o.hp < o.maxHp * 0.65 && (o.x - p.x) ** 2 + (o.y - p.y) ** 2 < 16,
+          (o) => !o.down && o.hp < o.maxHp * 0.65 && sq(o.x - p.x) + sq(o.y - p.y) < 16,
         );
         break;
       case 'tech':

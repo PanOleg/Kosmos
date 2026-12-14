@@ -2,7 +2,7 @@ import { isArmored } from '../config/classes';
 import { PICKUPS } from '../config/waves';
 import { resolveCircle } from '../collision/world';
 import { emit } from '../events';
-import { DT, secToTicks } from '../math';
+import { DT, secToTicks, dcos, dsin, sq } from '../math';
 import { randRange } from '../rng';
 import type { Game } from '../state';
 
@@ -21,8 +21,8 @@ export function dropParts(game: Game, x: number, y: number, count: number): void
     p.alive = true;
     p.x = p.px = x;
     p.y = p.py = y;
-    p.vx = Math.cos(a) * sp;
-    p.vy = Math.sin(a) * sp;
+    p.vx = dcos(a) * sp;
+    p.vy = dsin(a) * sp;
     p.value = 1;
     p.life = secToTicks(PICKUPS.life);
     p.magnet = -1;
@@ -52,12 +52,12 @@ export function updatePickups(game: Game): void {
     // Під час «пилососа» після хвилі радіус необмежений.
     const vacuum = s.wave.phase === 'vacuum';
     const held = p.magnet >= 0 ? s.players[p.magnet] : undefined;
-    if (!held || held.down || (!vacuum && (held.x - p.x) ** 2 + (held.y - p.y) ** 2 > lock2)) {
+    if (!held || held.down || (!vacuum && sq(held.x - p.x) + sq(held.y - p.y) > lock2)) {
       p.magnet = -1;
       let bestD = vacuum ? Infinity : grab2;
       for (const pl of s.players) {
         if (pl.down || !collects(game, pl)) continue;
-        const d = (pl.x - p.x) ** 2 + (pl.y - p.y) ** 2;
+        const d = sq(pl.x - p.x) + sq(pl.y - p.y);
         if (d < bestD) {
           bestD = d;
           p.magnet = pl.slot;

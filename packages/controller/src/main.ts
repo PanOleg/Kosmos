@@ -15,6 +15,8 @@ import {
   type ShopInfo,
   BUY_MEDKIT,
   BUY_LIFE,
+  parsePeerServer,
+  peerQuery,
 } from '@horizon/sim/protocol';
 import { ControllerNet } from './net';
 import { LocalNet } from './localNet';
@@ -102,7 +104,7 @@ if (!room) {
       $('join-err').textContent = 'Код має 4 символи';
       return;
     }
-    location.search = `?room=${c}${params.get('net') === 'local' ? '&net=local' : ''}`;
+    location.search = `?room=${c}${params.get('net') === 'local' ? '&net=local' : ''}${peerQuery(parsePeerServer(params.get('peer')))}`;
   };
   $('join').addEventListener('click', go);
   input.addEventListener('keydown', (e) => e.key === 'Enter' && go());

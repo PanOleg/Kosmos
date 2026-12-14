@@ -1,7 +1,7 @@
 import { ABILITIES, isArmored } from '../config/classes';
 import type { Player } from '../entities/player';
 import { emit } from '../events';
-import { TICKS_PER_SEC, secToTicks } from '../math';
+import { TICKS_PER_SEC, secToTicks, sq } from '../math';
 import type { Game } from '../state';
 import { SCOUT_CHASE, SCOUT_WINDUP } from '../ai/scout';
 import { UPGRADES } from '../config/upgrades';
@@ -80,7 +80,7 @@ function activate(game: Game, p: Player): void {
       const hp = boost ? UPGRADES.abilityBoost.shieldHp : cfg.hp;
       for (const o of s.players) {
         if (o.down || isArmored(o.classId)) continue;
-        if ((o.x - p.x) ** 2 + (o.y - p.y) ** 2 > radius * radius) continue;
+        if (sq(o.x - p.x) + sq(o.y - p.y) > radius * radius) continue;
         o.shield = o.shieldMax = hp;
         o.shieldT = secToTicks(cfg.duration);
       }
@@ -93,7 +93,7 @@ function activate(game: Game, p: Player): void {
       const stun = secToTicks(cfg.stun);
       for (const e of s.enemies) {
         if (!e.alive) continue;
-        if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 > r2) continue;
+        if (sq(e.x - p.x) + sq(e.y - p.y) > r2) continue;
         // Прораба ланцюжком ЕМІ не втримати: він глухне лише на частку часу.
         e.stun = Math.max(e.stun, e.type === 'foreman' ? Math.round(stun * cfg.bossStunMul) : stun);
         // Замах переривається: заглушений Скаут починає атаку спочатку.
@@ -113,7 +113,7 @@ function tickActive(game: Game, p: Player): void {
   // Поле рухається разом із Медиком і лікує всіх живих поруч, включно з ним самим.
   for (const o of game.state.players) {
     if (o.down || o.hp >= o.maxHp) continue;
-    if ((o.x - p.x) ** 2 + (o.y - p.y) ** 2 > r2) continue;
+    if (sq(o.x - p.x) + sq(o.y - p.y) > r2) continue;
     o.hp = Math.min(o.maxHp, o.hp + amount);
   }
 }

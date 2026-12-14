@@ -3,7 +3,7 @@ import { hasLineOfSight } from '../collision/world';
 import type { Enemy } from '../entities/enemy';
 import { TEAM_ENEMY } from '../entities/projectile';
 import { emit } from '../events';
-import { secToTicks } from '../math';
+import { secToTicks, datan2, dcos, dsin } from '../math';
 import type { Game } from '../state';
 import { spawnProjectile } from '../systems/combat';
 import { flyTo } from '../systems/enemies';
@@ -28,8 +28,8 @@ export function updateWasp(game: Game, e: Enemy, index: number): void {
 
   if (e.ai === WASP_ORBIT) {
     // Кружляння: точка на колі навколо цілі зсувається вперед за годинниковою стрілкою.
-    const a = Math.atan2(dy, dx) + (e.flank > Math.PI ? 0.5 : -0.5);
-    flyTo(e, p.x + Math.cos(a) * WASP.orbit, p.y + Math.sin(a) * WASP.orbit);
+    const a = datan2(dy, dx) + (e.flank > Math.PI ? 0.5 : -0.5);
+    flyTo(e, p.x + dcos(a) * WASP.orbit, p.y + dsin(a) * WASP.orbit);
     if (++e.aiT >= secToTicks(WASP.period / aggr) && d < WASP.range) {
       e.ai = WASP_WINDUP;
       e.aiT = 0;

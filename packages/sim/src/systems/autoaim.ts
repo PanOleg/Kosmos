@@ -8,6 +8,7 @@ import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import type { Game } from '../state';
 import { stormPhase } from './waves';
+import { dhypot } from '../math';
 
 /**
  * Загроза ворога для автоприцілу: базова вага типу + ситуативні бонуси
@@ -38,7 +39,7 @@ function kamikazeHittable(e: Enemy, px: number, py: number): boolean {
 function canSee(game: Game, px: number, py: number, e: Enemy): boolean {
   // Ядро стоїть на реакторі, що сам блокує постріли: цілимося в край тіла з боку гравця.
   if (e.type === 'core') {
-    const d = Math.hypot(px - e.x, py - e.y) || 1;
+    const d = dhypot(px - e.x, py - e.y) || 1;
     const k = (e.radius + 0.1) / d;
     return hasLineOfSight(game.world, px, py, e.x + (px - e.x) * k, e.y + (py - e.y) * k);
   }

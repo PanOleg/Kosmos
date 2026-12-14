@@ -17,3 +17,6 @@ output/
 docs/art-in/models/
 docs/art-in/*.jpg
 docs/horizon-chatgpt-round3.zip
+# Звіти наскрізних тестів Playwright (пункт 1.1-04)
+test-results/
+playwright-report/

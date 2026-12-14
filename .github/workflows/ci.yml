@@ -30,3 +30,28 @@ jobs:
       # Дані й документи: канон, інваріанти з даних, автотаблиці, посилання (пункт 1.1-07).
       - run: python3 -I docs/документи/дані/перевірка.py
       - run: pnpm build:web
+
+  # Наскрізні тести (пункт 1.1-04) і детермінізм між рушіями (1.1-05, TC-004): зібраний сайт,
+  # екран, пульти й другий екран через ?net=local, без інтернету. Три рушії на Linux.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm build:web
+      - run: pnpm exec playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

@@ -79,6 +79,10 @@ pnpm typecheck              # tsc у кожному пакеті
 pnpm format                 # prettier --write .
 pnpm build:web              # збірка сайту, як у CI й на Vercel
 pnpm measure                # замір балансу ботами → docs/документи/дані/замір-ботів.md
+pnpm e2e                    # збірка й наскрізні тести Playwright у трьох рушіях
+
+# після зміни симуляції — оновити еталон хешів між рушіями:
+UPDATE_HASHES=1 pnpm vitest run packages/sim/test/crossEngine.test.ts
 
 # після зміни чисел у конфігу чи мета-прогресі — оновити знімок даних:
 UPDATE_DATA=1 pnpm vitest run packages/sim/test/dataSnapshot.test.ts packages/screen/test/dataSnapshot.test.ts
@@ -88,9 +92,9 @@ python3 -I docs/документи/дані/перевірка.py
 python3 -I docs/документи/дані/перевірка.py --оновити
 ```
 
-CI на кожне відправлення коду виконує: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `перевірка.py`, `pnpm build:web`.
+CI на кожне відправлення коду виконує: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `перевірка.py`, `pnpm build:web`; окремою задачею — наскрізні тести в Chromium, Firefox і WebKit.
 
-Корисні параметри адреси екрана: `?quick&bots=3&seed=1` — одразу матч із ботами; `?debug` — кадри, виклики малювання, `window.game`; `?net=local` — пульти в сусідніх вкладках без мережі; `?watch=КОД` — другий екран.
+Корисні параметри адреси екрана: `?quick&bots=3&seed=1` — одразу матч із ботами; `?debug` — кадри, виклики малювання, `window.game`, `window.sim`; `?net=local` — пульти в сусідніх вкладках без мережі; `?watch=КОД` — другий екран; `?peer=хост[:порт][/шлях]` — свій сервер кімнат.
 
 ## Як писати код
 
@@ -98,7 +102,7 @@ CI на кожне відправлення коду виконує: `pnpm insta
 
 - Жодного браузера: ні DOM, ні `window`, ні Three.js, ні мережі, ні годинника. Жодних залежностей.
 - Жодного `Math.random`, `Date.now`, `performance.now` — це ловить ESLint. Уся випадковість — лише зі `state.rng`.
-- Нових викликів `Math.sin`, `cos`, `atan2`, `exp`, `hypot`, `pow` та оператора `**` не додавай без потреби: між рушіями браузерів вони не детерміновані (технічний дизайн, розділ 8). Для квадрата пиши `a * a`.
+- Замість `Math.sin`, `cos`, `atan2`, `asin`, `exp`, `hypot` та оператора `**` — `dsin`, `dcos`, `datan2`, `dasin`, `dexp`, `dhypot`, `sq` з `packages/sim/src/math.ts`: між рушіями браузерів `Math.*` не детерміновані (технічний дизайн, розділ 8). Це ловить ESLint.
 - Порядок систем у `step` сталий. Стан — звичайні дані, що серіалізуються в JSON; усе, що впливає на бій, має бути в стані, а не в замиканнях.
 - Гарячий цикл без алокацій: пули, заздалегідь створені масиви.
 - Зміна поведінки симуляції, знімка чи повідомлень — підніми `PROTOCOL_VERSION` у `packages/sim/src/protocol.ts`.

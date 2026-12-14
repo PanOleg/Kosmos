@@ -3,6 +3,7 @@ import { clearDynamic, setDynamic } from '../collision/world';
 import { emit } from '../events';
 import type { Game } from '../state';
 import { refreshNavArea } from './navigation';
+import { dcos, dsin, sq } from '../math';
 
 /** Ставить укриття Прораба: стіна поперек напрямку (rot), реєструється у світі й у навігації. */
 export function placeProp(game: Game, x: number, y: number, rot: number): boolean {
@@ -19,7 +20,7 @@ export function placeProp(game: Game, x: number, y: number, rot: number): boolea
   p.height = FOREMAN.wallHeight;
   const o = setDynamic(game.world, slot, x, y, p.len, p.thick, rot, p.height);
   refreshNavArea(game.nav, game.world, 0.45, o.minX, o.minY, o.maxX, o.maxY);
-  emit(game.events, 'propPlaced', x, y, Math.cos(rot), Math.sin(rot), slot);
+  emit(game.events, 'propPlaced', x, y, dcos(rot), dsin(rot), slot);
   return true;
 }
 
@@ -33,7 +34,7 @@ export function clearProps(game: Game, x = 0, y = 0, reach = Infinity): number {
   for (let slot = 0; slot < props.length; slot++) {
     const p = props[slot]!;
     if (!p.alive) continue;
-    if ((p.x - x) ** 2 + (p.y - y) ** 2 > reach * reach) continue;
+    if (sq(p.x - x) + sq(p.y - y) > reach * reach) continue;
     gone++;
     const o = game.world.obstacles[game.world.dynamicBase + slot]!;
     const box = [o.minX, o.minY, o.maxX, o.maxY] as const;

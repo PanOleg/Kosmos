@@ -1,7 +1,7 @@
 import { TEAM_ENEMY, TEAM_PLAYER, type Projectile } from '../entities/projectile';
 import { raycast } from '../collision/world';
 import { emit } from '../events';
-import { DT, TICKS_PER_SEC } from '../math';
+import { DT, TICKS_PER_SEC, sq, dcos, dsin } from '../math';
 import { randRange } from '../rng';
 import type { Game } from '../state';
 import { damageEnemy, damagePlayer } from './damage';
@@ -80,7 +80,7 @@ function fireArc(
           let seen = false;
           for (let k = 0; k < n; k++) if (arcHit[k] === j) seen = true;
           if (seen) continue;
-          const d2 = (o.x - ex) ** 2 + (o.y - ey) ** 2;
+          const d2 = sq(o.x - ex) + sq(o.y - ey);
           if (d2 < bestD && hasLineOfSight(game.world, ex, ey, o.x, o.y)) {
             bestD = d2;
             best = j;
@@ -163,8 +163,8 @@ export function updatePlayerFire(game: Game): void {
         w.pellets > 1
           ? -w.spread / 2 + (w.spread * (k + randRange(s.rng, 0.2, 0.8))) / w.pellets
           : randRange(s.rng, -w.spread / 2, w.spread / 2);
-      const c = Math.cos(a);
-      const sn = Math.sin(a);
+      const c = dcos(a);
+      const sn = dsin(a);
       spawnProjectile(
         game,
         TEAM_PLAYER,

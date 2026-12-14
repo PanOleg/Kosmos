@@ -1,4 +1,5 @@
 import { resolveCircle, type StaticWorld } from './world';
+import { dcos, dsin, sq } from '../math';
 
 /**
  * Точки укриття: обхід периметра кожної перешкоди, що блокує постріли, з кроком ~1.5 м,
@@ -28,8 +29,8 @@ export function buildCover(
       const n = Math.max(6, Math.round((Math.PI * 2 * r) / spacing));
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        xs.push(o.x + Math.cos(a) * r);
-        ys.push(o.y + Math.sin(a) * r);
+        xs.push(o.x + dcos(a) * r);
+        ys.push(o.y + dsin(a) * r);
         os.push(o.index);
       }
     } else {
@@ -61,9 +62,9 @@ export function buildCover(
   for (let i = 0; i < xs.length; i++) {
     const x = xs[i]!;
     const y = ys[i]!;
-    if (x * x + y * y > (w.radius - offset - 0.5) ** 2) continue;
+    if (x * x + y * y > sq(w.radius - offset - 0.5)) continue;
     const r = resolveCircle(w, x, y, offset * 0.9);
-    if ((r.x - x) ** 2 + (r.y - y) ** 2 > 0.0025) continue;
+    if (sq(r.x - x) + sq(r.y - y) > 0.0025) continue;
     keepX.push(x);
     keepY.push(y);
     keepO.push(os[i]!);

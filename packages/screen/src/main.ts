@@ -17,7 +17,7 @@ import {
   type PlayerInput,
   type SessionSettings,
 } from '@horizon/sim';
-import { emptyInput } from '@horizon/sim/protocol';
+import { emptyInput, parsePeerServer, peerQuery } from '@horizon/sim/protocol';
 import { buildArena, type ArenaView } from './render/arena';
 import { createAmbience, type Ambience } from './render/ambience';
 import { HelpOverlay } from './ui/help';
@@ -135,7 +135,14 @@ function toggleAudio(what: AudioChannel): void {
   lobbyView.setAudio(audioPrefs);
   match?.hud.announce(t.audioName[what] ?? what, audioPrefs[what] ? t.audioOn : t.audioOff, 1.2);
 }
-if (DEBUG) Object.assign(window as unknown as Record<string, unknown>, { sfx, music, voice });
+if (DEBUG)
+  Object.assign(window as unknown as Record<string, unknown>, {
+    sfx,
+    music,
+    voice,
+    // Симуляція без рендеру — для наскрізного тесту детермінізму між рушіями (пункт 1.1-05).
+    sim: { createGame, step, botInput, emptyInput, hashState, buildConfig },
+  });
 const debug = new DebugOverlay();
 // ?lowfx — без постобробки, для слабких ноутбуків.
 const LOWFX = params.has('lowfx');
@@ -380,7 +387,9 @@ const transport = LOCAL_NET ? new LocalHost() : new PeerJsHost();
 const controllerUrl = LOCAL_NET
   ? `${location.origin}/controller/`
   : new URL(__CONTROLLER_URL__, location.href).href;
-const roomQuery = (code: string) => `?room=${code}${LOCAL_NET ? '&net=local' : ''}`;
+// ?peer= передається пульту й другому екрану: усі мають зустрітися на одному сервері кімнат.
+const PEER_QUERY = peerQuery(parsePeerServer(params.get('peer')));
+const roomQuery = (code: string) => `?room=${code}${LOCAL_NET ? '&net=local' : ''}${PEER_QUERY}`;
 // ?watch=КОД — другий екран (DECISIONS.md, п. 98): дивиться бій кімнати КОД, своєї не відкриває.
 const WATCH = (params.get('watch') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const mirrorHost = new MirrorHost();
@@ -406,7 +415,7 @@ async function openRoom(): Promise<void> {
       currentRoom = code;
       lobbyView.setRoom(roomQuery(code), code, controllerUrl);
       lobbyView.setWatch(
-        `${location.origin}${location.pathname}?watch=${code}${LOCAL_NET ? '&net=local' : ''}`,
+        `${location.origin}${location.pathname}?watch=${code}${LOCAL_NET ? '&net=local' : ''}${PEER_QUERY}`,
       );
       return;
     } catch (err) {

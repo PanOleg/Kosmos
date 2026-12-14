@@ -3,7 +3,7 @@ import { hasLineOfSight } from '../collision/world';
 import type { Enemy } from '../entities/enemy';
 import { TEAM_ENEMY } from '../entities/projectile';
 import { emit } from '../events';
-import { DT, angleDiff, secToTicks } from '../math';
+import { DT, angleDiff, secToTicks, datan2, dcos, dsin, dhypot } from '../math';
 import type { Game } from '../state';
 import { spawnProjectile } from '../systems/combat';
 import { steer } from '../systems/enemies';
@@ -25,17 +25,17 @@ export function updateTurret(game: Game, e: Enemy, index: number): void {
   e.exposed = false;
   const p = e.target >= 0 ? game.state.players[e.target] : undefined;
   if (!p || p.down) return;
-  const want = Math.atan2(p.y - e.y, p.x - e.x);
-  const cur = Math.atan2(e.fy, e.fx);
+  const want = datan2(p.y - e.y, p.x - e.x);
+  const cur = datan2(e.fy, e.fx);
   if (e.ai !== TURRET_BURST) {
     const diff = angleDiff(cur, want);
     const max = TURRET.turnRate * DT;
     const a = cur + Math.max(-max, Math.min(max, diff));
-    e.fx = Math.cos(a);
-    e.fy = Math.sin(a);
+    e.fx = dcos(a);
+    e.fy = dsin(a);
   }
-  const aligned = Math.abs(angleDiff(Math.atan2(e.fy, e.fx), want)) < 0.25;
-  const d = Math.hypot(p.x - e.x, p.y - e.y);
+  const aligned = Math.abs(angleDiff(datan2(e.fy, e.fx), want)) < 0.25;
+  const d = dhypot(p.x - e.x, p.y - e.y);
 
   switch (e.ai) {
     case TURRET_TRACK:

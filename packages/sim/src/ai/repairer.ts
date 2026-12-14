@@ -2,7 +2,7 @@ import { REPAIRER, ROBOT_TYPES } from '../config/enemies';
 import { hasLineOfSight } from '../collision/world';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
-import { TICKS_PER_SEC, secToTicks } from '../math';
+import { TICKS_PER_SEC, secToTicks, sq } from '../math';
 import type { Game } from '../state';
 import { steer, steerTo } from '../systems/enemies';
 
@@ -22,7 +22,7 @@ export function updateRepairer(game: Game, e: Enemy, index: number): void {
   let ny = 0;
   for (const p of players) {
     if (p.down) continue;
-    const d = (p.x - e.x) ** 2 + (p.y - e.y) ** 2;
+    const d = sq(p.x - e.x) + sq(p.y - e.y);
     if (d < nearD) {
       nearD = d;
       nx = p.x;
@@ -43,7 +43,7 @@ export function updateRepairer(game: Game, e: Enemy, index: number): void {
     bx = a.x + (bx / bl) * 3;
     by = a.y + (by / bl) * 3;
     steerTo(game, e, bx, by);
-    const d2 = (a.x - e.x) ** 2 + (a.y - e.y) ** 2;
+    const d2 = sq(a.x - e.x) + sq(a.y - e.y);
     if (
       d2 <= REPAIRER.healRange * REPAIRER.healRange &&
       hasLineOfSight(game.world, e.x, e.y, a.x, a.y)
@@ -82,7 +82,7 @@ function pickAlly(game: Game, e: Enemy, self: number): number {
     if (i === self || !o.alive || !ROBOT_TYPES.has(o.type)) continue;
     const missing = 1 - o.hp / o.maxHp;
     const needsShield = o.type === 'shell' && o.shield <= 0 ? 0.5 : 0;
-    const dist = Math.sqrt((o.x - e.x) ** 2 + (o.y - e.y) ** 2);
+    const dist = Math.sqrt(sq(o.x - e.x) + sq(o.y - e.y));
     const score = missing + needsShield - dist * 0.02;
     if (score > bestScore) {
       bestScore = score;

@@ -1,7 +1,7 @@
 import { KAMIKAZE } from '../config/enemies';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
-import { DT, secToTicks } from '../math';
+import { DT, secToTicks, sq } from '../math';
 import type { Game } from '../state';
 import { damagePlayer } from '../systems/damage';
 import { flyTo, steer } from '../systems/enemies';
@@ -27,7 +27,7 @@ export function updateKamikaze(game: Game, e: Enemy, index: number): void {
     // Влучив у гравця по дорозі або долетів до точки.
     for (const o of game.state.players) {
       if (o.down) continue;
-      if ((o.x - e.x) ** 2 + (o.y - e.y) ** 2 < (e.radius + game.config.player.radius) ** 2) {
+      if (sq(o.x - e.x) + sq(o.y - e.y) < sq(e.radius + game.config.player.radius)) {
         explode(game, e, index);
         return;
       }
@@ -84,8 +84,7 @@ export function updateKamikaze(game: Game, e: Enemy, index: number): void {
 function explode(game: Game, e: Enemy, index: number): void {
   const r2 = KAMIKAZE.blastRadius * KAMIKAZE.blastRadius;
   for (const p of game.state.players)
-    if (!p.down && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 <= r2)
-      damagePlayer(game, p, e.damage, e.x, e.y);
+    if (!p.down && sq(p.x - e.x) + sq(p.y - e.y) <= r2) damagePlayer(game, p, e.damage, e.x, e.y);
   emit(game.events, 'explosion', e.x, e.y, 0, 0, index, 0, KAMIKAZE.blastRadius);
   // Підірвався сам — без деталей і без зарахування вбивства.
   e.alive = false;

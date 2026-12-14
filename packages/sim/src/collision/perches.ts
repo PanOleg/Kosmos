@@ -1,5 +1,6 @@
 import { SPIDER } from '../config/enemies';
 import type { StaticWorld } from './world';
+import { dcos, dsin } from '../math';
 
 /**
  * Опори Павука: точки вздовж зовнішньої стіни й верхівки високих перешкод (контейнери,
@@ -20,8 +21,8 @@ export function buildPerches(w: StaticWorld, spacing = 2.5): Perches {
   const n = Math.round((Math.PI * 2 * r) / spacing);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    xs.push(Math.cos(a) * r);
-    ys.push(Math.sin(a) * r);
+    xs.push(dcos(a) * r);
+    ys.push(dsin(a) * r);
     alts.push(SPIDER.perchAlt);
   }
   for (const o of w.obstacles) {

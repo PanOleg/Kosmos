@@ -1,7 +1,7 @@
 import { SWARM } from '../config/enemies';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
-import { secToTicks } from '../math';
+import { secToTicks, dcos, dsin, sq } from '../math';
 import type { Game } from '../state';
 import { damagePlayer } from '../systems/damage';
 import { flyTo } from '../systems/enemies';
@@ -39,8 +39,8 @@ export function updateSwarm(game: Game, e: Enemy, index: number): void {
   if (!p || p.down) return;
   const r = SWARM.cloud * 0.5;
   const t = game.state.tick * 0.05 + e.flank;
-  let tx = p.x + Math.cos(t) * r;
-  let ty = p.y + Math.sin(t) * r;
+  let tx = p.x + dcos(t) * r;
+  let ty = p.y + dsin(t) * r;
   // Згуртованість: точка зсувається до центру рою, щоб хмара не розсипалась.
   if (e.group >= 0 && gn[e.group]! > 1) {
     tx = tx * 0.7 + gx[e.group]! * 0.3;
@@ -48,8 +48,8 @@ export function updateSwarm(game: Game, e: Enemy, index: number): void {
   }
   flyTo(e, tx, ty);
   if (e.aiT > 0) e.aiT--;
-  const d2 = (p.x - e.x) ** 2 + (p.y - e.y) ** 2;
-  if (e.aiT === 0 && d2 < (SWARM.biteRange + game.config.player.radius) ** 2) {
+  const d2 = sq(p.x - e.x) + sq(p.y - e.y);
+  if (e.aiT === 0 && d2 < sq(SWARM.biteRange + game.config.player.radius)) {
     damagePlayer(game, p, e.damage, e.x, e.y);
     emit(game.events, 'enemyAttack', e.x, e.y, e.fx, e.fy, index, 2);
     e.aiT = secToTicks(SWARM.biteEvery);

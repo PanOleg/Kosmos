@@ -1,7 +1,7 @@
 import { FOREMAN, SCOUT } from '../config/enemies';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
-import { secToTicks } from '../math';
+import { secToTicks, dhypot, dcos, dsin, sq, datan2 } from '../math';
 import { randInt, randRange } from '../rng';
 import type { Game } from '../state';
 import { damagePlayer } from '../systems/damage';
@@ -61,7 +61,7 @@ export function updateForeman(game: Game, e: Enemy, index: number): void {
       const first = randInt(s.rng, 0, locks.length - 1);
       for (let k = 0; k < Math.min(room, FOREMAN.packCount); k++) {
         const a = locks[(first + (k % 2) * randInt(s.rng, 1, locks.length - 1)) % locks.length]!;
-        const l = Math.hypot(a.x, a.y) || 1;
+        const l = dhypot(a.x, a.y) || 1;
         const side = (Math.floor(k / 2) - 0.5) * 1.4;
         const i = spawnAdd(
           game,
@@ -77,7 +77,7 @@ export function updateForeman(game: Game, e: Enemy, index: number): void {
     } else
       for (let k = 0; k < Math.min(room, FOREMAN.summonCount); k++) {
         const a = randRange(s.rng, 0, Math.PI * 2);
-        const i = spawnAdd(game, 'scout', e.x + Math.cos(a) * 2, e.y + Math.sin(a) * 2);
+        const i = spawnAdd(game, 'scout', e.x + dcos(a) * 2, e.y + dsin(a) * 2);
         if (i >= 0) {
           s.enemies[i]!.speed = SCOUT.speed * game.config.mods.enemySpeed;
           s.enemies[i]!.summoned = true;
@@ -96,7 +96,7 @@ export function updateForeman(game: Game, e: Enemy, index: number): void {
       e.y = e.py = c.y;
       const r2 = FOREMAN.strikeRadius * FOREMAN.strikeRadius;
       for (const o of s.players)
-        if (!o.down && (o.x - e.tx) ** 2 + (o.y - e.ty) ** 2 <= r2)
+        if (!o.down && sq(o.x - e.tx) + sq(o.y - e.ty) <= r2)
           damagePlayer(game, o, e.damage, e.tx, e.ty);
       emit(game.events, 'craneHit', e.tx, e.ty, 0, 0, index, 0, FOREMAN.strikeRadius);
       e.ai = FOREMAN_WALK;
@@ -111,7 +111,7 @@ export function updateForeman(game: Game, e: Enemy, index: number): void {
     if (++e.aiT >= secToTicks(FOREMAN.strikeWarn)) {
       const r2 = FOREMAN.strikeRadius * FOREMAN.strikeRadius;
       for (const o of s.players)
-        if (!o.down && (o.x - e.tx) ** 2 + (o.y - e.ty) ** 2 <= r2)
+        if (!o.down && sq(o.x - e.tx) + sq(o.y - e.ty) <= r2)
           damagePlayer(game, o, e.damage, e.tx, e.ty);
       emit(game.events, 'craneHit', e.tx, e.ty, 0, 0, index, 0, FOREMAN.strikeRadius);
       e.ai = FOREMAN_WALK;
@@ -167,14 +167,14 @@ function build(game: Game, e: Enemy, px: number, py: number): void {
   x = r.x;
   y = r.y;
   const check = resolveCircle(game.world, x, y, 1.2);
-  if ((check.x - x) ** 2 + (check.y - y) ** 2 > 0.01) return;
+  if (sq(check.x - x) + sq(check.y - y) > 0.01) return;
   const turret = w.builds % 2 === 1 && w.turretsPlaced < FOREMAN.maxTurrets;
   w.builds++;
   if (turret) {
     if (spawnAdd(game, 'turret', x, y) >= 0) w.turretsPlaced++;
     return;
   }
-  const rot = Math.atan2(dy, dx) + Math.PI / 2;
+  const rot = datan2(dy, dx) + Math.PI / 2;
   // Стіна, що відрізала б гравця чи самого Прораба, не ставиться; наступна спроба — з іншого боку.
   if (!wallSeals(game, e, x, y, rot)) placeProp(game, x, y, rot);
 }
@@ -203,7 +203,7 @@ export function wallSeals(game: Game, e: Enemy, x: number, y: number, rot: numbe
         pts.push(c.x, c.y);
       }
     for (const a of game.config.map.airlocks) {
-      const l = Math.hypot(a.x, a.y) || 1;
+      const l = dhypot(a.x, a.y) || 1;
       pts.push(a.x - (a.x / l) * 1.5, a.y - (a.y / l) * 1.5);
     }
   };

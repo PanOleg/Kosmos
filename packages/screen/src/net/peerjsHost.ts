@@ -1,8 +1,18 @@
 import Peer, { type DataConnection } from 'peerjs';
-import type { ControllerMessage, ScreenMessage } from '@horizon/sim/protocol';
+import {
+  parsePeerServer,
+  peerOptions,
+  type ControllerMessage,
+  type ScreenMessage,
+} from '@horizon/sim/protocol';
 import { RoomTakenError, type HostTransport, type Link } from './transport';
 import { iceServers } from './ice';
 import { logErr, logNet, viaRelay, watchPeer } from '../diag';
+
+// ?peer=хост[:порт][/шлях] — свій сервер кімнат замість типового (пункт 1.1-04).
+export const PEER_SERVER = peerOptions(
+  parsePeerServer(new URLSearchParams(globalThis.location?.search).get('peer')),
+);
 
 export const PEER_PREFIX = 'horizon-room-';
 /** Узгоджений канал вводу: той самий id на обох кінцях, без нового обміну SDP. */
@@ -49,7 +59,10 @@ export class PeerJsHost implements HostTransport {
       // Той самий обробник на всі спроби відкрити кімнату (код зайнятий, сервер
       // недоступний): браузер не додає його вдруге, тож слухачі не накопичуються.
       window.addEventListener('online', this.onOnline);
-      const peer = new Peer(PEER_PREFIX + roomCode, { config: { iceServers: ice } });
+      const peer = new Peer(PEER_PREFIX + roomCode, {
+        ...PEER_SERVER,
+        config: { iceServers: ice },
+      });
       this.peer = peer;
       const session: Session = { peer, opened: false, retry: 0 };
       this.session = session;

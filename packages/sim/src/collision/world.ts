@@ -1,4 +1,5 @@
 import type { MapDef, Obstacle } from '../config/map';
+import { dcos, dsin } from '../math';
 
 /**
  * Статична геометрія арени з рівномірною сіткою для широкої фази.
@@ -62,8 +63,8 @@ function prepare(o: Obstacle, index: number): PreparedObstacle {
       active: true,
     };
   }
-  const c = Math.cos(o.rot);
-  const s = Math.sin(o.rot);
+  const c = dcos(o.rot);
+  const s = dsin(o.rot);
   const ex = Math.abs(c) * o.hw + Math.abs(s) * o.hh;
   const ey = Math.abs(s) * o.hw + Math.abs(c) * o.hh;
   return {

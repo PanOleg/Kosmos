@@ -1,6 +1,6 @@
 import { slowAt } from '../config/map';
 import { resolveCircle } from '../collision/world';
-import { DT, secToTicks } from '../math';
+import { DT, secToTicks, sq } from '../math';
 import type { PlayerInput } from '../protocol';
 import type { Game } from '../state';
 import { emit } from '../events';
@@ -35,8 +35,7 @@ export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void 
     const heal = game.config.map.healZones;
     if (heal && p.hp < p.maxHp)
       for (const z of heal)
-        if ((p.x - z.x) ** 2 + (p.y - z.y) ** 2 < z.r * z.r)
-          p.hp = Math.min(p.maxHp, p.hp + z.rate * DT);
+        if (sq(p.x - z.x) + sq(p.y - z.y) < z.r * z.r) p.hp = Math.min(p.maxHp, p.hp + z.rate * DT);
 
     let mx = inp.move.x;
     let my = inp.move.y;

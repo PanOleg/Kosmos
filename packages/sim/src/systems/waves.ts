@@ -8,7 +8,7 @@ import { SWARM_GROUPS } from './enemies';
 import { returnOutPlayers } from './revive';
 import { clearProps } from './props';
 import { emit } from '../events';
-import { secToTicks } from '../math';
+import { secToTicks, dcos, dsin, dhypot } from '../math';
 import type { Game } from '../state';
 import { spawnEnemy } from './enemies';
 import { initCore } from '../ai/core';
@@ -240,14 +240,14 @@ function spawnAt(game: Game, type: EnemyTypeArg, count: number, a: { x: number; 
       const size = swarmCount(game.config.mods, SWARM.count);
       for (let i = 0; i < size; i++) {
         const ang = (i / size) * Math.PI * 2;
-        add(a.x + Math.cos(ang) * 1.2 + k * 2, a.y + Math.sin(ang) * 1.2, group);
+        add(a.x + dcos(ang) * 1.2 + k * 2, a.y + dsin(ang) * 1.2, group);
       }
     }
     return;
   }
   // Група виходить віялом, усередину арени.
-  const inX = -a.x / (Math.hypot(a.x, a.y) || 1);
-  const inY = -a.y / (Math.hypot(a.x, a.y) || 1);
+  const inX = -a.x / (dhypot(a.x, a.y) || 1);
+  const inY = -a.y / (dhypot(a.x, a.y) || 1);
   const sideX = -inY;
   const sideY = inX;
   for (let k = 0; k < count; k++) {

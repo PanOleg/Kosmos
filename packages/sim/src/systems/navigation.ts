@@ -1,6 +1,7 @@
 import { queryNear, raycast, type StaticWorld } from '../collision/world';
 import { isArmored } from '../config/classes';
 import type { GameState } from '../state';
+import { sq } from '../math';
 
 /**
  * Поле відстаней до найближчого живого гравця (Дейкстра з кількох джерел) на сітці 1 м.
@@ -280,7 +281,7 @@ export function navNearestOpen(
       if (d >= INF || d < minDist) continue;
       const px = -nav.half + (gx + 0.5) * nav.cell;
       const py = -nav.half + (gy + 0.5) * nav.cell;
-      const d2 = (px - x) ** 2 + (py - y) ** 2;
+      const d2 = sq(px - x) + sq(py - y);
       if (d2 < skip * skip || d2 >= best) continue;
       // Клітинка-острівець без жодного кроку з неї — та сама пастка.
       if (!hasStep(nav, nc)) continue;

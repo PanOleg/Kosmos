@@ -3,7 +3,7 @@ import { hasLineOfSight } from '../collision/world';
 import type { Enemy } from '../entities/enemy';
 import { TEAM_ENEMY } from '../entities/projectile';
 import { emit } from '../events';
-import { secToTicks } from '../math';
+import { secToTicks, dsin, datan2, dcos } from '../math';
 import type { Game } from '../state';
 import { spawnProjectile } from '../systems/combat';
 import { flyTo, steer } from '../systems/enemies';
@@ -33,9 +33,9 @@ export function updateSniper(game: Game, e: Enemy, index: number): void {
     // Дрейф по колу на бажаній дистанції; гравець ближче — відлітає.
     const want =
       SNIPER.holdMin +
-      ((Math.sin(e.flank + game.state.tick * 0.01) + 1) / 2) * (SNIPER.holdMax - SNIPER.holdMin);
-    const a = Math.atan2(dy, dx) + 0.15;
-    flyTo(e, p.x + Math.cos(a) * want, p.y + Math.sin(a) * want);
+      ((dsin(e.flank + game.state.tick * 0.01) + 1) / 2) * (SNIPER.holdMax - SNIPER.holdMin);
+    const a = datan2(dy, dx) + 0.15;
+    flyTo(e, p.x + dcos(a) * want, p.y + dsin(a) * want);
     if (
       ++e.aiT >= secToTicks(SNIPER.cooldown / game.config.mods.aggression) &&
       hasLineOfSight(game.world, e.x, e.y, p.x, p.y, AIR_COVER_HEIGHT)

@@ -4,7 +4,7 @@ import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import { TEAM_ENEMY } from '../entities/projectile';
 import { emit } from '../events';
-import { secToTicks } from '../math';
+import { secToTicks, dhypot, datan2, dcos, dsin, sq } from '../math';
 import type { Game } from '../state';
 import { spawnProjectile } from '../systems/combat';
 import { steer, steerTo } from '../systems/enemies';
@@ -48,7 +48,7 @@ export function updateGunner(game: Game, e: Enemy, index: number): void {
     case GUNNER_HIDE: {
       holdAt(e, e.coverX, e.coverY);
       faceTo(e, p);
-      const d = Math.hypot(p.x - e.x, p.y - e.y);
+      const d = dhypot(p.x - e.x, p.y - e.y);
       // Гравець бачить Стрільця з-за укриття: його обійшли. Лічильник терпіння — у flank.
       if (hasLineOfSight(game.world, e.x, e.y, p.x, p.y)) {
         e.flank += 1;
@@ -87,8 +87,8 @@ export function updateGunner(game: Game, e: Enemy, index: number): void {
     case GUNNER_OPEN: {
       // Без укриття: кружляє на дистанції й стріляє тим самим ритмом. Завжди досяжний.
       e.exposed = true;
-      const a = Math.atan2(e.y - p.y, e.x - p.x) + 0.35;
-      steerTo(game, e, p.x + Math.cos(a) * GUNNER.openRange, p.y + Math.sin(a) * GUNNER.openRange);
+      const a = datan2(e.y - p.y, e.x - p.x) + 0.35;
+      steerTo(game, e, p.x + dcos(a) * GUNNER.openRange, p.y + dsin(a) * GUNNER.openRange);
       faceTo(e, p);
       if ((tick + index) % GUNNER.coverSearchEvery === 0 && findCover(game, e, index, p)) {
         e.ai = GUNNER_SEEK;
@@ -112,7 +112,7 @@ function relocate(e: Enemy): void {
 }
 
 function near(e: Enemy, x: number, y: number, r: number): boolean {
-  return (e.x - x) ** 2 + (e.y - y) ** 2 <= r * r;
+  return sq(e.x - x) + sq(e.y - y) <= r * r;
 }
 
 /**
@@ -185,7 +185,7 @@ function claimedByOther(game: Game, self: number, x: number, y: number): boolean
     if (i === self) continue;
     const o = en[i]!;
     if (!o.alive || o.type !== 'gunner' || o.cover < 0) continue;
-    if ((o.coverX - x) ** 2 + (o.coverY - y) ** 2 < r2) return true;
+    if (sq(o.coverX - x) + sq(o.coverY - y) < r2) return true;
   }
   return false;
 }
@@ -197,14 +197,14 @@ function findCover(game: Game, e: Enemy, index: number, p: Player): boolean {
   const maxD2 = GUNNER.coverMax * GUNNER.coverMax;
   const ideal = (GUNNER.coverMin + GUNNER.coverMax) / 2;
   const scoreOf = (x: number, y: number, pd: number) =>
-    Math.sqrt((x - e.x) ** 2 + (y - e.y) ** 2) + Math.abs(pd - ideal) * 1.5;
+    Math.sqrt(sq(x - e.x) + sq(y - e.y)) + Math.abs(pd - ideal) * 1.5;
   let best = -1;
   let bestScore = Infinity;
   // Поточне укриття, якщо ще годиться, лишається, поки інше не краще суттєво: без смикання.
   if (e.cover >= 0) {
     const x = cp.x[e.cover]!;
     const y = cp.y[e.cover]!;
-    const pd2 = (x - p.x) ** 2 + (y - p.y) ** 2;
+    const pd2 = sq(x - p.x) + sq(y - p.y);
     if (
       pd2 >= minD2 &&
       pd2 <= maxD2 &&
@@ -218,7 +218,7 @@ function findCover(game: Game, e: Enemy, index: number, p: Player): boolean {
   for (let i = 0; i < cp.count; i++) {
     const x = cp.x[i]!;
     const y = cp.y[i]!;
-    const pd2 = (x - p.x) ** 2 + (y - p.y) ** 2;
+    const pd2 = sq(x - p.x) + sq(y - p.y);
     if (pd2 < minD2 || pd2 > maxD2) continue;
     const score = scoreOf(x, y, Math.sqrt(pd2));
     if (score >= bestScore) continue;
@@ -263,7 +263,7 @@ function peekFrom(game: Game, x: number, y: number, p: Player): boolean {
     const cx = x + nx * s;
     const cy = y + ny * s;
     const r = resolveCircle(game.world, cx, cy, GUNNER.radius);
-    if ((r.x - cx) ** 2 + (r.y - cy) ** 2 > 0.01) continue;
+    if (sq(r.x - cx) + sq(r.y - cy) > 0.01) continue;
     if (!hasLineOfSight(game.world, cx, cy, p.x, p.y)) continue;
     peek.x = cx;
     peek.y = cy;

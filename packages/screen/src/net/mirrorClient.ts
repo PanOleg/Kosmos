@@ -13,7 +13,7 @@ import {
   type ScreenMessage,
 } from '@horizon/sim/protocol';
 import type { ClassId, SessionSettings } from '@horizon/sim';
-import { PEER_PREFIX } from './peerjsHost';
+import { PEER_PREFIX, PEER_SERVER } from './peerjsHost';
 import { HOST_ID } from './localHost';
 import { iceServers } from './ice';
 import { logErr, logNet, watchPeer } from '../diag';
@@ -114,11 +114,15 @@ export class MirrorClient {
   }
 
   /** Після кроку: стан розійшовся з хостом — просимо знімок. */
+  /** Скільки разів стан розійшовся з хостом (для наскрізних тестів і журналу). */
+  mismatches = 0;
+
   check(tick: number, hash: () => number): void {
     const want = this.hashes.get(tick);
     if (want === undefined) return;
     this.hashes.delete(tick);
     if (this.waitingSnap || hash() === want) return;
+    this.mismatches++;
     logNet(`другий екран розійшовся з хостом на тику ${tick} — прошу знімок`);
     this.requestSnapshot();
   }
@@ -228,7 +232,7 @@ export class MirrorClient {
   private peer(ice: RTCIceServer[]): void {
     let conn: DataConnection | null = null;
     let timer = 0;
-    const peer = new Peer({ config: { iceServers: ice } });
+    const peer = new Peer({ ...PEER_SERVER, config: { iceServers: ice } });
     const retry = (why: string) => {
       if (this.state === 'version') return;
       logNet(`другий екран: ${why} — повтор за 3 с`);

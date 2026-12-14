@@ -2,7 +2,7 @@ import { SHELL } from '../config/enemies';
 import { hasLineOfSight } from '../collision/world';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
-import { DT, angleDiff, secToTicks } from '../math';
+import { DT, angleDiff, secToTicks, datan2, dcos, dsin } from '../math';
 import type { Game } from '../state';
 import { steer, steerTo } from '../systems/enemies';
 
@@ -19,13 +19,13 @@ export function updateShell(game: Game, e: Enemy, index: number): void {
   const d = Math.sqrt(dx * dx + dy * dy) || 1;
 
   // Поворот корпусу з обмеженою швидкістю.
-  const want = Math.atan2(dy, dx);
-  const cur = Math.atan2(e.fy, e.fx);
+  const want = datan2(dy, dx);
+  const cur = datan2(e.fy, e.fx);
   const diff = angleDiff(cur, want);
   const max = SHELL.turnRate * DT;
   const a = cur + Math.max(-max, Math.min(max, diff));
-  e.fx = Math.cos(a);
-  e.fy = Math.sin(a);
+  e.fx = dcos(a);
+  e.fy = dsin(a);
 
   // Стоїть лише тоді, коли бачить ціль: інакше за контейнерами всі чекали б одне одного.
   const sees = hasLineOfSight(game.world, e.x, e.y, p.x, p.y);

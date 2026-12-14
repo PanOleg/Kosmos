@@ -30,7 +30,7 @@ export function emptyInput(): PlayerInput {
  * Ненадійний невпорядкований канал — бінарні пакети: ввід (повний стан пульта) і пінг.
  */
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** Колір гравця = колір класу (DECISIONS.md, п. 22); спільний для екрана й пульта. */
 export const CLASS_COLOR: Record<ClassId, number> = {
@@ -294,4 +294,53 @@ export function seqNewer(a: number, b: number): boolean {
 export function encodePing(view: DataView, type: number, id: number): void {
   view.setUint8(0, type);
   view.setUint32(1, id >>> 0);
+}
+
+/**
+ * Сервер кімнат (сигналінг PeerJS) з параметра адреси `?peer=хост[:порт][/шлях]` (пункт 1.1-04).
+ * Без параметра — типовий публічний сервер бібліотеки. Потрібен для наскрізних тестів із
+ * місцевим `peerjs-server` і як запасна адреса, коли публічний лежить. Адреса недовірена:
+ * лише ім'я хоста з латиниці, цифр, крапок і дефісів, порт 1–65535, шлях без `..`.
+ */
+export interface PeerServer {
+  host: string;
+  port: number;
+  path: string;
+  secure: boolean;
+}
+
+const PEER_HOST =
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+const PEER_PATH = /^\/[A-Za-z0-9._~/-]*$/;
+
+export function parsePeerServer(raw: string | null): PeerServer | null {
+  if (!raw || raw.length > 300) return null;
+  const slash = raw.indexOf('/');
+  const hostPort = slash < 0 ? raw : raw.slice(0, slash);
+  const path = slash < 0 ? '/' : raw.slice(slash);
+  if (!PEER_PATH.test(path) || path.split('/').includes('..')) return null;
+  const colon = hostPort.lastIndexOf(':');
+  const host = colon < 0 ? hostPort : hostPort.slice(0, colon);
+  if (host.length > 253 || !PEER_HOST.test(host)) return null;
+  const local = host === 'localhost' || host === '127.0.0.1';
+  let port = local ? 9000 : 443;
+  if (colon >= 0) {
+    const p = hostPort.slice(colon + 1);
+    if (!/^\d{1,5}$/.test(p)) return null;
+    port = Number(p);
+    if (port < 1 || port > 65535) return null;
+  }
+  return { host, port, path, secure: !local };
+}
+
+/** Поля для `new Peer(id, {...})`: порожньо — типовий сервер. */
+export function peerOptions(s: PeerServer | null): Partial<PeerServer> {
+  return s ? { host: s.host, port: s.port, path: s.path, secure: s.secure } : {};
+}
+
+/** Хвіст адреси пульта чи другого екрана, щоб вони пішли на той самий сервер кімнат. */
+export function peerQuery(s: PeerServer | null): string {
+  if (!s) return '';
+  const port = s.port === (s.secure ? 443 : 9000) && s.host !== 'localhost' ? '' : `:${s.port}`;
+  return `&peer=${encodeURIComponent(`${s.host}${port}${s.path === '/' ? '' : s.path}`)}`;
 }

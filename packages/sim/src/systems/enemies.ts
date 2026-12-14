@@ -6,7 +6,7 @@ import { raycast, resolveCircle } from '../collision/world';
 import { AIR_TYPES, CROWD, ENEMIES, type EnemyType } from '../config/enemies';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
-import { DT } from '../math';
+import { DT, dhypot, sq, dexp } from '../math';
 import { randRange } from '../rng';
 import type { Game } from '../state';
 import { updateScout } from '../ai/scout';
@@ -208,7 +208,7 @@ function propsSealPath(game: Game): boolean {
   const s = game.state;
   if (!s.props.some((p) => p.alive)) return false;
   for (const a of game.config.map.airlocks) {
-    const l = Math.hypot(a.x, a.y) || 1;
+    const l = dhypot(a.x, a.y) || 1;
     if (navUnreachable(game.nav, a.x - (a.x / l) * 1.5, a.y - (a.y / l) * 1.5)) return true;
   }
   for (const e of s.enemies) {
@@ -259,10 +259,10 @@ function trackStuck(game: Game, e: Enemy): void {
     // Остання надія: шлюз, найближчий до ворога, — звідти дорога є завжди.
     let best = Infinity;
     for (const a of game.config.map.airlocks) {
-      const l = Math.hypot(a.x, a.y) || 1;
+      const l = dhypot(a.x, a.y) || 1;
       const ax = a.x - (a.x / l) * 1.5;
       const ay = a.y - (a.y / l) * 1.5;
-      const d = (ax - e.x) ** 2 + (ay - e.y) ** 2;
+      const d = sq(ax - e.x) + sq(ay - e.y);
       if (d < best) {
         best = d;
         x = ax;
@@ -433,7 +433,7 @@ export function updateEnemies(game: Game): void {
       e.vx *= 0.85;
       e.vy *= 0.85;
     } else {
-      const k = 1 - Math.exp(-DT * 12);
+      const k = 1 - dexp(-DT * 12);
       e.vx += (wx - e.vx) * k;
       e.vy += (wy - e.vy) * k;
     }

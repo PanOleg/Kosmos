@@ -1,7 +1,7 @@
 import { SCOUT } from '../config/enemies';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
-import { secToTicks } from '../math';
+import { secToTicks, dcos, dsin } from '../math';
 import type { Game } from '../state';
 import { damagePlayer } from '../systems/damage';
 import { canWalk, steerTo, steer } from '../systems/enemies';
@@ -72,8 +72,8 @@ export function updateScout(game: Game, e: Enemy, index: number): void {
   let ty = p.y;
   if (d < SCOUT.surroundRadius && d > SCOUT.attackRange * 1.2) {
     const ring = Math.max(SCOUT.attackRange * 0.8, d * 0.5);
-    tx = p.x + Math.cos(e.flank) * ring;
-    ty = p.y + Math.sin(e.flank) * ring;
+    tx = p.x + dcos(e.flank) * ring;
+    ty = p.y + dsin(e.flank) * ring;
   }
   if (d < 8 && canWalk(game, e.x, e.y, p.x, p.y, e.radius)) {
     steer.x = tx - e.x;

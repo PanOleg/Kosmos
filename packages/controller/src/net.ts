@@ -1,8 +1,18 @@
 import Peer, { type DataConnection } from 'peerjs';
-import type { ControllerMessage, ScreenMessage } from '@horizon/sim/protocol';
+import {
+  parsePeerServer,
+  peerOptions,
+  type ControllerMessage,
+  type ScreenMessage,
+} from '@horizon/sim/protocol';
 import type { ClientTransport, NetState } from './transport';
 import { iceServers } from './ice';
 import { logErr, logNet, watchPeer } from './diag';
+
+// ?peer=хост[:порт][/шлях] — той самий сервер кімнат, що й в екрана (пункт 1.1-04).
+const PEER_SERVER = peerOptions(
+  parsePeerServer(new URLSearchParams(globalThis.location?.search).get('peer')),
+);
 
 const PEER_PREFIX = 'horizon-room-';
 const INPUT_CHANNEL_ID = 100;
@@ -61,7 +71,7 @@ export class ControllerNet implements ClientTransport {
     window.clearTimeout(this.attemptTimer);
     this.setState(this.state === 'open' || this.state === 'lost' ? 'lost' : 'connecting');
     if (!this.peer || this.peer.destroyed) {
-      const peer = new Peer({ config: { iceServers: this.ice } });
+      const peer = new Peer({ ...PEER_SERVER, config: { iceServers: this.ice } });
       this.peer = peer;
       // Один обробник на все життя peer: раніше кожна спроба додавала свій, і коли сигналінг
       // нарешті відкривався, на екран летіло півтора десятка дзвінків одразу.

@@ -1,3 +1,4 @@
+import { dcos, dhypot, dsin, sq } from '../math';
 /**
  * Станція «Горизонт». Площина XY, +Y = північ. Перешкоди — повернуті прямокутники (OBB) і кола.
  * blocksShots=false: розбите скло лабораторії — тримає тіло, але не кулі й не погляд.
@@ -144,7 +145,7 @@ function buildObstacles(): Obstacle[] {
   o.push(circle(0, 0, 2.6, 'core', 4));
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + (i * Math.PI) / 2;
-    o.push(rect(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 1.4, 0.7, 'console', { rot: a, height: 1 }));
+    o.push(rect(dcos(a) * 6.5, dsin(a) * 6.5, 1.4, 0.7, 'console', { rot: a, height: 1 }));
   }
 
   // Бортик реакторної зали (DECISIONS.md, п. 25): тримає тіла, але не кулі й не погляд —
@@ -159,9 +160,9 @@ function buildObstacles(): Obstacle[] {
       const a0 = start + ((end - start) * k) / n;
       const a1 = start + ((end - start) * (k + 1)) / n;
       const am = (a0 + a1) / 2;
-      const len = 2 * RIM_R * Math.sin((a1 - a0) / 2) + 0.12;
+      const len = 2 * RIM_R * dsin((a1 - a0) / 2) + 0.12;
       o.push(
-        rect(Math.cos(am) * RIM_R, Math.sin(am) * RIM_R, len, 0.4, 'rim', {
+        rect(dcos(am) * RIM_R, dsin(am) * RIM_R, len, 0.4, 'rim', {
           rot: am + Math.PI / 2,
           height: 0.7,
           blocksShots: false,
@@ -174,7 +175,7 @@ function buildObstacles(): Obstacle[] {
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + (i * Math.PI) / 2;
     const r = 18;
-    o.push(rect(Math.cos(a) * r, Math.sin(a) * r, 8, 0.8, 'divider', { rot: a, height: 3 }));
+    o.push(rect(dcos(a) * r, dsin(a) * r, 8, 0.8, 'divider', { rot: a, height: 3 }));
   }
 
   // Північ: вантажний відсік, ряди контейнерів — лабіринт, зона Стрільців.
@@ -184,7 +185,7 @@ function buildObstacles(): Obstacle[] {
     for (let ci = 0; ci < cols.length; ci++) {
       const x = cols[ci]! + (ri % 2 === 0 ? 0 : 1.2);
       const y = rows[ri]!;
-      if (Math.hypot(x, y) > 26) continue;
+      if (dhypot(x, y) > 26) continue;
       o.push(rect(x, y, 3.2, 1.6, 'container', { height: 2.2 }));
     }
   }
@@ -222,8 +223,8 @@ function buildObstacles(): Obstacle[] {
 function sectorPoint(sector: number, r: number): SpawnPoint {
   const a = Math.PI / 2 - (sector * Math.PI) / 2;
   return {
-    x: Math.round(Math.cos(a) * r * 100) / 100,
-    y: Math.round(Math.sin(a) * r * 100) / 100,
+    x: Math.round(dcos(a) * r * 100) / 100,
+    y: Math.round(dsin(a) * r * 100) / 100,
     sector,
   };
 }
@@ -255,7 +256,7 @@ function buildDesertObstacles(): Obstacle[] {
   o.push(circle(0, 0, 2.6, 'core', 4));
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + (i * Math.PI) / 2;
-    o.push(rect(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 1.4, 0.7, 'crate', { rot: a, height: 1 }));
+    o.push(rect(dcos(a) * 6.5, dsin(a) * 6.5, 1.4, 0.7, 'crate', { rot: a, height: 1 }));
   }
   // Низький бортик із мішків з піском — як бортик реакторної зали, з тими ж проходами.
   const RIM_R = 10.5;
@@ -268,9 +269,9 @@ function buildDesertObstacles(): Obstacle[] {
       const a0 = start + ((end - start) * k) / n;
       const a1 = start + ((end - start) * (k + 1)) / n;
       const am = (a0 + a1) / 2;
-      const len = 2 * RIM_R * Math.sin((a1 - a0) / 2) + 0.12;
+      const len = 2 * RIM_R * dsin((a1 - a0) / 2) + 0.12;
       o.push(
-        rect(Math.cos(am) * RIM_R, Math.sin(am) * RIM_R, len, 0.5, 'sandbag', {
+        rect(dcos(am) * RIM_R, dsin(am) * RIM_R, len, 0.5, 'sandbag', {
           rot: am + Math.PI / 2,
           height: 0.7,
           blocksShots: false,
@@ -281,7 +282,7 @@ function buildDesertObstacles(): Obstacle[] {
   // Скельні хребти на діагоналях (як перегородки станції): високі — Павук чіпляється за них.
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + (i * Math.PI) / 2;
-    o.push(rect(Math.cos(a) * 18, Math.sin(a) * 18, 8, 1.2, 'rock', { rot: a, height: 3 }));
+    o.push(rect(dcos(a) * 18, dsin(a) * 18, 8, 1.2, 'rock', { rot: a, height: 3 }));
   }
   // Північ: каньйон — брили на місці контейнерів, трохи зсунуті й різного розміру.
   const cols = [-7.5, -2.5, 2.5, 7.5];
@@ -290,7 +291,7 @@ function buildDesertObstacles(): Obstacle[] {
     for (let ci = 0; ci < cols.length; ci++) {
       const x = cols[ci]! + (ri % 2 === 0 ? 0 : 1.2) + ((ci * 7 + ri * 3) % 5) * 0.12 - 0.24;
       const y = rows[ri]!;
-      if (Math.hypot(x, y) > 26) continue;
+      if (dhypot(x, y) > 26) continue;
       const r = 1.1 + ((ci + ri * 2) % 3) * 0.25;
       o.push(circle(x, y, r, 'rock', 2.4));
     }
@@ -361,9 +362,9 @@ function arc(o: Obstacle[], tag: ObstacleTag, radius: number, a0: number, a1: nu
     const b0 = a0 + ((a1 - a0) * k) / n;
     const b1 = a0 + ((a1 - a0) * (k + 1)) / n;
     const am = (b0 + b1) / 2;
-    const len = 2 * radius * Math.sin((b1 - b0) / 2) + 0.12;
+    const len = 2 * radius * dsin((b1 - b0) / 2) + 0.12;
     o.push(
-      rect(Math.cos(am) * radius, Math.sin(am) * radius, len, 0.5, tag, {
+      rect(dcos(am) * radius, dsin(am) * radius, len, 0.5, tag, {
         rot: am + Math.PI / 2,
         height: 0.7,
         blocksShots: false,
@@ -383,7 +384,7 @@ function buildIceObstacles(): Obstacle[] {
   o.push(circle(0, 0, 2.6, 'core', 4));
   for (let i = 0; i < 4; i++) {
     const a = Math.PI / 4 + (i * Math.PI) / 2;
-    o.push(rect(Math.cos(a) * 6.5, Math.sin(a) * 6.5, 1.4, 0.7, 'crate', { rot: a, height: 1 }));
+    o.push(rect(dcos(a) * 6.5, dsin(a) * 6.5, 1.4, 0.7, 'crate', { rot: a, height: 1 }));
   }
   // Замети: велика дуга зі сходу (з проходом навпроти східних воріт) і дві короткі із заходу.
   arc(o, 'snowbank', 9.5, 0.24, 1.15);
@@ -464,7 +465,7 @@ function buildForestObstacles(): Obstacle[] {
     [5.7, 6.0],
   ];
   for (const [a, r] of stumps)
-    o.push(rect(Math.cos(a) * r, Math.sin(a) * r, 1.3, 1.3, 'stump', { rot: a, height: 1 }));
+    o.push(rect(dcos(a) * r, dsin(a) * r, 1.3, 1.3, 'stump', { rot: a, height: 1 }));
   // Коріння: низькі дуги, відкриті на схід, північ і широко на захід (старт гравців).
   arc(o, 'roots', 11, 0.38, 1.22);
   arc(o, 'roots', 11, 2.0, 2.7);
@@ -544,6 +545,6 @@ export function slowAt(map: MapDef, x: number, y: number): number {
   let m = 1;
   if (map.slowZones)
     for (const z of map.slowZones)
-      if ((x - z.x) ** 2 + (y - z.y) ** 2 < z.r * z.r) m = Math.min(m, z.mul);
+      if (sq(x - z.x) + sq(y - z.y) < z.r * z.r) m = Math.min(m, z.mul);
   return m;
 }

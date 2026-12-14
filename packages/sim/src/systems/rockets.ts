@@ -1,6 +1,7 @@
 import { emit } from '../events';
 import type { Game } from '../state';
 import { damagePlayer } from './damage';
+import { sq } from '../math';
 
 /** Ракети Панцира: відлік до удару; ривок у момент удару рятує (невразливість). */
 export function updateRockets(game: Game): void {
@@ -9,8 +10,7 @@ export function updateRockets(game: Game): void {
     r.alive = false;
     const r2 = r.radius * r.radius;
     for (const p of game.state.players)
-      if (!p.down && (p.x - r.x) ** 2 + (p.y - r.y) ** 2 <= r2)
-        damagePlayer(game, p, r.damage, r.x, r.y);
+      if (!p.down && sq(p.x - r.x) + sq(p.y - r.y) <= r2) damagePlayer(game, p, r.damage, r.x, r.y);
     emit(game.events, 'rocketHit', r.x, r.y, 0, 0, 0, 0, r.radius);
   }
 }

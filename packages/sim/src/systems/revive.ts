@@ -2,7 +2,7 @@ import { fighterCount, isArmored } from '../config/classes';
 import { REVIVE } from '../config/revive';
 import type { Player } from '../entities/player';
 import { emit } from '../events';
-import { TICKS_PER_SEC, secToTicks } from '../math';
+import { TICKS_PER_SEC, secToTicks, sq } from '../math';
 import type { Game } from '../state';
 import { wholeParts } from './upgrades';
 
@@ -30,7 +30,7 @@ export function downedAllyNear(game: Game, p: Player): number {
   let bestD = REVIVE.range * REVIVE.range;
   for (const o of game.state.players) {
     if (o === p || !o.down || o.out) continue;
-    const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
+    const d = sq(o.x - p.x) + sq(o.y - p.y);
     if (d <= bestD) {
       bestD = d;
       best = o.slot;
