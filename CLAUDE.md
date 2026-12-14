@@ -53,7 +53,7 @@
 | Vite | 8.4.2 |
 | Vitest | 5.1.2 |
 | ESLint, `typescript-eslint` | 10.17.0, 8.75.0 |
-| Prettier | 3.9.10 |
+| Prettier | 3.10.2 |
 | Three.js (`three`) | 0.187.0 |
 | `peerjs` | 1.5.5 |
 | `qrcode` | 1.5.4 |
