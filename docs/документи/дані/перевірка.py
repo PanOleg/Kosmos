@@ -13,7 +13,8 @@
   4. автотаблиці документів збігаються з даними (числа в документах — лише з дані/*.json);
   5. ідентифікатори (R, TC, RISK, D, Q, P, K, S, голосові фрази) визначені й не дублюються;
   6. посилання на файли ведуть на наявні файли;
-  7. немає слів, змішаних із латиниці й кирилиці, і застарілих формулювань.
+  7. немає слів, змішаних із латиниці й кирилиці, і застарілих формулювань;
+  8. реєстр асетів (асети.json) збігається з файлами packages/*/public (пункт 1.1-21).
 """
 import argparse
 import hashlib
@@ -98,6 +99,60 @@ def перевірити_джерела(дані):
                 continue
             if "_source" not in блок and "_source" not in вміст:
                 помилка("джерела", f"{файл}: блок «{імʼя}» без _source")
+
+
+# ---------------------------------------------------------------- реєстр асетів
+
+АСЕТИ_ТЕКИ = ("packages/screen/public", "packages/controller/public")
+АСЕТИ_ПОЗА = {"manifest.json", "manifest.webmanifest"}
+АСЕТИ_ПОЛЯ = ("path", "kind", "title", "usedIn", "version", "source", "license", "commercial", "rawInRepo", "date", "by", "checked", "bytes")
+АСЕТИ_ЛІЦЕНЗІЇ = re.compile(r"^(CC0-1\.0|CC-BY-[0-9.]+|OFL-1\.1|MIT|ISC|own|unclear)$")
+АСЕТИ_ВИДИ = {"model", "texture", "portrait", "voice", "font", "icon", "sound", "music", "image"}
+АСЕТИ_ДЖЕРЕЛА = {"pipeline", "library", "own-recording", "own-code", "own-drawing", "external-generator"}
+
+
+def перевірити_асети(дані):
+    """Список асетів, розділ 8.3: кожен файл public — рівно один запис; без commercial = no."""
+    Р = "асети"
+    реєстр = дані.get("асети.json")
+    if реєстр is None:
+        помилка(Р, "немає реєстру асети.json (python3 -I scripts/assets_registry.py)")
+        return
+    записи = реєстр.get("assets", [])
+    шляхи = [з.get("path") for з in записи]
+    for шлях in {ш for ш in шляхи if шляхи.count(ш) > 1}:
+        помилка(Р, f"{шлях}: більше одного запису")
+    за_шляхом = {з.get("path"): з for з in записи}
+    файли = set()
+    for тека in АСЕТИ_ТЕКИ:
+        for ш in (КОРІНЬ / тека).rglob("*"):
+            if ш.is_file() and ш.name not in АСЕТИ_ПОЗА and not ш.name.startswith(("OFL-", ".")):
+                файли.add(ш.relative_to(КОРІНЬ).as_posix())
+    for шлях in sorted(файли - set(за_шляхом)):
+        помилка(Р, f"{шлях}: файла немає в реєстрі (python3 -I scripts/assets_registry.py)")
+    for з in записи:
+        шлях = з.get("path", "?")
+        ф = КОРІНЬ / шлях
+        if not ф.is_file():
+            помилка(Р, f"{шлях}: запис є, файла немає")
+            continue
+        for поле in АСЕТИ_ПОЛЯ:
+            if поле not in з:
+                помилка(Р, f"{шлях}: немає поля {поле}")
+        if з.get("kind") not in АСЕТИ_ВИДИ:
+            помилка(Р, f"{шлях}: невідомий kind {з.get('kind')}")
+        if з.get("source") not in АСЕТИ_ДЖЕРЕЛА:
+            помилка(Р, f"{шлях}: невідоме source {з.get('source')}")
+        if not АСЕТИ_ЛІЦЕНЗІЇ.match(str(з.get("license", ""))):
+            помилка(Р, f"{шлях}: ліцензія {з.get('license')} не з дозволених (список асетів, розділ 6)")
+        if з.get("commercial") == "no":
+            помилка(Р, f"{шлях}: commercial = no — у грі заборонено")
+        if з.get("source") == "library" and not (з.get("sourceUrl") and з.get("licenseUrl")):
+            помилка(Р, f"{шлях}: асет із бібліотеки без sourceUrl чи licenseUrl")
+        if з.get("kind") == "model" and not (з.get("triangles") and з.get("texturePx") is not None):
+            помилка(Р, f"{шлях}: модель без triangles чи texturePx")
+        if з.get("bytes") != ф.stat().st_size:
+            помилка(Р, f"{шлях}: розмір у реєстрі {з.get('bytes')}, у файла {ф.stat().st_size} (python3 -I scripts/assets_registry.py)")
 
 
 # ---------------------------------------------------------------- канон
@@ -983,6 +1038,8 @@ def головна():
         перевірити_канон(дані)
         інваріанти_гри(дані)
         інваріанти_пропозицій(дані)
+        if тека == ТУТ:
+            перевірити_асети(дані)
         if not арг.лише_дані and тека == ТУТ:
             перевірити_автотаблиці(дані, арг.оновити)
             заплановані = дані.get("пропозиції.json", {}).get("plannedPaths", {}).get("list", [])

@@ -139,6 +139,16 @@ export default defineConfig(({ mode }) => ({
     // Ідентифікатор збірки, спільний з пультом: пульт шле його в hello (пункт 1.1-17).
     __BUILD_ID__: JSON.stringify(BUILD_ID),
     // Хеші вмісту великих файлів (пункт 1.1-18): адреса змінюється лише разом із файлом.
+    // Рядки екрана «Подяки й ліцензії» з реєстру асетів (пункт 1.1-21).
+    __CREDITS__: JSON.stringify(
+      (
+        JSON.parse(
+          readFileSync(resolve(__dirname, '../../docs/документи/дані/асети.json'), 'utf8'),
+        ) as { assets: { attribution?: string }[] }
+      ).assets
+        .map((a) => a.attribution)
+        .filter((s, i, all): s is string => !!s && all.indexOf(s) === i),
+    ),
     __ASSET_HASHES__: JSON.stringify(
       assetHashes(resolve(__dirname, 'public'), ['models', 'textures', 'voice', 'classes']),
     ),

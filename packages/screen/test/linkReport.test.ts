@@ -53,9 +53,9 @@ describe('звіт картки', () => {
   });
 });
 
-describe('картка зв’язку', () => {
-  test('жодного телефона — «Телефонів на зв’язку немає»', () => {
-    expect(linkCardHtml(linkReport([], false))).toContain('Телефонів на зв’язку немає');
+describe("картка зв'язку", () => {
+  test("жодного телефона — «Телефонів на зв'язку немає»", () => {
+    expect(linkCardHtml(linkReport([], false))).toContain("Телефонів на зв'язку немає");
   });
   test('усе добре — без порад', () => {
     const h = linkCardHtml(linkReport([{ slot: 0, relay: false, rtt: 30 }], false));

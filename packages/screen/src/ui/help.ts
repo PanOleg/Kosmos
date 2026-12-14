@@ -1,3 +1,4 @@
+import { creditsHtml } from './credits';
 import { t } from './i18n';
 
 /**
@@ -16,6 +17,10 @@ const css = `
 .help p { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.5; opacity: .92; }
 .help .cls b { display: inline-block; min-width: calc(96 * var(--u)); }
 .help .foot button { font: inherit; color: #ffcc40; background: none; border: 1px solid rgba(255,204,64,.5); border-radius: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(10 * var(--u)); cursor: pointer; }
+.help .credits { display: none; }
+.help.cr .credits { display: block; }
+.help.cr .guide { display: none; }
+.help .credits ul { margin: 0; padding-left: calc(18 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.5; opacity: .92; }
 .help .foot { margin-top: calc(16 * var(--u)); font-size: calc(13 * var(--u)); opacity: .55; text-align: center; }
 /* Кутові кнопки — в одиницях --u, як решта інтерфейсу. Поруч ліворуч стоїть така сама кнопка
    діагностики (diagView.ts): її right = 18 + 40 + 8; рядок підказки лобі (lobby.ts, .hint) має
@@ -25,6 +30,9 @@ const css = `
 `;
 
 const html = `<div class="box">
+<div class="credits">${creditsHtml(typeof __CREDITS__ === 'object' ? __CREDITS__ : [])}
+<div class="foot"><button class="back">${t.creditsBack}</button></div></div>
+<div class="guide">
 <h2>Як грати</h2>
 <div class="grid">
 <div><h3>Мета</h3><p>Разом відбити всі хвилі й здолати Ядро. Програш — коли впали всі одразу.</p></div>
@@ -36,8 +44,8 @@ const html = `<div class="box">
 <div><h3>Корисне</h3><p>📣 на пульті — покликати напарників «Сюди!». ⏸ (утримати) — пауза. Якщо зв'язок зник, персонажа тимчасово веде бот.</p></div>
 <div><h3>Карти й режими</h3><p>Пустеля: зибучі піски й бурі, вороги з усіх боків. Крига: замети й хуртовини. Режими в лобі ускладнюють матч; «Без кінця» — хвилі після Ядра.</p></div>
 </div>
-<div class="foot"><button class="again">${t.hostAgain}</button> · H або Esc — закрити</div>
-</div>`;
+<div class="foot"><button class="again">${t.hostAgain}</button> · <button class="cred">${t.creditsButton}</button> · H або Esc — закрити</div>
+</div></div>`;
 
 export class HelpOverlay {
   /** «Три кроки ще раз» (пункт 1.1-10). */
@@ -57,6 +65,14 @@ export class HelpOverlay {
       this.show(false);
       this.onSteps();
     });
+    this.root.querySelector('.cred')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.root.classList.add('cr');
+    });
+    this.root.querySelector('.back')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.root.classList.remove('cr');
+    });
     this.btn.className = 'helpbtn';
     this.btn.textContent = '?';
     this.btn.title = 'Як грати (H)';
@@ -70,6 +86,7 @@ export class HelpOverlay {
 
   show(on: boolean): void {
     this.root.classList.toggle('on', on);
+    if (!on) this.root.classList.remove('cr');
   }
 
   toggle(): void {

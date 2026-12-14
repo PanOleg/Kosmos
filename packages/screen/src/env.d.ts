@@ -5,3 +5,5 @@ declare const __LAN_IP__: string;
 declare const __ASSET_V__: string;
 /** Ідентифікатор збірки, спільний з пультом (пункт 1.1-17). */
 declare const __BUILD_ID__: string;
+/** Рядки згадок з реєстру асетів для екрана «Подяки й ліцензії» (пункт 1.1-21). */
+declare const __CREDITS__: string[];
