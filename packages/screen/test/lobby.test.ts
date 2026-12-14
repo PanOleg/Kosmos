@@ -557,6 +557,16 @@ describe('lobby', () => {
     expect(host.slots[0]!.skin).toBe('standard');
   });
 
+  test('вимикач надсилання журналу доходить до пультів у повідомленні лобі (пункт 1.1-02)', () => {
+    const { host, join } = setup();
+    const a = join('a');
+    host.update();
+    expect(a.last('lobby')?.logUpload).toBe(true);
+    host.setLogUpload(false);
+    host.update();
+    expect(a.last('lobby')?.logUpload).toBe(false);
+  });
+
   test('audio toggles from any controller reach the screen; status carries the state', () => {
     const { host, a, advance } = inMatch();
     const got: string[] = [];

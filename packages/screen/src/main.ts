@@ -23,6 +23,7 @@ import { createAmbience, type Ambience } from './render/ambience';
 import { HelpOverlay } from './ui/help';
 import { DiagView } from './ui/diagView';
 import { diag, logErr, logNet, startUpload, watchPage } from './diag';
+import { diagPrefs } from './diagPrefs';
 import { nextHint } from './meta/hint';
 import { buildDesertArena } from './render/desertArena';
 import { Music, type MusicLevel } from './audio/music';
@@ -210,8 +211,22 @@ const lobbyView = new LobbyView(lobby);
 const help = new HelpOverlay();
 watchPage('екран');
 let currentRoom = '';
-startUpload('screen', () => currentRoom);
+startUpload(
+  'screen',
+  () => currentRoom,
+  () => diagPrefs.upload,
+);
 const diagView = new DiagView();
+// Вимикач надсилання журналу (пункт 1.1-02): той самий стан у лобі й у вікні журналу.
+lobbyView.setLogUpload(diagPrefs.upload);
+lobby.setLogUpload(diagPrefs.upload);
+diagPrefs.onChange((on) => {
+  lobbyView.setLogUpload(on);
+  lobby.setLogUpload(on);
+  diag.add('сторінка', on ? 'надсилання журналу ввімкнено' : 'надсилання журналу вимкнено');
+});
+lobbyView.onLogToggle = () => diagPrefs.setUpload(!diagPrefs.upload);
+lobbyView.onLogAbout = () => diagView.showAbout();
 // Екран не гасне посеред матчу, хоч до нього ніхто не торкається (керують з телефонів).
 const keepAwake = keepScreenAwake();
 // Звук чекає на жест саме на екрані — кажемо про це, поки він мовчить.

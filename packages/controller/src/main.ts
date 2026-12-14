@@ -23,6 +23,7 @@ import { Joystick } from './joystick';
 import { InputThrottle, inputSignature } from './inputThrottle';
 import { ClassSelect, CLASS_META } from './classSelect';
 import { diag, onDiag, startUpload, watchPage } from './diag';
+import { diagPrefs } from './diagPrefs';
 import { blip, enterFullscreen, hurt, lockPage, onUserGesture, setPlayerColor } from './feedback';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -50,8 +51,10 @@ function show(v: View): void {
 
 // Журнал зв'язку (DECISIONS.md, п. 69): кнопка — там, де гравець застряг, і в паузі.
 watchPage('пульт');
-startUpload('controller', () =>
-  (new URLSearchParams(location.search).get('room') ?? '').toUpperCase(),
+startUpload(
+  'controller',
+  () => (new URLSearchParams(location.search).get('room') ?? '').toUpperCase(),
+  () => diagPrefs.upload,
 );
 function syncDiagButton(): void {
   const stuck =
@@ -532,6 +535,8 @@ function run(room: string): void {
         break;
       }
       case 'lobby': {
+        // Вимикач журналу — з екрана; пульт запам'ятовує його й до наступного з'єднання.
+        if (typeof m.logUpload === 'boolean') diagPrefs.setUpload(m.logUpload);
         if (m.phase !== phase || !document.querySelector('.view.on')) applyPhase(m.phase);
         if (phase === 'lobby') show('lobby');
         const me = m.slots.find((s) => s.slot === slot);

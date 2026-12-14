@@ -1,4 +1,11 @@
-import { DiagLog, describeError, wallClock } from '@horizon/sim/diag';
+import {
+  DiagLog,
+  UPLOAD_BATCH_MS,
+  describeError,
+  redactForUpload,
+  uploadDelay,
+  wallClock,
+} from '@horizon/sim/diag';
 
 /**
  * Журнал діагностики цієї сторінки (DECISIONS.md, п. 69). Переживає оновлення сторінки
@@ -138,11 +145,18 @@ export function watchPeer(pc: RTCPeerConnection, who: string): void {
 }
 
 /**
- * Автоматичне надсилання журналу розробнику (DECISIONS.md, п. 71): нові рядки — на /api/log
- * того самого сайту. Лише в зібраній версії на хостингу; у розробці й за LAN-адресою вимкнено.
- * Помилка чи втрата зв'язку — за 2 с, решта — раз на 30 с; закриття сторінки — sendBeacon.
+ * Автоматичне надсилання журналу розробнику (DECISIONS.md, п. 71; пункт 1.1-02): нові рядки — на
+ * /api/log того самого сайту. Лише в зібраній версії на хостингу; у розробці й за LAN-адресою
+ * вимкнено. Помилка чи втрата зв'язку — за 2 с, решта — порцією раз на 5 хв; закриття сторінки —
+ * sendBeacon. Рядки йдуть без адрес і назв класів (redactForUpload).
+ * `enabled` — вимикач гравця: вимкнено — жодного запиту, а накопичене за цей час не надсилається
+ * й після ввімкнення.
  */
-export function startUpload(role: 'screen' | 'controller', room: () => string): void {
+export function startUpload(
+  role: 'screen' | 'controller',
+  room: () => string,
+  enabled: () => boolean,
+): void {
   const host = location.hostname;
   if (!import.meta.env.PROD || host === 'localhost' || /^[\d.]+$/.test(host) || host.includes(':'))
     return;
@@ -151,15 +165,17 @@ export function startUpload(role: 'screen' | 'controller', room: () => string): 
   );
   let sent = diag.seq;
   let timer = 0;
+  let due = 0;
   const payload = (): string | null => {
     const lines = diag.since(sent);
-    if (lines.length === 0) return null;
     sent = diag.seq;
-    return JSON.stringify({ role, room: room(), sid, lines });
+    if (!enabled() || lines.length === 0) return null;
+    return JSON.stringify({ role, room: room(), sid, lines: lines.map(redactForUpload) });
   };
   const flush = () => {
     window.clearTimeout(timer);
     timer = 0;
+    due = 0;
     const body = payload();
     if (!body) return;
     // Збій надсилання в журнал не пишемо: інакше він сам себе й породжував би.
@@ -170,13 +186,21 @@ export function startUpload(role: 'screen' | 'controller', room: () => string): 
       keepalive: true,
     }).catch(() => {});
   };
+  const schedule = (ms: number) => {
+    const at = performance.now() + ms;
+    // Уже заплановано раніше — не відкладаємо.
+    if (timer && due <= at) return;
+    window.clearTimeout(timer);
+    due = at;
+    timer = window.setTimeout(flush, ms);
+  };
   onDiag(() => {
-    const last = diag.lines()[diag.lines().length - 1] ?? '';
-    const urgent = /\[помилка\]|утрачено|відмов|failed|disconnected/.test(last);
-    if (urgent) {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(flush, 2000);
-    } else if (!timer) timer = window.setTimeout(flush, 30000);
+    if (!enabled()) {
+      // Вимкнено: рядки лишаються лише в локальному журналі.
+      sent = diag.seq;
+      return;
+    }
+    schedule(uploadDelay(diag.lines()[diag.lines().length - 1] ?? ''));
   });
   window.addEventListener('pagehide', () => {
     const body = payload();
@@ -184,7 +208,7 @@ export function startUpload(role: 'screen' | 'controller', room: () => string): 
   });
   // Початок сесії — одразу: видно, хто й звідки зайшов, навіть якщо далі все зависне.
   sent = 0;
-  timer = window.setTimeout(flush, 4000);
+  schedule(enabled() ? 4000 : UPLOAD_BATCH_MS);
 }
 
 type PairStat = {

@@ -30,7 +30,7 @@ export function emptyInput(): PlayerInput {
  * Ненадійний невпорядкований канал — бінарні пакети: ввід (повний стан пульта) і пінг.
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Колір гравця = колір класу (DECISIONS.md, п. 22); спільний для екрана й пульта. */
 export const CLASS_COLOR: Record<ClassId, number> = {
@@ -88,6 +88,8 @@ export type ScreenMessage =
       slots: LobbySlotInfo[];
       /** Відкриті на цьому екрані забарвлення (перше — стандартне). */
       skins: string[];
+      /** Вимикач надсилання журналу зв'язку на екрані (пункт 1.1-02): пульт слухається його. */
+      logUpload: boolean;
     }
   | {
       t: 'status';

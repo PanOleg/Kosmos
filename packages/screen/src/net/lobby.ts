@@ -459,6 +459,15 @@ export class LobbyHost {
     this.markDirty();
   }
 
+  /** Вимикач надсилання журналу (пункт 1.1-02): пульти дістають його в повідомленні лобі. */
+  private logUpload = true;
+
+  setLogUpload(on: boolean): void {
+    if (on === this.logUpload) return;
+    this.logUpload = on;
+    this.markDirty();
+  }
+
   /** Нові відкриття після матчу: розсилка лобі з оновленим списком. */
   setSkins(skins: string[]): void {
     this.skins = skins;
@@ -677,6 +686,7 @@ export class LobbyHost {
         phase: this.phase,
         slots: this.lobbyInfo(),
         skins: this.skins,
+        logUpload: this.logUpload,
       };
       for (const s of this.slots) s?.link?.sendReliable(msg);
     }

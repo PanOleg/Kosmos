@@ -4,6 +4,7 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm build:web",
   "outputDirectory": "packages/screen/dist",
+  "crons": [{ "path": "/api/log-cleanup", "schedule": "17 3 * * *" }],
   "headers": [
     {
       "source": "/(assets|controller/assets)/(.*)",

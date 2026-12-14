@@ -296,6 +296,16 @@ export class LobbyView {
     this.renderSettings();
   }
 
+  private logUpload = true;
+  /** Перемикач «Надсилати розробникові» й посилання «Що в журналі?» (пункт 1.1-02). */
+  onLogToggle: () => void = () => {};
+  onLogAbout: () => void = () => {};
+
+  setLogUpload(on: boolean): void {
+    this.logUpload = on;
+    this.renderSettings();
+  }
+
   /** Налаштування змінились (зокрема карта — екран перебудовує арену). */
   onSettingsChange: (s: SessionSettings) => void = () => {};
 
@@ -320,6 +330,10 @@ export class LobbyView {
     if (!b) return;
     if (b.dataset.audio) {
       this.onAudioToggle(b.dataset.audio as 'music' | 'sfx' | 'voice');
+    } else if (b.dataset.log === 'upload') {
+      this.onLogToggle();
+    } else if (b.dataset.log === 'about') {
+      this.onLogAbout();
     } else if (b.dataset.map) {
       this.settings.map = b.dataset.map as MapId;
       this.commit();
@@ -389,6 +403,7 @@ export class LobbyView {
       .join('');
     this.settingsEl.innerHTML = `<div class="row"><span class="lbl">${t.mapLabel}</span>${maps}</div>
 <div class="row"><span class="lbl">${t.soundLabel}</span>${audio}</div>
+<div class="row"><span class="lbl">${t.logLabel}</span><button data-log="upload" class="${this.logUpload ? 'on' : ''}" aria-pressed="${this.logUpload}">${this.logUpload ? '' : '🔇 '}${t.logUpload}</button><button data-log="about">${t.logAbout}</button></div>
 <div class="row wrap"><span class="lbl">${t.modsLabel}</span><div class="grp">${mods}</div></div>
 <div class="row"><span class="lbl">${t.difficulty}</span>${presets}<span class="preset-note" style="opacity:.6;margin-left:auto">${s.custom ? t.customized : ''}</span></div>
 <div class="row"><span class="lbl">${t.wavesLabel}</span><button data-waves="-1">−</button><span class="val">${s.waves}</span><button data-waves="1">+</button><button data-adv="1" style="margin-left:auto">${t.advanced}</button></div>
