@@ -30,7 +30,7 @@ export function linkCardHtml(r: LinkReport): string {
     .map(
       (x) =>
         `<tr><td>P${x.slot + 1}</td><td>${t.linkPath[x.path] || '—'}</td><td class="num">${
-          Number.isNaN(x.rtt) ? '' : `${Math.round(x.rtt)} мс`
+          Number.isNaN(x.rtt) ? '' : `${Math.round(x.rtt)} ${t.unitMs}`
         }</td><td class="g-${x.grade}">${t.linkGrade[x.grade]}</td></tr>`,
     )
     .join('');

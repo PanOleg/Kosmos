@@ -1,4 +1,4 @@
-import { t } from './i18n';
+import { onLang, t } from './i18n';
 
 /**
  * Підказка «звук чекає на жест»: браузер не дає звуку, доки на самому екрані (ноутбук, телевізор)
@@ -12,6 +12,7 @@ export class AudioHint {
   constructor() {
     this.el = document.createElement('div');
     this.el.textContent = t.audioHint;
+    onLang(() => (this.el.textContent = t.audioHint));
     Object.assign(this.el.style, {
       position: 'fixed',
       left: '14px',

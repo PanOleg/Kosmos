@@ -963,12 +963,12 @@
   <body>
     <div id="rotate" class="overlay center" style="display: none; z-index: 20">
       <div style="font-size: 54px">⟳</div>
-      <div>Поверніть телефон горизонтально</div>
+      <div data-i18n="rotate">Поверніть телефон горизонтально</div>
     </div>
     <div id="v-join" class="view">
       <div class="center">
-        <h1>Горизонт</h1>
-        <div class="muted">Код кімнати з великого екрана</div>
+        <h1 data-i18n="title">Горизонт</h1>
+        <div class="muted" data-i18n="joinCode">Код кімнати з великого екрана</div>
         <input
           id="code"
           class="code"
@@ -976,26 +976,26 @@
           autocomplete="off"
           autocapitalize="characters"
         />
-        <button id="join" class="btn">Приєднатися</button>
+        <button id="join" class="btn" data-i18n="joinBtn">Приєднатися</button>
         <div id="join-err" class="muted"></div>
       </div>
     </div>
     <div id="v-connecting" class="view">
       <div class="center">
-        <h1>Під'єднання…</h1>
+        <h1 data-i18n="connecting">Під'єднання…</h1>
         <div id="conn-msg" class="muted"></div>
         <div id="conn-hint" class="muted conn-hint" hidden>
           <div id="conn-hint-text"></div>
-          <button id="conn-retry" class="btn">Спробувати ще</button>
+          <button id="conn-retry" class="btn" data-i18n="retry">Спробувати ще</button>
         </div>
       </div>
     </div>
     <div id="v-lobby" class="view">
       <div class="center lobby">
-        <div class="muted" id="lobby-title">Оберіть клас</div>
+        <div class="muted" id="lobby-title" data-i18n="chooseClass">Оберіть клас</div>
         <div class="classes" id="classes"></div>
         <div class="lobbybar">
-          <button id="ready" class="btn ready">Готовий</button>
+          <button id="ready" class="btn ready" data-i18n="ready">Готовий</button>
         </div>
       </div>
     </div>
@@ -1008,8 +1008,17 @@
         <button id="life" class="medkit life" hidden>♥ <span id="life-price">40</span></button>
         <span>⚙ <span id="parts">0</span></span
         ><span class="sep">|</span><span id="cls"></span>
-        <button id="ping" class="pausebtn" aria-label="Покликати напарників">📣</button>
-        <button id="pause" class="pausebtn" aria-label="Пауза"><i></i>⏸</button>
+        <button
+          id="ping"
+          class="pausebtn"
+          aria-label="Покликати напарників"
+          data-i18n-aria="pingAria"
+        >
+          📣
+        </button>
+        <button id="pause" class="pausebtn" aria-label="Пауза" data-i18n-aria="pauseAria">
+          <i></i>⏸
+        </button>
       </div>
       <div id="drops" class="drops"></div>
       <div id="pinged" class="pinged"></div>
@@ -1018,10 +1027,10 @@
         <div id="knob" class="stick-knob"></div>
         <div id="ghost" class="ghost">
           <div class="ring"><i></i><i></i><i></i><i></i></div>
-          <b>РУХ</b>
+          <b data-i18n="moveTitle">РУХ</b>
           <span
-            >Покладіть палець будь-де в цій половині й ведіть.<br />Різкий рух пальцем —
-            ривок.</span
+            ><span data-i18n="moveHint1">Покладіть палець будь-де в цій половині й ведіть.</span
+            ><br /><span data-i18n="moveHint2">Різкий рух пальцем — ривок.</span></span
           >
         </div>
       </div>
@@ -1053,76 +1062,88 @@
           <span id="ability-label" class="ability-label"></span>
         </div>
         <div id="shop" class="shop" hidden>
-          <div class="shop-head">Покращення · <span id="shop-time">10</span> с</div>
+          <div class="shop-head">
+            <span data-i18n="shopUpgrades">Покращення</span> · <span id="shop-time">10</span>
+            <span data-i18n="unitSec">с</span>
+          </div>
           <button id="medkit" class="heal" hidden>
             <span class="bi">✚</span
-            ><span class="bn">Лікування<small id="medkit-note">+50 ❤</small></span
+            ><span class="bn"
+              ><span data-i18n="medkit">Лікування</span><small id="medkit-note">+50 ❤</small></span
             ><span class="bp" id="medkit-price">⚙ 8</span>
           </button>
           <button class="buy" data-item="1">
-            <span class="bi">⦿</span><span class="bn">Зброя</span><span class="pips"></span
-            ><span class="bp"></span>
+            <span class="bi">⦿</span><span class="bn" data-i18n="weapon">Зброя</span
+            ><span class="pips"></span><span class="bp"></span>
           </button>
           <button class="buy" data-item="2">
-            <span class="bi">⛨</span><span class="bn">Броня</span><span class="pips"></span
-            ><span class="bp"></span>
+            <span class="bi">⛨</span><span class="bn" data-i18n="armor">Броня</span
+            ><span class="pips"></span><span class="bp"></span>
           </button>
           <button class="buy" data-item="3">
-            <span class="bi">✦</span><span class="bn">Здібність</span><span class="pips"></span
-            ><span class="bp"></span>
+            <span class="bi">✦</span><span class="bn" data-i18n="abilityUpg">Здібність</span
+            ><span class="pips"></span><span class="bp"></span>
           </button>
         </div>
       </div>
       <div id="tip" class="tip" hidden></div>
-      <div id="down" class="down">Ви впали</div>
+      <div id="down" class="down" data-i18n="down">Ви впали</div>
     </div>
     <div id="v-results" class="view">
       <div class="center res">
-        <h1 id="res-title">Матч завершено</h1>
-        <div id="res-sub" class="muted">Підсумки — на великому екрані</div>
+        <h1 id="res-title" data-i18n="matchOver">Матч завершено</h1>
+        <div id="res-sub" class="muted" data-i18n="resultsSub">Підсумки — на великому екрані</div>
         <div id="res-stats" class="res-stats"></div>
         <div id="res-awards" class="res-awards"></div>
-        <button id="again" class="btn resume">Ще раз</button>
+        <button id="again" class="btn resume" data-i18n="again">Ще раз</button>
       </div>
     </div>
     <div id="v-full" class="view">
       <div class="center">
-        <h1>Не вдалося</h1>
+        <h1 data-i18n="failed">Не вдалося</h1>
         <div id="full-msg" class="muted"></div>
-        <button id="full-retry" class="btn">Спробувати ще</button>
+        <button id="full-retry" class="btn" data-i18n="retry">Спробувати ще</button>
         <div id="full-status" class="muted retry-status"></div>
       </div>
     </div>
     <div id="paused" class="overlay">
       <div class="center">
-        <h1 id="paused-title">Пауза</h1>
+        <h1 id="paused-title" data-i18n="pause">Пауза</h1>
         <div id="paused-sub" class="muted"></div>
-        <button id="resume" class="btn resume">Продовжити</button>
+        <button id="resume" class="btn resume" data-i18n="resume">Продовжити</button>
         <div id="audio" class="audio">
-          <button data-audio="music">Музика</button>
-          <button data-audio="sfx">Звуки</button>
-          <button data-audio="voice">Озвучка</button>
+          <button data-audio="music" data-i18n="music">Музика</button>
+          <button data-audio="sfx" data-i18n="sfx">Звуки</button>
+          <button data-audio="voice" data-i18n="voice">Озвучка</button>
         </div>
         <div class="audio">
-          <button id="lefty">Рух праворуч (для лівші)</button>
-          <button id="calm">Менше спалахів</button>
+          <button id="lefty" data-i18n="lefty">Рух праворуч (для лівші)</button>
+          <button id="calm" data-i18n="calm">Менше спалахів</button>
         </div>
       </div>
     </div>
     <div id="reconnect" class="overlay">
       <div class="center">
-        <h1>Зв'язок утрачено</h1>
-        <div class="muted">Перепідключення…</div>
+        <h1 data-i18n="lost">Зв'язок утрачено</h1>
+        <div class="muted" data-i18n="reconnecting">Перепідключення…</div>
       </div>
     </div>
-    <button id="diag-open" class="diag-open" aria-label="Журнал зв'язку">≡ журнал</button>
+    <button
+      id="diag-open"
+      class="diag-open"
+      aria-label="Журнал зв'язку"
+      data-i18n-aria="diagTitle"
+      data-i18n="diagOpen"
+    >
+      ≡ журнал
+    </button>
     <div id="diag" class="diag">
       <div class="diag-head">
-        <b>Журнал зв'язку</b>
-        <button id="diag-copy">Скопіювати</button>
-        <button id="diag-close">Закрити</button>
+        <b data-i18n="diagTitle">Журнал зв'язку</b>
+        <button id="diag-copy" data-i18n="diagCopy">Скопіювати</button>
+        <button id="diag-close" data-i18n="diagClose">Закрити</button>
       </div>
-      <div class="muted" style="font-size: 12px">
+      <div class="muted" style="font-size: 12px" data-i18n="diagNote">
         Журнал лише про зв'язок і помилки; на сайті гри він сам надсилається розробнику.
       </div>
       <pre id="diag-text"></pre>

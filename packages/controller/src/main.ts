@@ -13,6 +13,7 @@ import {
   type ScreenMessage,
   type ScreenPhase,
   type ShopInfo,
+  type UiLang,
   BUY_MEDKIT,
   BUY_LIFE,
   parsePeerServer,
@@ -38,19 +39,9 @@ import {
   hasAbility,
   hasShop,
   resultTitle,
-  type ConnHint,
 } from './rules';
 
-/** Тексти підказки під'єднання (пункт 1.1-16; UX, розділ 7). */
-const CONN_HINT: Record<ConnHint, string> = {
-  local:
-    "Довго? Перевірте, що телефон і комп'ютер в одній Wi-Fi (не гостьовій), а екран гри відкритий. Мобільний інтернет на телефоні вимкніть.",
-  noRoom:
-    'Не можу знайти кімнату. Перевірте інтернет на телефоні й чи відкрита гра на великому екрані.',
-  noScreen: 'Екрана з таким кодом немає. Перевірте код на великому екрані й чи відкрита там гра.',
-  blocked:
-    'Мережа не пускає телефон до екрана. Спробуйте: 1) оновити сторінку; 2) іншу мережу — наприклад, мобільний інтернет на телефоні.',
-};
+import { PAD_LANG_KEY, isUiLang, padLang, setPadLang, t } from './i18n';
 import { diag, onDiag, startUpload, watchPage } from './diag';
 import { diagPrefs } from './diagPrefs';
 // Спільний з екраном клієнт service worker (пункт 1.1-17): той самий файл, щоб правила не розійшлися.
@@ -58,14 +49,38 @@ import { SwUpdater } from '../../screen/src/sw/register';
 import { blip, enterFullscreen, hurt, lockPage, onUserGesture, setPlayerColor } from './feedback';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** Написи розмітки чинною мовою (2-13): `data-i18n` — текст, `data-i18n-aria` — підпис. */
+function applyStatic(): void {
+  const dict = t as unknown as Record<string, unknown>;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    const v = dict[el.dataset.i18n!];
+    if (typeof v === 'string') el.textContent = v;
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n-aria]')) {
+    const v = dict[el.dataset.i18nAria!];
+    if (typeof v === 'string') el.setAttribute('aria-label', v);
+  }
+  document.documentElement.lang = padLang();
+}
+
+function savePadLang(l: UiLang): void {
+  try {
+    localStorage.setItem(PAD_LANG_KEY, l);
+  } catch {
+    /* без сховища мова прийде з екрана при наступному з'єднанні */
+  }
+}
+
+// Мова до першого з'єднання — збережена на телефоні; далі її задає екран.
+try {
+  const saved = localStorage.getItem(PAD_LANG_KEY);
+  if (isUiLang(saved)) setPadLang(saved);
+} catch {
+  /* немає сховища — українська */
+}
+applyStatic();
 const SEND_HZ = 30;
-const AWARD: Record<string, string> = {
-  kills: 'Винищувач',
-  revives: 'Рятівник',
-  parts: 'Збирач',
-  tank: 'Щит команди',
-  untouched: 'Без падінь',
-};
 
 lockPage();
 document.addEventListener('pointerdown', (e) => void onUserGesture(e.target), { capture: true });
@@ -109,8 +124,7 @@ function syncDiagButton(): void {
   });
   $('diag-close').addEventListener('click', () => $('diag').classList.remove('on'));
   $('diag-copy').addEventListener('click', () => {
-    const done = (ok: boolean) =>
-      ($('diag-copy').textContent = ok ? 'Скопійовано ✓' : 'Виділіть текст вручну');
+    const done = (ok: boolean) => ($('diag-copy').textContent = ok ? t.copied : t.copyManual);
     if (navigator.clipboard)
       navigator.clipboard.writeText(diag.text()).then(
         () => done(true),
@@ -130,7 +144,7 @@ if (!room) {
   const go = () => {
     const c = input.value.trim().toUpperCase();
     if (c.length !== 4) {
-      $('join-err').textContent = 'Код має 4 символи';
+      $('join-err').textContent = t.codeLen;
       return;
     }
     location.search = `?room=${c}${params.get('net') === 'local' ? '&net=local' : ''}${peerQuery(parsePeerServer(params.get('peer')))}`;
@@ -143,7 +157,7 @@ if (!room) {
 
 function run(room: string): void {
   show('connecting');
-  $('conn-msg').textContent = `Кімната ${room}`;
+  $('conn-msg').textContent = t.room(room);
   // Токен повернення в слот. sessionStorage переживає оновлення сторінки; localStorage — ще
   // й нову вкладку (гравець після обриву часто сканує QR заново). У локальному режимі
   // розробки вкладки одного браузера — різні гравці, тож там спільного сховища немає.
@@ -331,15 +345,15 @@ function run(room: string): void {
       b.classList.toggle('on', !!m.audio?.[b.dataset.audio as 'music' | 'sfx' | 'voice']);
     if (p) {
       const who = (n: number[]) => n.map((i) => `P${i + 1}`).join(', ');
-      $('paused-title').textContent = 'Пауза';
+      $('paused-title').textContent = t.pause;
       $('paused-sub').textContent = p.waiting.length
-        ? `Чекаємо ${who(p.waiting)} — немає зв'язку`
+        ? t.pausedWaiting(who(p.waiting))
         : p.by >= 0
           ? p.by === slot
-            ? 'Ви поставили паузу'
-            : `Паузу поставив P${p.by + 1}`
+            ? t.pausedByMe
+            : t.pausedBy(p.by + 1)
           : '';
-      $('resume').textContent = p.waiting.length ? 'Продовжити з ботом' : 'Продовжити';
+      $('resume').textContent = p.waiting.length ? t.resumeBot : t.resume;
     } else if (counting) {
       $('paused-title').textContent = String(m.resumeIn);
       $('paused-sub').textContent = '';
@@ -348,7 +362,7 @@ function run(room: string): void {
       ? m.dropped
           .map(
             (d) =>
-              `<div>P${d.slot + 1} без зв'язку · ${d.botIn > 0 ? `бот через ${d.botIn} с` : 'керує бот'}<button data-slot="${d.slot}">Чекати</button></div>`,
+              `<div>${d.botIn > 0 ? t.dropBotIn(d.slot + 1, d.botIn) : t.dropBot(d.slot + 1)}<button data-slot="${d.slot}">${t.dropWait}</button></div>`,
           )
           .join('')
       : '';
@@ -373,7 +387,7 @@ function run(room: string): void {
       b.querySelector('.pips')!.innerHTML = [0, 1, 2]
         .map((k) => `<i class="${k < lvl ? 'on' : ''}"></i>`)
         .join('');
-      b.querySelector('.bp')!.textContent = price === null ? 'макс.' : `⚙ ${price}`;
+      b.querySelector('.bp')!.textContent = price === null ? t.priceMax : `⚙ ${price}`;
       b.disabled = price === null || parts < price;
     });
     // Аптечка при повному здоров'ї не потрібна — симуляція її однаково відхилить.
@@ -383,12 +397,12 @@ function run(room: string): void {
     // Зрозуміло, що буде й чому не можна: скільки поверне, або причина відмови.
     const gain = Math.min(shop.medkitHeal ?? 50, Math.max(0, maxHp - hp));
     $('medkit-note').textContent = used
-      ? 'вже використано в цій паузі'
+      ? t.medkitUsed
       : fullHp
-        ? 'здоров’я повне'
+        ? t.hpFull
         : poor
-          ? `+${gain} ❤ · бракує деталей`
-          : `+${gain} ❤ · зараз ${hp} із ${maxHp}`;
+          ? t.medkitPoor(gain)
+          : t.medkitGain(gain, hp, maxHp);
     $('medkit-price').textContent = used ? '✓' : `⚙ ${shop.medkit}`;
     medkitBtn.classList.toggle('want', !medkitBtn.disabled && hp < maxHp * 0.6);
   };
@@ -531,7 +545,7 @@ function run(room: string): void {
   const localPage = host === 'localhost' || /^[\d.]+$/.test(host) || host.includes(':');
   const updateHint = (): void => {
     $('conn-hint-text').textContent =
-      CONN_HINT[
+      t.connHint[
         connHint({ local: localPage, signaling: net.signalingOpen, unavailable: net.unavailable })
       ];
   };
@@ -579,7 +593,7 @@ function run(room: string): void {
     const tick = () => {
       if (view !== 'full') return stopRetry();
       if (left <= 0) return retryNow();
-      $('full-status').textContent = `Наступна спроба через ${left} с`;
+      $('full-status').textContent = t.nextTry(left);
       left--;
     };
     retryTimer = window.setInterval(tick, 1000);
@@ -588,9 +602,9 @@ function run(room: string): void {
   const retryNow = () => {
     retryTries++;
     if (net.state === 'open') {
-      $('full-status').textContent = 'Пробую ще раз…';
+      $('full-status').textContent = t.tryingAgain;
       net.send(hello());
-    } else $('full-status').textContent = 'Немає зв’язку з екраном — під’єднуюсь…';
+    } else $('full-status').textContent = t.noScreenLink;
     // Відповідь «відмова» запустить відлік заново, «прийнято» — зупинить; якщо ж відповідь
     // загубилась, пульт однаково спробує ще.
     scheduleRetry(true);
@@ -618,12 +632,12 @@ function run(room: string): void {
         show('full');
         $('full-msg').textContent =
           m.reason === 'inMatch'
-            ? 'Матч уже йде — дочекайтеся наступного'
+            ? t.fullInMatch
             : m.reason === 'version'
-              ? 'Оновіть сторінку: версії екрана й пульта різні'
-              : 'Усі чотири місця зайняті';
+              ? t.fullVersion
+              : t.fullFull;
         // Різні версії повтором не лікуються — лише оновленням сторінки.
-        $('full-retry').textContent = m.reason === 'version' ? 'Оновити сторінку' : 'Спробувати ще';
+        $('full-retry').textContent = m.reason === 'version' ? t.reload : t.retry;
         if (m.reason === 'version') {
           stopRetry();
           $('full-status').textContent = '';
@@ -631,6 +645,12 @@ function run(room: string): void {
         break;
       }
       case 'lobby': {
+        // Мова — з екрана (2-13): пульт перемикається й пам'ятає її на телефоні.
+        if (isUiLang(m.lang) && setPadLang(m.lang)) {
+          savePadLang(m.lang);
+          applyStatic();
+          classSelect.relabel();
+        }
         // Вимикач журналу — з екрана; пульт запам'ятовує його й до наступного з'єднання.
         if (typeof m.logUpload === 'boolean') diagPrefs.setUpload(m.logUpload);
         if (m.phase !== phase || !document.querySelector('.view.on')) applyPhase(m.phase);
@@ -640,12 +660,12 @@ function run(room: string): void {
           applyClass(me.classId);
           ready = me.ready;
           $('ready').classList.toggle('on', ready);
-          $('ready').textContent = ready ? 'Готовий ✓' : 'Готовий';
+          $('ready').textContent = ready ? t.readyOn : t.ready;
         }
         classSelect.render(slot, m.slots);
         $('lobby-title').textContent = me?.classId
-          ? `Гравець ${slot + 1} · ${CLASS_META[me.classId].name} — торкніться ще раз, щоб зняти роль`
-          : `Гравець ${slot + 1} · оберіть клас`;
+          ? t.lobbyTitleClass(slot + 1, CLASS_META[me.classId].name)
+          : t.lobbyTitlePick(slot + 1);
         $<HTMLButtonElement>('ready').disabled = !me?.classId;
         break;
       }
@@ -664,8 +684,8 @@ function run(room: string): void {
         if (m.down)
           $('down').innerHTML =
             m.bleed < 0
-              ? 'Вибули<small>Повернетесь на початку наступної хвилі</small>'
-              : `Ви впали · ${m.bleed} с<small>Напарник може підняти вас, стоячи поруч</small>`;
+              ? `${t.out}<small>${t.outSub}</small>`
+              : `${t.downFor(m.bleed)}<small>${t.downSub}</small>`;
         // Поруч упалий напарник: кнопка здібності — «підняти» з ціною й кільцем утримання.
         const rv = m.revive;
         ability.classList.toggle('revive', !!rv && rv.affordable);
@@ -677,8 +697,8 @@ function run(room: string): void {
         if ($('ability-icon').innerHTML !== icon) $('ability-icon').innerHTML = icon;
         $('ability-label').textContent = rv
           ? rv.affordable
-            ? `ПІДНЯТИ · ⚙${rv.cost}`
-            : `ПОТРІБНО ⚙${rv.cost}`
+            ? t.reviveBtn(rv.cost)
+            : t.reviveNeed(rv.cost)
           : m.classId
             ? CLASS_META[m.classId].ability.toUpperCase()
             : '';
@@ -702,7 +722,7 @@ function run(room: string): void {
         // Напарник кличе: коротка потрійна вібрація й напис на 2,5 с.
         navigator.vibrate?.([30, 40, 30, 40, 30]);
         const el = $('pinged');
-        el.textContent = `📣 Гравець ${m.slot + 1} кличе: сюди!`;
+        el.textContent = t.pinged(m.slot + 1);
         el.classList.add('on');
         window.clearTimeout(pingedTimer);
         pingedTimer = window.setTimeout(() => el.classList.remove('on'), 2500);
@@ -713,20 +733,23 @@ function run(room: string): void {
         const sum = m.summary;
         const me = sum.players[m.slot];
         $('res-title').textContent = resultTitle(sum);
-        $('res-sub').textContent =
-          `Хвиля ${sum.wave} / ${sum.waves} · ${Math.floor(sum.seconds / 60)}:${String(sum.seconds % 60).padStart(2, '0')}`;
+        $('res-sub').textContent = t.resSub(
+          sum.wave,
+          sum.waves,
+          `${Math.floor(sum.seconds / 60)}:${String(sum.seconds % 60).padStart(2, '0')}`,
+        );
         $('res-stats').innerHTML = me
           ? [
-              ['Вбивства', me.kills],
-              ['Деталі', me.parts],
-              ['Воскресіння', me.revives],
-              ['Падіння', me.downs],
+              [t.statKills, me.kills],
+              [t.statParts, me.parts],
+              [t.statRevives, me.revives],
+              [t.statDowns, me.downs],
             ]
               .map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`)
               .join('')
           : '';
         $('res-awards').innerHTML = (me?.awards ?? [])
-          .map((k) => `<i>${AWARD[k] ?? k}</i>`)
+          .map((k) => `<i>${t.award[k] ?? k}</i>`)
           .join('');
         navigator.vibrate?.(sum.won ? [60, 60, 120] : 200);
         break;

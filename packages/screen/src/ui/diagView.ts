@@ -1,6 +1,6 @@
 import { diag, onDiag } from '../diag';
 import { diagPrefs } from '../diagPrefs';
-import { t } from './i18n';
+import { onLang, t } from './i18n';
 
 /**
  * Вікно журналу діагностики (DECISIONS.md, п. 69): клавіша L або кнопка «≡» у лобі.
@@ -43,12 +43,11 @@ export class DiagView {
     style.textContent = css;
     document.head.appendChild(style);
     this.root.className = 'diag';
-    const about = t.logAboutBlocks.map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`).join('');
     this.root.innerHTML = `<div class="box"><h2></h2>
 <div class="sub"></div>
 <pre></pre>
-<div class="about">${about}</div>
-<div class="row"><button data-a="copy">${t.diagCopy}</button><button data-a="save">${t.diagSave}</button><button data-a="upload"></button><button data-a="about"></button><span class="note"></span><span style="flex:1"></span><button data-a="close">${t.diagClose}</button></div></div>`;
+<div class="about"></div>
+<div class="row"><button data-a="copy"></button><button data-a="save"></button><button data-a="upload"></button><button data-a="about"></button><span class="note"></span><span style="flex:1"></span><button data-a="close"></button></div></div>`;
     this.pre = this.root.querySelector('pre')!;
     this.note = this.root.querySelector('.note')!;
     this.root.addEventListener('click', (e) => {
@@ -61,11 +60,26 @@ export class DiagView {
     });
     this.btn.className = 'diagbtn';
     this.btn.textContent = '≡';
-    this.btn.title = t.diagButtonTitle;
     this.btn.addEventListener('click', () => this.toggle());
     document.body.append(this.root, this.btn);
     onDiag(() => this.open && this.render());
     diagPrefs.onChange(() => this.renderPrefs());
+    this.relabel();
+    onLang(() => this.relabel());
+  }
+
+  /** Написи чинною мовою (2-13). */
+  private relabel(): void {
+    this.root.querySelector('.about')!.innerHTML = t.logAboutBlocks
+      .map(([h, p]) => `<div><h3>${h}</h3><p>${p}</p></div>`)
+      .join('');
+    const label = (a: string, text: string) =>
+      (this.root.querySelector(`[data-a="${a}"]`)!.textContent = text);
+    label('copy', t.diagCopy);
+    label('save', t.diagSave);
+    label('close', t.diagClose);
+    this.btn.title = t.diagButtonTitle;
+    this.setAbout(this.root.classList.contains('aboutOn'));
     this.renderPrefs();
   }
 

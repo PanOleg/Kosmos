@@ -1,4 +1,5 @@
 import lines from '../../../../scripts/voice/lines.json';
+import { t } from './i18n';
 
 /**
  * Субтитри голосу (пункт 1.1-14, TC-076): той самий текст, що записано у фразі
@@ -7,6 +8,8 @@ import lines from '../../../../scripts/voice/lines.json';
 const TEXT = lines as Record<string, string>;
 
 export function subtitleText(id: string): string | null {
+  // Інша мова (2-13): переклад зі словника; голос лишається записаним.
+  if (Object.hasOwn(t.subtitle, id)) return t.subtitle[id]!;
   return Object.hasOwn(TEXT, id) ? TEXT[id]! : null;
 }
 

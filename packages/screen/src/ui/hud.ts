@@ -13,7 +13,7 @@ import {
 import { classSignSvg, type DroppedInfo, type PauseInfo } from '@horizon/sim/protocol';
 import { classColor, hexCss } from '../render/palette';
 import { toX, toZ } from '../render/coords';
-import { t } from './i18n';
+import { onLang, t } from './i18n';
 
 /** Розмір макета, під який намальовано HUD: одиниця `--u` = 1px саме на 1280×720. */
 const BASE_W = 1280;
@@ -231,6 +231,7 @@ export class Hud {
     this.announceEl.className = 'announce';
     this.hint.className = 'hud-hint';
     this.hint.textContent = t.controlsHint;
+    onLang(() => (this.hint.textContent = t.controlsHint));
     this.shop.className = 'shop';
     this.pauseEl.className = 'pause';
     this.dropsEl.className = 'drops';
@@ -335,7 +336,7 @@ export class Hud {
     this.shopSig = sig;
     const pips = (n: number) =>
       `<span class="pp">${[0, 1, 2].map((k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span>`;
-    const price = (v: number | null) => (v === null ? 'макс.' : `⚙${v}`);
+    const price = (v: number | null) => (v === null ? t.priceMax : `⚙${v}`);
     const cols = s.players
       .map((p) => {
         const color = hexCss(classColor(p.classId));
@@ -421,11 +422,12 @@ export class Hud {
             : 1;
       const big =
         w.phase === 'pause'
-          ? `${Math.ceil(w.timer / TICKS_PER_SEC)} с<small>${t.untilWave}</small>`
+          ? `${Math.ceil(w.timer / TICKS_PER_SEC)} ${t.unitSec}<small>${t.untilWave}</small>`
           : `${left}<small>${t.enemiesWord}</small>`;
       // Бос карти має своє ім'я (у лісі — Вовк і Ведмідь).
       const title =
-        (def.boss && t.enemyNameByMap[game.config.map.id]?.[def.boss]?.toUpperCase()) || def.name;
+        (def.boss && t.enemyNameByMap[game.config.map.id]?.[def.boss]?.toUpperCase()) ||
+        t.waveName(w.index + 1);
       topText = `<div class="wv">${title}</div><div class="pb"><i style="width:${Math.round(prog * 100)}%"></i></div><div class="big">${big}</div>`;
       // У паузі — хто йде наступною хвилею: можна готуватися й купувати під склад.
       if (w.phase === 'pause') {

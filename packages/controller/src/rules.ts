@@ -1,5 +1,6 @@
 import type { ClassId, MatchSummary } from '@horizon/sim/protocol';
 import { CLASS_META } from './classMeta';
+import { t, type PadStrings } from './i18n';
 
 /** Малюк здібності не має (Q-016): кнопка не світиться й не показує кільця. Пункт 1.1-11. */
 export function hasAbility(c: ClassId | null): boolean {
@@ -43,18 +44,10 @@ export class FlashLimiter {
   }
 }
 
-/** Заголовки перемоги — ті самі слова, що в голосі (`vo.victory…`; Q-048). */
-const VICTORY: Record<string, string> = {
-  station: 'Станцію утримано',
-  desert: 'Аванпост утримано',
-  ice: 'Базу утримано',
-  forest: 'Ліс заспокоївся',
-};
-
 /** Заголовок картки результатів на пульті — той самий, що на екрані (пункт 1.1-22). */
 export function resultTitle(sum: MatchSummary): string {
-  if (sum.endless) return `Хвиля ${sum.wave}`;
-  return sum.won ? (VICTORY[sum.map] ?? VICTORY.station!) : 'Екіпаж упав';
+  if (sum.endless) return t.endlessWave(sum.wave);
+  return sum.won ? (t.victory[sum.map] ?? t.victory.station!) : t.defeat;
 }
 
 /** Малюк деталей не збирає (GDD, п. 82): магазин йому не показується (пункт 1.1-11, Q-016). */
@@ -82,16 +75,12 @@ export function connHint(s: ConnSigns): ConnHint {
 }
 
 /**
- * Текстові підказки першого матчу (пункт 1.1-10; UX, розділ 6.2): не довше восьми слів,
- * без «праворуч» і «праву кнопку» — у режимі для лівші кнопка ліворуч.
+ * Текстові підказки першого матчу (пункт 1.1-10; UX, розділ 6.2) чинною мовою — `t.tips`:
+ * не довше восьми слів, без «праворуч» і «праву кнопку» — у режимі для лівші кнопка ліворуч.
  */
-export const TIPS = {
-  revive: 'Напарник упав: тримайте кнопку здібності',
-  shop: 'Пауза: зелена кнопка лікує, решта — покращення',
-  aim: 'Зброя стріляє сама — ви лише рухаєтесь',
-  dash: 'Різко смикніть пальцем — ривок крізь небезпеку',
-  ability: (name: string): string => `Кільце повне — тисніть велику кнопку: ${name}`,
-} as const;
+export const TIPS: Readonly<PadStrings['tips']> = new Proxy({} as PadStrings['tips'], {
+  get: (_, k) => t.tips[k as keyof PadStrings['tips']],
+});
 
 /** Слова — частини з літерою чи цифрою; тире й двокрапка словами не рахуються. */
 export function wordCount(text: string): number {

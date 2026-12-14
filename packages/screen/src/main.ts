@@ -73,7 +73,7 @@ import {
   type Progress,
 } from './meta/progress';
 import { LobbyView } from './ui/lobby';
-import { t } from './ui/i18n';
+import { lang, saveLang, setLang, t, type Lang } from './ui/i18n';
 import { CLASS_IDS, LobbyHost, PAUSE_BY_SCREEN, type Slot } from './net/lobby';
 import { AutoQuality, estimateRefresh, qualitySettings } from './quality';
 import { BotSource, PhoneSource, type SourceContext } from './input/sources';
@@ -283,6 +283,16 @@ const hostSteps = new HostSteps(
   toggleFullscreen,
 );
 help.onSteps = () => hostSteps.restart();
+// Мова (пункт 2-13): вибір на екрані — у лобі й на трьох кроках; пульти перемикаються слідом.
+const pickLang = (l: Lang): void => {
+  setLang(l);
+  saveLang(safeStore, l);
+  lobby.setLang(l);
+  diag.add('сторінка', `мова інтерфейсу: ${l}`);
+};
+lobby.setLang(lang());
+lobbyView.onLangPick = pickLang;
+hostSteps.onLangPick = pickLang;
 lobbyView.onLinkCard = () => linkCard.show(true);
 watchPage('екран');
 let currentRoom = '';
@@ -808,7 +818,7 @@ function launch(
   }
   const first = game.config.waves[0];
   if (first) {
-    match.hud.announce(first.name, t.stationSignal, 2.5);
+    match.hud.announce(t.waveName(1), t.stationSignal, 2.5);
     // Спершу сигнал, потім голос: привітання й одразу за ним номер хвилі — по черзі, не разом.
     const startLine = MAP_VOICE[game.config.map.id]?.start ?? 'start';
     window.setTimeout(() => {

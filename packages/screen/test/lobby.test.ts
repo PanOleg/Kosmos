@@ -611,6 +611,16 @@ describe('lobby', () => {
     expect(a.last('lobby')?.logUpload).toBe(false);
   });
 
+  test('мова екрана доходить до пультів у повідомленні лобі (2-13, TC-106)', () => {
+    const { host, join } = setup();
+    const a = join('a');
+    host.update();
+    expect(a.last('lobby')?.lang).toBe('uk');
+    host.setLang('en');
+    host.update();
+    expect(a.last('lobby')?.lang).toBe('en');
+  });
+
   test('audio toggles from any controller reach the screen; status carries the state', () => {
     const { host, a, advance } = inMatch();
     const got: string[] = [];

@@ -17,7 +17,7 @@ import {
 } from '@horizon/sim';
 import type { LobbyHost } from '../net/lobby';
 import { classColor, hexCss } from '../render/palette';
-import { t } from './i18n';
+import { isLang, lang, LANGS, onLang, t, type Lang } from './i18n';
 import { ACHIEVEMENTS, contractOf, type Progress } from '../meta/progress';
 import { MASTERY, difficultyCycle, starCount } from '../meta/ladder';
 import { crewLevel } from '../meta/station';
@@ -57,6 +57,8 @@ const css = `
   background: rgba(255,204,64,.12); border: 1px solid rgba(255,204,64,.5); color: #ffcc40; font-size: calc(16 * var(--u)); text-align: center; cursor: pointer; }
 .lobby .linkbar.on { display: block; }
 /* Поля з боків — щоб рядок не заходив під круглі кнопки «?» і діагностики в куті (40u кожна, help.ts і diagView.ts: разом 106u від краю). */
+.lobby .langbtn { position: absolute; left: calc(18 * var(--u)); bottom: calc(16 * var(--u)); height: calc(40 * var(--u)); min-width: calc(40 * var(--u)); padding: 0 calc(10 * var(--u)); border-radius: calc(20 * var(--u));
+  border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font: 800 calc(14 * var(--u)) 'Inter', system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
 .lobby .hint { position: absolute; bottom: calc(18 * var(--u)); left: 0; right: 0; padding: 0 calc(124 * var(--u)); text-align: center; opacity: .55; font-size: calc(13 * var(--u));
   line-height: 1.5; }
 .lobby .settings { margin-top: calc(18 * var(--u)); width: calc(474 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(12 * var(--u)); background: rgba(10,12,18,.7);
@@ -181,7 +183,7 @@ export class LobbyView {
     this.root.className = 'lobby';
     const join = document.createElement('div');
     join.className = 'join';
-    join.innerHTML = `<div class="title">${t.title}</div><div class="sub">${t.scanToJoin}</div>`;
+    join.append(this.titleEl);
     this.codeEl.className = 'code';
     this.urlEl.className = 'url';
     this.watchEl.className = 'watch';
@@ -193,13 +195,11 @@ export class LobbyView {
     this.settingsEl.addEventListener('click', (e) => this.onSettingsClick(e));
     this.settingsEl.addEventListener('input', (e) => this.onSlider(e));
     this.linkEl.className = 'linkbar';
-    this.linkEl.textContent = t.linkBanner;
     this.linkEl.addEventListener('click', () => this.onLinkCard());
     right.append(this.slotsEl, this.linkEl, this.settingsEl, this.startEl);
     this.renderSettings();
-    const hint = document.createElement('div');
+    const hint = this.hintEl;
     hint.className = 'hint';
-    hint.append(t.lobbyKeysHint, document.createElement('br'), t.gamepadKeysHint);
     this.crewEl.className = 'crew';
     this.crewEl.addEventListener('click', (e) => this.onCrewClick(e));
     this.fileInput.addEventListener('change', () => {
@@ -207,8 +207,41 @@ export class LobbyView {
       this.fileInput.value = '';
       if (f) void f.text().then((s) => this.onProfileImport(s));
     });
-    this.root.append(join, right, this.crewEl, hint);
+    // Мова (2-13): кругла кнопка в лівому куті лобі — дзеркально до «≡» і «?»; назва іншої мови.
+    this.langEl.className = 'langbtn';
+    this.langEl.addEventListener('click', () => {
+      const l = this.langEl.dataset.lang;
+      if (isLang(l)) this.onLangPick(l);
+    });
+    this.root.append(join, right, this.crewEl, hint, this.langEl);
     document.body.appendChild(this.root);
+    this.relabel();
+    onLang(() => this.relabel());
+  }
+
+  private readonly titleEl = document.createElement('div');
+  private readonly hintEl = document.createElement('div');
+  private readonly langEl = document.createElement('button');
+  private roomError: string | null = null;
+  /** Вибір мови в налаштуваннях (2-13). */
+  onLangPick: (lang: Lang) => void = () => {};
+
+  /** Написи, складені один раз, — чинною мовою (після зміни мови). */
+  private relabel(): void {
+    this.titleEl.innerHTML = `<div class="title">${t.title}</div><div class="sub">${t.scanToJoin}</div>`;
+    this.linkEl.textContent = t.linkBanner;
+    this.hintEl.replaceChildren(t.lobbyKeysHint, document.createElement('br'), t.gamepadKeysHint);
+    const other = LANGS.find((l) => l !== lang())!;
+    this.langEl.dataset.lang = other;
+    this.langEl.lang = other;
+    this.langEl.textContent = `🌐 ${t.langShort[other]}`;
+    this.langEl.title = `${t.langLabel}: ${t.langName[other]}`;
+    this.langEl.setAttribute('aria-label', t.langName[other]!);
+    if (this.roomError !== null) this.urlEl.textContent = this.roomError || t.connectingServer;
+    this.slotsHtml = '';
+    this.renderSettings();
+    this.renderWatch();
+    if (this.lastProgress) this.setProgress(this.lastProgress.p, this.lastProgress.day);
   }
 
   /** Повідомлення про збереження над панеллю «Екіпаж»; '' — прибрати. */
@@ -287,10 +320,12 @@ export class LobbyView {
 
   setRoom(query: string, code: string | null, controllerUrl: string, error = ''): void {
     if (!code) {
+      this.roomError = error;
       this.codeEl.textContent = '····';
       this.urlEl.textContent = error || t.connectingServer;
       return;
     }
+    this.roomError = null;
     const url = `${controllerUrl}${query}`;
     this.codeEl.textContent = code;
     this.urlEl.textContent = url;
@@ -355,7 +390,8 @@ export class LobbyView {
               : '🤖';
       const conn =
         s.kind === 'phone' && !s.link ? t.slotLost : s.ready ? t.slotReady : t.slotChoosing;
-      const ping = s.kind === 'phone' && !Number.isNaN(s.rtt) ? ` · ${Math.round(s.rtt)} мс` : '';
+      const ping =
+        s.kind === 'phone' && !Number.isNaN(s.rtt) ? ` · ${Math.round(s.rtt)} ${t.unitMs}` : '';
       // Шлях словами (пункт 1.1-16): «напряму» чи «через інтернет», без жаргону.
       const word = s.kind === 'phone' && s.link ? t.linkPath[linkPath(s.link.relay)] : '';
       const relay = word ? ` · ${word}` : '';

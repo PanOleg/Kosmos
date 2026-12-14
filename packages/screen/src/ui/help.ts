@@ -1,5 +1,5 @@
 import { creditsHtml } from './credits';
-import { t } from './i18n';
+import { onLang, t } from './i18n';
 
 /**
  * Довідка «Як грати» (DECISIONS.md, п. 67): одна сторінка поверх лобі для тих, хто вперше
@@ -29,24 +29,37 @@ const css = `
   border: 1px solid rgba(255,255,255,.3); background: rgba(10,14,26,.7); color: #fff; font-size: calc(20 * var(--u)); font-weight: 800; cursor: pointer; }
 `;
 
-const html = `<div class="box">
+const CLASS_COLOR: Record<string, string> = {
+  assault: '#ff5a5a',
+  engineer: '#ffa040',
+  medic: '#5ae08a',
+  tech: '#5aa0ff',
+};
+
+/** Розмітка довідки чинною мовою (2-13): будується наново після зміни мови. */
+function html(): string {
+  const block = ([h, p]: [string, string]) => `<div><h3>${h}</h3><p>${p}</p></div>`;
+  const [goal, controls, ...rest] = t.helpBlocks;
+  const classes = Object.keys(CLASS_COLOR)
+    .map((c) => `<b style="color:${CLASS_COLOR[c]}">${t.className[c]}</b> ${t.helpClass[c]}`)
+    .join('<br>');
+  const last = rest.pop()!;
+  return `<div class="box">
 <div class="credits">${creditsHtml(typeof __CREDITS__ === 'object' ? __CREDITS__ : [])}
 <div class="foot"><button class="back">${t.creditsBack}</button></div></div>
 <div class="guide">
-<h2>Як грати</h2>
+<h2>${t.helpTitle}</h2>
 <div class="grid">
-<div><h3>Мета</h3><p>Разом відбити всі хвилі й здолати Ядро. Програш — коли впали всі одразу.</p></div>
-<div><h3>Керування з телефона</h3><p>Ліва половина екрана — рух, різкий рух пальцем — ривок. Праворуч — здібність. Стрільба автоматична: персонаж сам цілить у найближчого ворога.</p></div>
-<div class="cls"><h3>Класи</h3><p><b style="color:#ff5a5a">Штурмовик</b> гвинтівка; перевантаження — шквал вогню.<br><b style="color:#ffa040">Інженер</b> дробовик зблизька; накриває щитом усіх поруч; сильний проти натовпу впритул і великих цілей.<br><b style="color:#5ae08a">Медик</b> пістолет здалеку; поле лікує всіх поруч; сильний проти далеких стрілків-дронів.<br><b style="color:#5aa0ff">Технік</b> дуга б'є кількох; ЕМІ глушить дронів; сильний проти роїв і тих, хто вибухає.</p></div>
-<div><h3>Упав напарник</h3><p>Підійдіть і тримайте кнопку здібності — це коштує деталей. Не встигли — він повернеться на початку наступної хвилі.</p></div>
-<div><h3>Деталі й магазин</h3><p>З ворогів падають деталі ⚙ — більшість ділиться порівну між усіма, рахунок у кожного свій. Між хвилями відкривається магазин: зброя, броня, здібність, аптечка.</p></div>
-<div><h3>Небезпека на підлозі</h3><p>Червоні кола й лінії — туди зараз ударить. Вийдіть із зони або перетніть її ривком. У Панцира й Турелі слабке місце ззаду.</p></div>
-<div><h3>Корисне</h3><p>📣 на пульті — покликати напарників «Сюди!». ⏸ (утримати) — пауза. Якщо зв'язок зник, персонажа тимчасово веде бот.</p></div>
-<div><h3>${t.helpGamepadTitle}</h3><p>${t.helpGamepad}</p></div>
-<div><h3>Карти й режими</h3><p>Пустеля: зибучі піски й бурі, вороги з усіх боків. Крига: замети й хуртовини. Режими в лобі ускладнюють матч; «Без кінця» — хвилі після Ядра.</p></div>
+${block(goal!)}
+${block(controls!)}
+<div class="cls"><h3>${t.helpClassesTitle}</h3><p>${classes}</p></div>
+${rest.map(block).join('\n')}
+${block([t.helpGamepadTitle, t.helpGamepad])}
+${block(last)}
 </div>
-<div class="foot"><button class="again">${t.hostAgain}</button> · <button class="cred">${t.creditsButton}</button> · H або Esc — закрити</div>
+<div class="foot"><button class="again">${t.hostAgain}</button> · <button class="cred">${t.creditsButton}</button> · ${t.helpClose}</div>
 </div></div>`;
+}
 
 export class HelpOverlay {
   /** «Три кроки ще раз» (пункт 1.1-10). */
@@ -59,26 +72,27 @@ export class HelpOverlay {
     style.textContent = css;
     document.head.appendChild(style);
     this.root.className = 'help';
-    this.root.innerHTML = html;
-    this.root.addEventListener('click', () => this.show(false));
-    this.root.querySelector('.again')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.show(false);
-      this.onSteps();
-    });
-    this.root.querySelector('.cred')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.root.classList.add('cr');
-    });
-    this.root.querySelector('.back')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.root.classList.remove('cr');
+    // Один обробник на корінь: розмітку перебудовує зміна мови, кнопки всередині нові.
+    this.root.addEventListener('click', (e) => {
+      const el = (e.target as Element | null)?.closest?.('.again, .cred, .back');
+      if (el?.classList.contains('again')) {
+        this.show(false);
+        this.onSteps();
+      } else if (el?.classList.contains('cred')) this.root.classList.add('cr');
+      else if (el?.classList.contains('back')) this.root.classList.remove('cr');
+      else this.show(false);
     });
     this.btn.className = 'helpbtn';
     this.btn.textContent = '?';
-    this.btn.title = 'Як грати (H)';
     this.btn.addEventListener('click', () => this.toggle());
+    this.relabel();
+    onLang(() => this.relabel());
     document.body.append(this.root, this.btn);
+  }
+
+  private relabel(): void {
+    this.root.innerHTML = html();
+    this.btn.title = t.helpButtonTitle;
   }
 
   get open(): boolean {

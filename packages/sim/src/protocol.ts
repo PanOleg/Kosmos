@@ -42,6 +42,8 @@ export const CLASS_COLOR: Record<ClassId, number> = {
 };
 
 export type ScreenPhase = 'lobby' | 'match' | 'results';
+/** Мови інтерфейсу (пункт 2-13, P-17). */
+export type UiLang = 'uk' | 'en';
 
 export interface LobbySlotInfo {
   slot: number;
@@ -91,6 +93,8 @@ export type ScreenMessage =
       skins: string[];
       /** Вимикач надсилання журналу зв'язку на екрані (пункт 1.1-02): пульт слухається його. */
       logUpload: boolean;
+      /** Мова екрана (пункт 2-13): пульт говорить тією самою. */
+      lang: UiLang;
     }
   | {
       t: 'status';

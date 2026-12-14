@@ -34,6 +34,7 @@ import {
   type PauseInfo,
   type ScreenPhase,
   type ScreenMessage,
+  type UiLang,
 } from '@horizon/sim/protocol';
 import type { Link } from './transport';
 
@@ -479,6 +480,15 @@ export class LobbyHost {
     this.markDirty();
   }
 
+  /** Мова екрана (2-13): пульти перемикаються слідом. */
+  private lang: UiLang = 'uk';
+
+  setLang(l: UiLang): void {
+    if (l === this.lang) return;
+    this.lang = l;
+    this.markDirty();
+  }
+
   /** Нові відкриття після матчу: розсилка лобі з оновленим списком. */
   setSkins(skins: string[]): void {
     this.skins = skins;
@@ -700,6 +710,7 @@ export class LobbyHost {
         slots: this.lobbyInfo(),
         skins: this.skins,
         logUpload: this.logUpload,
+        lang: this.lang,
       };
       for (const s of this.slots) s?.link?.sendReliable(msg);
     }

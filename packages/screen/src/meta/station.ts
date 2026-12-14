@@ -5,6 +5,7 @@
  * нагороди — лише вигляд і записи.
  */
 import type { MatchSummary } from '@horizon/sim/protocol';
+import { t } from '../ui/i18n';
 import { FINDS } from './finds';
 import type { BestiaryEntry, MatchContext, Progress } from './progress';
 
@@ -130,9 +131,14 @@ export function addCrewXp(p: Progress, xp: number): { levelUps: number[]; reward
   for (let l = before + 1; l <= after; l++) {
     levelUps.push(l);
     const r = CREW_REWARDS.find((q) => q.level === l);
-    if (r) rewards.push(r.name);
+    if (r) rewards.push(rewardName(r));
   }
   return { levelUps, rewards };
+}
+
+/** Назва нагороди чинною мовою (2-13): переклад зі словника або українська з таблиці. */
+export function rewardName(r: { level: number; name: string }): string {
+  return t.crewRewardName[r.level] || r.name;
 }
 
 /** Зірки екіпажу понад таблицю нагород (R194). */

@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import { t } from './i18n';
+import { lang, onLang, t, type Lang } from './i18n';
 
 /**
  * Три кроки господаря (пункт 1.1-10; UX і екрани, розділ 4.1): при першому відкритті сайта
@@ -81,9 +81,9 @@ export class HostSteps {
     box.className = 'box';
     const top = document.createElement('div');
     top.className = 'top';
-    top.innerHTML = `<div class="name">${t.title}</div>`;
+    this.nameEl.className = 'name';
     this.numEl.className = 'n';
-    top.append(this.numEl);
+    top.append(this.nameEl, this.numEl);
     this.bodyEl.className = 'body';
     const bar = document.createElement('div');
     bar.className = 'bar';
@@ -94,16 +94,33 @@ export class HostSteps {
       b.addEventListener('click', fn);
       return b;
     };
-    bar.append(
-      btn(t.hostFull, '', () => this.onFullscreen()),
-      btn(t.hostSkip, '', () => this.finish()),
-      btn(t.hostNext, 'next', () => this.next()),
-    );
+    // Мову видно вже на першому кроці (2-13): кнопка називає іншу мову її ж словом.
+    const other = btn('', 'lang', () => this.onLangPick(lang() === 'uk' ? 'en' : 'uk'));
+    const full = btn('', '', () => this.onFullscreen());
+    const skip = btn('', '', () => this.finish());
+    const next = btn('', 'next', () => this.next());
+    bar.append(other, full, skip, next);
+    const relabel = () => {
+      this.nameEl.textContent = t.title;
+      const o = lang() === 'uk' ? 'en' : 'uk';
+      other.textContent = t.langName[o]!;
+      other.lang = o;
+      full.textContent = t.hostFull;
+      skip.textContent = t.hostSkip;
+      next.textContent = t.hostNext;
+      this.bodyKey = '';
+    };
+    relabel();
+    onLang(relabel);
     box.append(top, this.bodyEl, bar);
     this.root.append(box);
     document.body.append(this.root);
     if (hostStepsDue(store)) this.root.classList.add('on');
   }
+
+  private readonly nameEl = document.createElement('div');
+  /** Інша мова одним натиском (2-13). */
+  onLangPick: (l: Lang) => void = () => {};
 
   get open(): boolean {
     return this.root.classList.contains('on');

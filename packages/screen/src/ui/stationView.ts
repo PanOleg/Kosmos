@@ -5,6 +5,7 @@ import { MAP_STAGES, STAGES } from '../meta/stages';
 import {
   BESTIARY,
   CREW_REWARDS,
+  rewardName,
   DAY_MARKS,
   WEEKLY,
   bestiaryPoints,
@@ -89,11 +90,11 @@ function crewBlock(p: Progress): string {
   return `<div><h3>${t.crewLevel(lv.level)}</h3>
     <div class="bar"><i style="width:${Math.round((100 * lv.into) / lv.need)}%"></i></div>
     <div class="small">${t.crewXp(lv.into, lv.need)}</div>
-    ${next ? `<div class="small">${t.crewNext(next.level, next.name)}</div>` : ''}
+    ${next ? `<div class="small">${t.crewNext(next.level, rewardName(next))}</div>` : ''}
     ${stars ? `<div class="small">${t.crewStars(stars)}</div>` : ''}
     <div class="small" style="margin-top:calc(6 * var(--u))">${t.daysPlayed(days)}${mark ? ` · ${t.dayMarkNext(mark)}` : ''}</div>
     <h3 style="margin-top:calc(12 * var(--u))">${t.crewRewardsTitle}</h3>
-    ${got.length ? `<ul>${got.map((r) => `<li>${r.name}</li>`).join('')}</ul>` : `<div class="small">${t.crewNone}</div>`}
+    ${got.length ? `<ul>${got.map((r) => `<li>${rewardName(r)}</li>`).join('')}</ul>` : `<div class="small">${t.crewNone}</div>`}
   </div>`;
 }
 

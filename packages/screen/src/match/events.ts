@@ -60,7 +60,7 @@ export function dispatchMatchEvents(m: MatchEventTarget, d: MatchEventDeps): voi
     if (e.type === 'wavePause' && def) {
       // Бос карти має своє ім'я (у лісі — Вовк і Ведмідь).
       const bossName = def.boss ? t.enemyNameByMap[g.config.map.id]?.[def.boss] : undefined;
-      m.hud.announce(bossName ? bossName.toUpperCase() : def.name, t.stationSignal, 2.5);
+      m.hud.announce(bossName ? bossName.toUpperCase() : t.waveName(e.a + 1), t.stationSignal, 2.5);
       sfx.stationSignal();
       voice.say(
         def.boss === 'foreman'
