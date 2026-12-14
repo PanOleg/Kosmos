@@ -278,7 +278,25 @@ export class LobbyView {
 
   /** Адреса другого екрана для іншого місця (п. 98); порожньо — кімнати ще немає. */
   setWatch(url: string): void {
-    this.watchEl.innerHTML = url ? `${t.watchHint} <b>${url}</b>` : '';
+    this.watchUrl = url;
+    this.renderWatch();
+  }
+
+  /** Скільки других екранів під'єднано (пункт 1.1-19): господар бачить, хто ще дивиться. */
+  setMirrors(n: number): void {
+    if (n === this.mirrors) return;
+    this.mirrors = n;
+    this.renderWatch();
+  }
+
+  private watchUrl = '';
+  private mirrors = 0;
+
+  private renderWatch(): void {
+    const url = this.watchUrl;
+    this.watchEl.innerHTML = url
+      ? `${t.watchHint} <b>${url}</b>${this.mirrors ? ` · ${t.watchCount(this.mirrors)}` : ''}`
+      : '';
   }
 
   /** Звіт про зв'язок телефонів для плашки й картки (пункт 1.1-16). */

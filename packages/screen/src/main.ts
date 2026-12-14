@@ -20,6 +20,7 @@ import {
 import { emptyInput, parsePeerServer, peerQuery } from '@horizon/sim/protocol';
 import { buildArena, type ArenaView } from './render/arena';
 import { createAmbience, type Ambience } from './render/ambience';
+import { roomCode } from './net/roomCode';
 import { HostSteps } from './ui/hostSteps';
 import { LinkCard } from './ui/linkCard';
 import { HelpOverlay } from './ui/help';
@@ -412,13 +413,6 @@ lobbyView.onProfileErase = () => {
 };
 lobbyView.setProgress(progress, dayNumber(new Date()));
 const keyboardLayout = new Map<Slot, KeyLayout>();
-const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-function roomCode(): string {
-  let s = '';
-  for (let i = 0; i < 4; i++) s += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
-  return s;
-}
 
 // ?net=local — без інтернету: пульти в інших вкладках цього ж origin (/controller/).
 const LOCAL_NET = params.get('net') === 'local';
@@ -787,7 +781,9 @@ if (mirror && mirrorView) {
           ? t.mirrorLost
           : st === 'version'
             ? t.mirrorVersion
-            : t.mirrorConnecting(WATCH),
+            : st === 'full'
+              ? t.mirrorFull
+              : t.mirrorConnecting(WATCH),
     );
   mirror.onLobby = (_room, slots, map) => {
     mirrorView.setSlots(slots);
@@ -1105,6 +1101,7 @@ function frameLobby(now: number, dt: number): void {
   }
   if (now - lobbyRenderAt > 200) {
     lobbyRenderAt = now;
+    lobbyView.setMirrors(mirrorHost.count);
     lobbyView.render(countdown);
     linkCard.update(lobbyView.linkReport());
     const people = lobby.slots.filter((s) => s !== null && s.kind !== 'bot');

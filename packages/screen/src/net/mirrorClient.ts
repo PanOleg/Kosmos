@@ -18,7 +18,7 @@ import { HOST_ID } from './localHost';
 import { iceServers } from './ice';
 import { logErr, logNet, watchPeer } from '../diag';
 
-export type MirrorState = 'connecting' | 'open' | 'lost' | 'version';
+export type MirrorState = 'connecting' | 'open' | 'lost' | 'version' | 'full';
 
 export interface MirrorStart {
   settings: SessionSettings;
@@ -151,6 +151,11 @@ export class MirrorClient {
   private onMessage(m: ScreenMessage): void {
     if (m.t === 'full' && m.reason === 'version') {
       this.setState('version');
+      return;
+    }
+    // Других екранів у кімнаті вже досить (пункт 1.1-19): оновлення сторінки спробує знову.
+    if (m.t === 'full') {
+      this.setState('full');
       return;
     }
     if (!m.t.startsWith('m')) return;

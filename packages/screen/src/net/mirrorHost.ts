@@ -27,6 +27,14 @@ const SNAP_CHUNK = 12_000;
 type StartMsg = Extract<MirrorMessage, { t: 'mStart' }>;
 
 /**
+ * Запобіжники від стороннього, що вгадав код (пункт 1.1-19; приватність і безпека, розділ 8):
+ * не більше двох других екранів і не частіше одного знімка на 5 с від кожного — знімок
+ * серіалізує весь стан, і часті прохання гальмували б хост.
+ */
+export const MIRROR_MAX = 2;
+export const RESYNC_MIN_MS = 5000;
+
+/**
  * Хост для других екранів (DECISIONS.md, п. 98). Другий екран — це той самий сайт з
  * ?watch=<код>: він під'єднується до кімнати, як пульт, але не займає слота, а прораховує
  * той самий бій сам — з вводу, який хост шле по тиках. Звідси й звук, ефекти та написи на
@@ -46,7 +54,21 @@ export class MirrorHost {
   private lastPause: PauseInfo | null = null;
   private lastResume = 0;
   private lastDropped: DroppedInfo[] = [];
+  /** Коли кожне дзеркало востаннє просило знімок. */
+  private readonly resyncAt = new WeakMap<Link, number>();
   log: (text: string) => void = (text) => logNet(text);
+
+  constructor(private readonly now: () => number = () => performance.now()) {}
+
+  /** Чи чекає дзеркало на знімок (для тестів). */
+  wants(link: Link): boolean {
+    return this.want.has(link);
+  }
+
+  /** Знімок надіслано — більше не чекає. */
+  forget(link: Link): void {
+    this.want.delete(link);
+  }
 
   get count(): number {
     return this.links.size;
@@ -58,10 +80,19 @@ export class MirrorHost {
       link.sendReliable({ t: 'full', reason: 'version' });
       return;
     }
+    if (this.links.size >= MIRROR_MAX) {
+      this.log(`другий екран ${link.id.slice(0, 6)}: місць немає (${MIRROR_MAX})`);
+      link.sendReliable({ t: 'full', reason: 'full' });
+      return;
+    }
     this.links.add(link);
     this.log(`другий екран ${link.id.slice(0, 6)} під'єднався (усього ${this.links.size})`);
     link.onReliable = (m) => {
       if (m.t === 'resync') {
+        const now = this.now();
+        const last = this.resyncAt.get(link);
+        if (last !== undefined && now - last < RESYNC_MIN_MS) return;
+        this.resyncAt.set(link, now);
         this.log(`другий екран ${link.id.slice(0, 6)} просить знімок`);
         this.want.add(link);
       }
