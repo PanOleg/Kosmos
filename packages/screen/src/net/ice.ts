@@ -1,10 +1,11 @@
 /**
  * ICE-сервери для WebRTC. STUN — публічний Google. TURN (ретранслятор) потрібен, коли пряме
  * з'єднання неможливе: сайт в інтернеті не знає LAN-адреси екрана, а mDNS у багатьох мережах
- * не працює (DECISIONS.md, п. 43). Облікові дані TURN (Metered) на сайті видає серверна функція
- * `/api/turn` — ключ Metered лишається на сервері (змінна `TURN_URL`) і в збірку не потрапляє.
- * Запасний шлях — `VITE_TURN_URL` (та сама адреса Metered, вшита при збірці): лише якщо заданий,
- * коли `/api/turn` нічого не дав, а також у розробці й за LAN-адресою, де функції немає.
+ * не працює (DECISIONS.md, п. 43). Облікові дані TURN на сайті видає серверна функція
+ * `/api/turn` (Cloudflare Realtime TURN, запасний — Metered): ключі лишаються на сервері й у збірку
+ * не потрапляють. У розробці й за LAN-адресою функції немає — там лише STUN, і цього досить
+ * в одній мережі. Колишній запасний шлях `VITE_TURN_URL` (ключ у публічному JS) прибрано
+ * (пункт 1.1-01 дорожньої карти).
  * Вбудований TURN PeerJS не відповідає, тому його не використовуємо.
  * Копія — у screen/src/net/ice.ts і controller/src/ice.ts (симуляція без браузерного коду).
  */
@@ -26,7 +27,7 @@ function onSite(): boolean {
 }
 
 /** Список TURN-серверів з адреси або null; з обмеженням часу, щоб не затримувати з'єднання. */
-async function ask(what: string, url: string, init?: RequestInit): Promise<RTCIceServer[] | null> {
+async function ask(what: string, url: string, init: RequestInit): Promise<RTCIceServer[] | null> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 8000);
   try {
@@ -56,9 +57,7 @@ async function ask(what: string, url: string, init?: RequestInit): Promise<RTCIc
 async function load(): Promise<RTCIceServer[]> {
   const base: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
   // POST: браузер тоді завжди додає Origin, за яким функція відрізняє власні сторінки.
-  let turn = onSite() ? await ask('/api/turn', '/api/turn', { method: 'POST' }) : null;
-  const direct = import.meta.env.VITE_TURN_URL as string | undefined;
-  if (!turn && direct) turn = await ask('сервер облікових даних', direct);
+  const turn = onSite() ? await ask('/api/turn', '/api/turn', { method: 'POST' }) : null;
   if (turn) return [...base, ...turn];
   logNet('TURN не заданий або недоступний: лише STUN (працює тільки в одній мережі)');
   return base;
