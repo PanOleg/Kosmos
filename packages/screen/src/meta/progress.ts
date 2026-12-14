@@ -1,6 +1,16 @@
 import type { MatchSummary } from '@horizon/sim/protocol';
 import { SAVE_VERSION, checksum, migrate } from './migrate';
 import { awardStars, kidSticker, unlockThreat } from './ladder';
+import {
+  addBestiary,
+  addCrewXp,
+  advanceWeekly,
+  crewLevel,
+  issueWeek,
+  matchXp,
+  playDay,
+  retroXp,
+} from './station';
 
 /**
  * Мета-прогрес екіпажу (DECISIONS.md, п. 48): рекорди, досягнення, щоденний контракт.
@@ -57,7 +67,7 @@ export interface Progress {
   threat: Record<string, number>;
   /** P-03: досвід і рівень екіпажу; retro — досвід за матчі до версії 2 уже нараховано. */
   crew: { xp: number; level: number; retro: boolean };
-  /** P-04: «карта/тип» → скільки бачили, знешкодили й скільки разів ударили в слабке місце. */
+  /** P-04: «карта/тип» → скільки бачили, знешкодили й скільки знешкодили ударом у слабке місце. */
   bestiary: Record<string, BestiaryEntry>;
   /** P-05: «клас/карта» → біти трьох зірок. */
   mastery: Record<string, number>;
@@ -79,9 +89,19 @@ export interface Contracts {
   lastDay: number;
   /** Серія днів до версії 2 — лише для вже отриманого досягнення. */
   streakLegacy: number;
-  /** Номер тижня, до якого належать weekDone; -1 — ще ні. */
+  /** Номер тижня останньої видачі; -1 — ще ні. */
   week: number;
-  weekDone: string[];
+  /** Видані контракти: цього тижня й невиконані минулих (архів, R205). */
+  list: WeeklyEntry[];
+  /** Тижні, у яких закрито всі контракти, — печатки (R207). */
+  seals: number[];
+}
+
+export interface WeeklyEntry {
+  id: string;
+  week: number;
+  progress: number;
+  done: boolean;
 }
 
 /** Що змінилось після матчу — для екрана результатів. */
@@ -99,6 +119,18 @@ export interface MatchOutcome {
   newStars: string[];
   /** Карта нової наліпки Малюка або ''. */
   newSticker: string;
+  /** Досвід екіпажу за матч (P-03). */
+  crewXp: number;
+  /** Нові рівні екіпажу й назви їхніх нагород. */
+  levelUps: number[];
+  rewards: string[];
+  /** Нові ступені бестіарію: «карта/тип/ступінь» (P-04). */
+  bestiaryUps: string[];
+  /** Закриті контракти тижня; чи закрито весь тиждень (P-09). */
+  weeklyDone: string[];
+  weekSealed: boolean;
+  /** Позначка зіграних днів, якої щойно досягли, або 0. */
+  dayMark: number;
 }
 
 /** Контекст матчу, якого немає в підсумку. */
@@ -157,7 +189,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'fullCrew', test: (s) => s.players.length === 4 },
   { id: 'veteran', test: (_s, _c, p) => p.records.kills >= 1000 },
   { id: 'regular', test: (_s, _c, p) => p.records.matches >= 10 },
-  { id: 'streak3', test: (_s, _c, p) => p.streak >= 3 },
+  // P-09: серію днів замінено зіграними днями (R208); id лишається — отримане не зникає.
+  { id: 'streak3', test: (_s, _c, p) => p.contracts.daysPlayed >= 3 },
   // Класові (сумарно за всі матчі) — кожне відкриває забарвлення.
   {
     id: 'assault500',
@@ -238,7 +271,7 @@ export function emptyProgress(): Progress {
     bestiary: {},
     mastery: {},
     kidStickers: {},
-    contracts: { daysPlayed: 0, lastDay: -1, streakLegacy: 0, week: -1, weekDone: [] },
+    contracts: { daysPlayed: 0, lastDay: -1, streakLegacy: 0, week: -1, list: [], seals: [] },
   };
 }
 
@@ -254,6 +287,11 @@ export function liveStreak(p: Progress, day: number): number {
 }
 
 /** Зараховує матч: рекорди, контракт, досягнення. Змінює p на місці. */
+/** Скільки бійців (без Малюка) грало: для контрактів «не для одинака». */
+function fighters(s: MatchSummary, ctx: MatchContext): number {
+  return s.players.filter((q, i) => q.classId !== 'kid' && (!ctx.humans || ctx.humans[i])).length;
+}
+
 export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): MatchOutcome {
   const r = p.records;
   const newRecords: string[] = [];
@@ -297,6 +335,11 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
     r.bestKills = bestKills;
   }
 
+  // Зіграні дні й контракти тижня (P-09): видача нового тижня — до поступу.
+  const dayMark = playDay(p, ctx.day);
+  issueWeek(p, ctx.day, fighters(s, ctx));
+  const bestiaryUps = addBestiary(p, s);
+
   let contractDone = false;
   if (p.contractDay !== ctx.day && contractOf(ctx.day).test(s, ctx)) {
     p.streak = p.contractDay === ctx.day - 1 ? p.streak + 1 : 1;
@@ -310,15 +353,35 @@ export function recordMatch(p: Progress, s: MatchSummary, ctx: MatchContext): Ma
     p.achievements[a.id] = ctx.day;
     newAchievements.push(a.id);
   }
+  const threatOpened = unlockThreat(p, s, ctx);
+  const newStars = awardStars(p, s, ctx);
+  const newSticker = kidSticker(p, s, ctx);
+  const weekly = advanceWeekly(p, { s, ctx, threatOpened, bestiaryUps: bestiaryUps.length });
+  const crewXp = matchXp(s, ctx, {
+    contractDone,
+    weekly: weekly.done.length,
+    weeklyAll: weekly.all,
+    tiers: bestiaryUps.map((k) => Number(k.split('/')[2])),
+    stars: newStars.length,
+    firstThreat: threatOpened > 1,
+  });
+  const crew = addCrewXp(p, crewXp);
   return {
     newAchievements,
     newRecords,
     contractDone,
     streak: liveStreak(p, ctx.day),
     boardPlace,
-    threatOpened: unlockThreat(p, s, ctx),
-    newStars: awardStars(p, s, ctx),
-    newSticker: kidSticker(p, s, ctx),
+    threatOpened,
+    newStars,
+    newSticker,
+    crewXp,
+    levelUps: crew.levelUps,
+    rewards: crew.rewards,
+    bestiaryUps,
+    weeklyDone: weekly.done,
+    weekSealed: weekly.all,
+    dayMark,
   };
 }
 
@@ -362,15 +425,24 @@ function normBestiary(v: unknown): Record<string, BestiaryEntry> {
 }
 
 function normContracts(v: unknown, def: Contracts): Contracts {
-  if (!isDoc(v)) return { ...def, weekDone: [] };
+  if (!isDoc(v)) return { ...def, list: [], seals: [] };
   return {
     daysPlayed: num(v.daysPlayed, 0),
     lastDay: num(v.lastDay, -1),
     streakLegacy: num(v.streakLegacy, 0),
     week: num(v.week, -1),
-    weekDone: Array.isArray(v.weekDone)
-      ? v.weekDone.filter((s): s is string => typeof s === 'string')
+    list: Array.isArray(v.list)
+      ? v.list
+          .filter(isDoc)
+          .filter((e) => typeof e.id === 'string')
+          .map((e) => ({
+            id: e.id as string,
+            week: num(e.week, -1),
+            progress: num(e.progress, 0),
+            done: e.done === true,
+          }))
       : [],
+    seals: Array.isArray(v.seals) ? v.seals.filter((n): n is number => typeof n === 'number') : [],
   };
 }
 
@@ -378,6 +450,11 @@ function normContracts(v: unknown, def: Contracts): Contracts {
  * Перевірка форми після міграції: кожне поле — свого типу або типове значення. Невідомі поля
  * лишаються як є, щоб стара збірка не губила розділи новішої.
  */
+/** Перевірка форми профілю (і досвід за старі матчі один раз, DECISIONS 128). */
+export function normalizeProgress(doc: Doc): Progress {
+  return normalize(doc);
+}
+
 function normalize(doc: Doc): Progress {
   const e = emptyProgress();
   const r = isDoc(doc.records) ? doc.records : {};
@@ -391,7 +468,7 @@ function normalize(doc: Doc): Progress {
         (b): b is BoardEntry => isDoc(b) && typeof b.wave === 'number' && typeof b.map === 'string',
       )
     : [];
-  return {
+  const out = {
     ...doc,
     v: SAVE_VERSION,
     savedAt: num(doc.savedAt, 0),
@@ -408,6 +485,15 @@ function normalize(doc: Doc): Progress {
     kidStickers: counts(doc.kidStickers),
     contracts: normContracts(doc.contracts, e.contracts),
   } as Progress;
+  return withRetro(out);
+}
+
+/** Запис із версії 1: досвід екіпажу за вже зіграні матчі (2-07), рівно один раз. */
+function withRetro(p: Progress): Progress {
+  if (p.crew.retro) return p;
+  const xp = p.crew.xp + retroXp(p);
+  p.crew = { xp, level: crewLevel(xp).level, retro: true };
+  return p;
 }
 
 /** Документ без поля суми, якщо сума збігається; null — зіпсований чи підроблений. */

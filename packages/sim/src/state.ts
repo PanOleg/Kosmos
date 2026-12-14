@@ -1,4 +1,5 @@
 import type { GameConfig } from './config';
+import { ENEMIES, type EnemyType } from './config/enemies';
 import type { CoverPoints } from './collision/cover';
 import type { SpatialHash } from './collision/spatial';
 import type { StaticWorld } from './collision/world';
@@ -35,6 +36,24 @@ export interface GameState {
   partsCarry: number;
   /** Фінальний бос — Ядро станції. */
   boss: BossState;
+  /** Облік ворогів за типом для бестіарію й контрактів (пункт 2-08, R198). */
+  tally: EnemyTally;
+}
+
+export interface TallyEntry {
+  /** Скільки з'явилось. */
+  seen: number;
+  kills: number;
+  /** Знешкоджено ударом у слабке місце (подія `weakHit`). */
+  weakKills: number;
+}
+
+export type EnemyTally = Record<EnemyType, TallyEntry>;
+
+export function createTally(): EnemyTally {
+  const t = {} as EnemyTally;
+  for (const k of Object.keys(ENEMIES) as EnemyType[]) t[k] = { seen: 0, kills: 0, weakKills: 0 };
+  return t;
 }
 
 /**

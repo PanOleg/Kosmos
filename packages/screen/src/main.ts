@@ -24,6 +24,7 @@ import { roomCode } from './net/roomCode';
 import { SwUpdater, updateSafe } from './sw/register';
 import { HostSteps } from './ui/hostSteps';
 import { LinkCard } from './ui/linkCard';
+import { StationOverlay } from './ui/stationView';
 import { HelpOverlay } from './ui/help';
 import { DiagView } from './ui/diagView';
 import { diag, logErr, logNet, startUpload, watchPage } from './diag';
@@ -254,6 +255,11 @@ const swUpdater = new SwUpdater((text) => logNet(text));
 if (import.meta.env.PROD) swUpdater.start('/sw.js', '/');
 const lobbyView = new LobbyView(lobby);
 const help = new HelpOverlay();
+const station = new StationOverlay();
+function toggleStation(): void {
+  station.setProgress(progress);
+  station.toggle();
+}
 // Картка «Зв'язок із телефонами» (пункт 1.1-16): клавіша C або плашка в лобі.
 const linkCard = new LinkCard();
 // Три кроки господаря (пункт 1.1-10): при першому відкритті; не на другому екрані й не в ?quick.
@@ -429,6 +435,7 @@ lobbyView.onProfileImport = (text) => {
   diag.add('сторінка', 'профіль відновлено з файлу');
   lobbyView.setNotice(t.profileImported);
 };
+lobbyView.onStation = toggleStation;
 lobbyView.onProfileErase = () => {
   if (!window.confirm(t.profileEraseConfirm)) return;
   progressStore.erase();
@@ -671,6 +678,7 @@ function launch(
   lobbyView.show(false);
   mirrorView?.show(false);
   help.setButtonVisible(false);
+  station.show(false);
   diagView.setButtonVisible(false);
   if (DEBUG) {
     (window as unknown as { game: Game }).game = game;
@@ -805,6 +813,7 @@ if (mirror && mirrorView) {
   currentRoom = WATCH;
   lobbyView.show(false);
   help.setButtonVisible(false);
+  station.show(false);
   mirrorView.setQuery(roomQuery(WATCH));
   mirror.onState = (st) =>
     mirrorView.setStatus(
@@ -886,6 +895,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (help.open) return;
+  // Меню «Станція» (пункт 2-07) — лише в лобі.
+  if (!match && ((e.code === 'KeyT' && !e.repeat) || (station.open && e.code === 'Escape'))) {
+    toggleStation();
+    return;
+  }
+  if (station.open) return;
   // Повний екран — будь-коли: на телевізорі й проекторі рамка браузера лише заважає.
   if (e.code === 'KeyF' && !e.repeat) {
     if (document.fullscreenElement) void document.exitFullscreen();

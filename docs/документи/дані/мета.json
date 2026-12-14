@@ -177,6 +177,354 @@
     "total": 48,
     "thirdStarThreat": 3
   },
+  "crew": {
+    "_source": "packages/screen/src/meta/station.ts",
+    "xpPerLevel": {
+      "base": 60,
+      "step": 20,
+      "cap": 640,
+      "capFromLevel": 30
+    },
+    "xpPerMatch": {
+      "base": 20,
+      "perWave": 10,
+      "miniBoss": 30,
+      "boss": 80,
+      "win": 110,
+      "threatPerLevel": 15,
+      "dailyContract": 40,
+      "weeklyContract": 60,
+      "weeklyAll": 40,
+      "bestiaryTier": [
+        5,
+        10,
+        20
+      ],
+      "star": 25,
+      "firstThreat": 50,
+      "leftoverPer": 20,
+      "leftoverMax": 15,
+      "cap": 600
+    },
+    "rewards": [
+      {
+        "level": 2,
+        "kind": "station",
+        "name": "Станція, стадія 1 «Є струм»"
+      },
+      {
+        "level": 3,
+        "kind": "emblem",
+        "name": "Емблема «Шестерня»"
+      },
+      {
+        "level": 4,
+        "kind": "station",
+        "name": "Станція, стадія 2 «Відсік і лабораторія»"
+      },
+      {
+        "level": 5,
+        "kind": "title",
+        "name": "Титул «Перша зміна»"
+      },
+      {
+        "level": 6,
+        "kind": "emblem",
+        "name": "Емблема «Оса»"
+      },
+      {
+        "level": 7,
+        "kind": "station",
+        "name": "Станція, стадія 3 «Оранжерея цвіте»"
+      },
+      {
+        "level": 8,
+        "kind": "frame",
+        "name": "Рамка карток гравців «Сталь»"
+      },
+      {
+        "level": 9,
+        "kind": "emblem",
+        "name": "Емблема «Павук»"
+      },
+      {
+        "level": 10,
+        "kind": "title",
+        "name": "Титул «Досвідчений екіпаж»"
+      },
+      {
+        "level": 11,
+        "kind": "station",
+        "name": "Станція, стадія 4 «Жива планета»"
+      },
+      {
+        "level": 12,
+        "kind": "emblem",
+        "name": "Емблема «Панцир»"
+      },
+      {
+        "level": 13,
+        "kind": "frame",
+        "name": "Рамка «Мідь»"
+      },
+      {
+        "level": 14,
+        "kind": "emblem",
+        "name": "Емблема «Прораб»"
+      },
+      {
+        "level": 15,
+        "kind": "title",
+        "name": "Титул «Хранителі Горизонту»"
+      },
+      {
+        "level": 16,
+        "kind": "station",
+        "name": "Станція, стадія 5 «Дім»"
+      },
+      {
+        "level": 17,
+        "kind": "fanfare",
+        "name": "Фанфари перемоги № 2"
+      },
+      {
+        "level": 18,
+        "kind": "frame",
+        "name": "Рамка «Срібло»"
+      },
+      {
+        "level": 19,
+        "kind": "emblem",
+        "name": "Емблема «Ядро»"
+      },
+      {
+        "level": 20,
+        "kind": "title",
+        "name": "Титул «Майстри станції»"
+      },
+      {
+        "level": 21,
+        "kind": "emblem",
+        "name": "Емблема «Сфінкс»"
+      },
+      {
+        "level": 22,
+        "kind": "frame",
+        "name": "Рамка «Золото»"
+      },
+      {
+        "level": 23,
+        "kind": "emblem",
+        "name": "Емблема «Єті»"
+      },
+      {
+        "level": 24,
+        "kind": "fanfare",
+        "name": "Фанфари перемоги № 3"
+      },
+      {
+        "level": 25,
+        "kind": "title",
+        "name": "Титул «Легенда орбіти»"
+      },
+      {
+        "level": 26,
+        "kind": "emblem",
+        "name": "Емблема «Ведмідь»"
+      },
+      {
+        "level": 27,
+        "kind": "frame",
+        "name": "Рамка «Сяйво»"
+      },
+      {
+        "level": 28,
+        "kind": "emblem",
+        "name": "Емблема «Планета»"
+      },
+      {
+        "level": 29,
+        "kind": "fanfare",
+        "name": "Фанфари перемоги № 4"
+      },
+      {
+        "level": 30,
+        "kind": "title",
+        "name": "Титул «Екіпаж Горизонту» і табличка з ним у лобі"
+      }
+    ]
+  },
+  "bestiary": {
+    "_source": "packages/screen/src/meta/station.ts",
+    "order": [
+      "scout",
+      "gunner",
+      "wasp",
+      "kamikaze",
+      "spider",
+      "turret",
+      "repairer",
+      "shell",
+      "sniper",
+      "swarm",
+      "foreman",
+      "core"
+    ],
+    "tiers": {
+      "scout": [
+        1,
+        100,
+        400
+      ],
+      "gunner": [
+        1,
+        40,
+        150
+      ],
+      "wasp": [
+        1,
+        30,
+        120
+      ],
+      "kamikaze": [
+        1,
+        15,
+        60
+      ],
+      "spider": [
+        1,
+        15,
+        60
+      ],
+      "turret": [
+        1,
+        12,
+        50
+      ],
+      "repairer": [
+        1,
+        8,
+        30
+      ],
+      "shell": [
+        1,
+        8,
+        30
+      ],
+      "sniper": [
+        1,
+        8,
+        30
+      ],
+      "swarm": [
+        1,
+        40,
+        150
+      ],
+      "foreman": [
+        1,
+        3,
+        10
+      ],
+      "core": [
+        1,
+        3,
+        8
+      ]
+    },
+    "weakHitCounts": 3,
+    "maps": [
+      "station",
+      "desert",
+      "ice",
+      "forest"
+    ]
+  },
+  "weekly": {
+    "_source": "packages/screen/src/meta/station.ts",
+    "dayMarks": [
+      3,
+      7,
+      14,
+      30,
+      60,
+      100
+    ],
+    "list": [
+      {
+        "id": "W_SWEEP",
+        "category": "Бій",
+        "target": 600,
+        "solo": true
+      },
+      {
+        "id": "W_BACKS",
+        "category": "Бій",
+        "target": 40,
+        "solo": true
+      },
+      {
+        "id": "W_SKY",
+        "category": "Бій",
+        "target": 150,
+        "solo": true
+      },
+      {
+        "id": "W_BOSSES",
+        "category": "Бій",
+        "target": 3,
+        "solo": true
+      },
+      {
+        "id": "W_STOCK",
+        "category": "Бій",
+        "target": 1500,
+        "solo": true
+      },
+      {
+        "id": "W_RESCUE",
+        "category": "Команда",
+        "target": 8,
+        "solo": false
+      },
+      {
+        "id": "W_ROLES",
+        "category": "Команда",
+        "target": 4,
+        "solo": true
+      },
+      {
+        "id": "W_TOUR",
+        "category": "Дослідження",
+        "target": 3,
+        "solo": true
+      },
+      {
+        "id": "W_HIGHER",
+        "category": "Дослідження",
+        "target": 1,
+        "solo": true
+      },
+      {
+        "id": "W_RULES",
+        "category": "Дослідження",
+        "target": 1,
+        "solo": true
+      },
+      {
+        "id": "W_NATURE",
+        "category": "Дослідження",
+        "target": 3,
+        "solo": true
+      },
+      {
+        "id": "W_HORIZON",
+        "category": "Дослідження",
+        "target": 1,
+        "solo": true
+      }
+    ]
+  },
   "threatUnlock": {
     "_source": "packages/screen/src/meta/ladder.ts",
     "presets": [

@@ -15,7 +15,7 @@ import { createEventBuffer } from './events';
 import { createRng } from './rng';
 import { incomeMul } from './economy';
 import type { PlayerInput } from './protocol';
-import type { Game, GameState } from './state';
+import { createTally, type Game, type GameState } from './state';
 import { updateAutoaim } from './systems/autoaim';
 import { updateAbilities } from './systems/abilities';
 import { updateUpgrades } from './systems/upgrades';
@@ -60,6 +60,7 @@ export function createGame(
     wave: createWaveState(),
     partsCarry: 0,
     boss: createBossState(),
+    tally: createTally(),
   };
   // Вирівнювання доходу між складностями (R131, пункт 1.1-08): переданий конфіг не чіпаємо.
   const fighters = fighterCount(state.players);

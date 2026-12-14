@@ -77,6 +77,7 @@ export function spawnEnemy(game: Game, type: EnemyType, x: number, y: number, gr
     if (e.alive) continue;
     const def = ENEMIES[type];
     const m = game.config.mods;
+    s.tally[type].seen++;
     e.alive = true;
     e.gen++;
     e.type = type;

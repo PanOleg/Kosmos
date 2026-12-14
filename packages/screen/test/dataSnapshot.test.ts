@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import { ACHIEVEMENTS, CONTRACTS, SKINS } from '../src/meta/progress';
 import { t } from '../src/ui/i18n';
 import { MASTERY, THREAT_NO_UNLOCK_MOD, THREAT_UNLOCK_PRESETS } from '../src/meta/ladder';
+import { BESTIARY, CREW, CREW_REWARDS, DAY_MARKS, WEEKLY } from '../src/meta/station';
 
 /**
  * Знімок мета-прогресу для документів (docs/документи/дані/мета.json): перелік досягнень,
@@ -33,6 +34,13 @@ function snapshot() {
       list: [...SKINS],
     },
     mastery: { _source: 'packages/screen/src/meta/ladder.ts', ...MASTERY },
+    crew: { _source: 'packages/screen/src/meta/station.ts', ...CREW, rewards: CREW_REWARDS },
+    bestiary: { _source: 'packages/screen/src/meta/station.ts', ...BESTIARY },
+    weekly: {
+      _source: 'packages/screen/src/meta/station.ts',
+      dayMarks: DAY_MARKS,
+      list: WEEKLY.map((w) => ({ id: w.id, category: w.category, target: w.target, solo: w.solo })),
+    },
     threatUnlock: {
       _source: 'packages/screen/src/meta/ladder.ts',
       presets: THREAT_UNLOCK_PRESETS,

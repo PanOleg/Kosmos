@@ -57,7 +57,8 @@ export const MIGRATIONS: Record<number, (d: Doc) => Doc> = {
         lastDay: last,
         streakLegacy: streak,
         week: -1,
-        weekDone: [],
+        list: [],
+        seals: [],
       },
     };
   },

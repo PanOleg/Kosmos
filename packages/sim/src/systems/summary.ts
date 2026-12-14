@@ -25,6 +25,7 @@ export function matchSummary(game: Game): MatchSummary {
     damageDealt: Math.round(p.stats.damageDealt),
     damageTaken: Math.round(p.stats.damageTaken),
     awards: [],
+    partsLeft: Math.floor(p.parts),
   }));
   const won = s.phase === 'won';
   // Відзнаки мають сенс, коли є з ким порівнювати; одинак отримує лише «Без падінь».
@@ -49,5 +50,12 @@ export function matchSummary(game: Game): MatchSummary {
     waves: game.config.waves.length,
     seconds: Math.floor(s.tick / TICKS_PER_SEC),
     players,
+    enemies: tallyOf(s.tally),
   };
+}
+
+function tallyOf(t: Game['state']['tally']): MatchSummary['enemies'] {
+  const out: MatchSummary['enemies'] = {};
+  for (const [k, v] of Object.entries(t)) if (v.seen || v.kills) out[k] = { ...v };
+  return out;
 }

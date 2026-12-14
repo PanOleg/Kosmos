@@ -18,8 +18,10 @@ import {
 import type { LobbyHost } from '../net/lobby';
 import { classColor, hexCss } from '../render/palette';
 import { t } from './i18n';
-import { ACHIEVEMENTS, contractOf, liveStreak, type Progress } from '../meta/progress';
+import { ACHIEVEMENTS, contractOf, type Progress } from '../meta/progress';
 import { MASTERY, difficultyCycle, starCount } from '../meta/ladder';
+import { crewLevel } from '../meta/station';
+import { masteryGrid } from './stationView';
 
 const IS_MAC =
   /Mac/i.test(globalThis.navigator?.platform ?? '') ||
@@ -212,6 +214,8 @@ export class LobbyView {
   onProfileExport: () => void = () => {};
   onProfileImport: (text: string) => void = () => {};
   onProfileErase: () => void = () => {};
+  /** Меню «Станція» (пункт 2-07). */
+  onStation: () => void = () => {};
   private readonly fileInput = Object.assign(document.createElement('input'), {
     type: 'file',
     accept: '.json,application/json',
@@ -228,6 +232,7 @@ export class LobbyView {
     if (a === 'export') this.onProfileExport();
     else if (a === 'import') this.fileInput.click();
     else if (a === 'erase') this.onProfileErase();
+    else if (a === 'station') this.onStation();
   }
 
   /** Панель «Екіпаж»: контракт дня й серія, рекорди, досягнення (DECISIONS.md, п. 48). */
@@ -239,7 +244,8 @@ export class LobbyView {
     this.renderSettings();
     const c = contractOf(day);
     const done = p.contractDay === day;
-    const streak = liveStreak(p, day);
+    const days = p.contracts.daysPlayed;
+    const lvl = crewLevel(p.crew.xp).level;
     const r = p.records;
     const mm = (sec: number) =>
       sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : '—';
@@ -249,8 +255,8 @@ export class LobbyView {
       const on = p.achievements[a.id] !== undefined;
       return `<i class="${on ? 'on' : ''}" title="${desc}">${on ? '' : '🔒 '}${name}</i>`;
     }).join('');
-    this.crewEl.innerHTML = `${this.notice ? `<div class="note">${this.notice}</div>` : ''}<h3>${t.crew}</h3>
-      <div class="ct ${done ? 'done' : ''}"><span>${t.contract}${done ? ` · ${t.contractDone}` : ''}${streak ? ` · ${t.streak(streak)}` : ''}</span><b>${t.contractText[c.id] ?? c.id}</b></div>
+    this.crewEl.innerHTML = `${this.notice ? `<div class="note">${this.notice}</div>` : ''}<h3>${t.crew} · ${t.crewLevel(lvl)}</h3>
+      <div class="ct ${done ? 'done' : ''}"><span>${t.contract}${done ? ` · ${t.contractDone}` : ''}${days ? ` · ${t.daysPlayed(days)}` : ''}</span><b>${t.contractText[c.id] ?? c.id}</b></div>
       <div class="rec">
         <span>${t.recMatches}</span><b>${r.matches}</b>
         <span>${t.recWins}</span><b>${r.wins}</b>
@@ -273,7 +279,7 @@ export class LobbyView {
       <div class="ach">${chips}</div>
       <h3>${t.masteryOf(starCount(p), MASTERY.total)}</h3>
       ${masteryGrid(p)}
-      <div class="prof"><button data-prof="export">${t.profileExport}</button><button data-prof="import">${t.profileImport}</button><button data-prof="erase">${t.profileErase}</button></div>`;
+      <div class="prof"><button data-prof="station">${t.stationOpen}</button><button data-prof="export">${t.profileExport}</button><button data-prof="import">${t.profileImport}</button><button data-prof="erase">${t.profileErase}</button></div>`;
   }
 
   setRoom(query: string, code: string | null, controllerUrl: string, error = ''): void {
@@ -576,28 +582,4 @@ ${threatRow}<div class="row"><span class="lbl">${t.difficulty}</span>${presets}<
   show(on: boolean): void {
     this.root.style.display = on ? 'flex' : 'none';
   }
-}
-
-/** Таблиця майстерності «клас × карта» (R200): по три зірки в клітинці; рядок наліпок Малюка. */
-function masteryGrid(p: Progress): string {
-  const star = (bits: number, i: number) => (bits & (1 << i) ? '★' : '☆');
-  const head = MASTERY.maps.map((m) => `<b>${(t.mapName[m] ?? m).slice(0, 3)}</b>`).join('');
-  const rows = MASTERY.classes
-    .map((c) => {
-      const cells = MASTERY.maps
-        .map((m) => {
-          const bits = p.mastery[`${c}/${m}`] ?? 0;
-          return `<i class="${bits ? 'on' : ''}">${star(bits, 0)}${star(bits, 1)}${star(bits, 2)}</i>`;
-        })
-        .join('');
-      return `<span>${t.className[c] ?? c}</span>${cells}`;
-    })
-    .join('');
-  const kid = MASTERY.maps
-    .map(
-      (m) =>
-        `<i class="${p.kidStickers[m] !== undefined ? 'on' : ''}">${p.kidStickers[m] !== undefined ? '●' : '○'}</i>`,
-    )
-    .join('');
-  return `<div class="mst"><span></span>${head}${rows}<span>${t.className.kid ?? 'kid'}</span>${kid}</div>`;
 }

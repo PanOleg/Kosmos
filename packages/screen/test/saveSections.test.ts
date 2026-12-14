@@ -29,7 +29,8 @@ describe('розділи збереження версії 2 гри', () => {
     expect(c.daysPlayed).toBe(10);
     expect(c.streakLegacy).toBe(2);
     expect(c.week).toBe(-1);
-    expect(c.weekDone).toEqual([]);
+    expect(c.list).toEqual([]);
+    expect(c.seals).toEqual([]);
     // Старий щоденний контракт лишається поряд із тижневими.
     expect(v7.contractDay).toBe(20425);
   });

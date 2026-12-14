@@ -81,7 +81,19 @@ function metaBlock(o: MatchOutcome | undefined, mapId: string): string {
     endlessBest: t.recEndless,
   };
   for (const r of o.newRecords) lines.push(`${t.newRecord}: <b>${recName[r] ?? r}</b>`);
-  if (o.contractDone) lines.push(`<b>${t.contractCompleted(o.streak)}</b>`);
+  if (o.contractDone) lines.push(`<b>${t.contractCompleted}</b>`);
+  if (o.crewXp) lines.push(t.crewXpGained(o.crewXp));
+  for (const l of o.levelUps ?? []) lines.push(`<b>${t.crewLevelUp(l)}</b>`);
+  for (const r of o.rewards ?? []) lines.push(`${t.crewReward}: <b>${r}</b>`);
+  for (const k of o.bestiaryUps ?? []) {
+    const [map = '', type = '', tier = '1'] = k.split('/');
+    const name = t.enemyNameByMap[map]?.[type] ?? t.enemyName[type] ?? type;
+    lines.push(t.bestiaryUp(name, t.mapName[map] ?? map, t.tierName[Number(tier) - 1] ?? tier));
+  }
+  for (const id of o.weeklyDone ?? [])
+    lines.push(`<b>${t.weeklyDone(t.weeklyName[id]?.[0] ?? id)}</b>`);
+  if (o.weekSealed) lines.push(`<b>${t.weekSealed}</b>`);
+  if (o.dayMark) lines.push(`<b>${t.dayMarkReached(o.dayMark)}</b>`);
   if (o.boardPlace > 0) lines.push(`<b>${t.boardPlace(o.boardPlace)}</b>`);
   if (o.threatOpened > 0)
     lines.push(`<b>${t.threatOpened(o.threatOpened, t.mapName[mapId] ?? mapId)}</b>`);

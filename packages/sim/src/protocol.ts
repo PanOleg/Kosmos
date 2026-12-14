@@ -193,6 +193,8 @@ export interface MatchSummary {
   endless: boolean;
   map: string;
   modifiers: string[];
+  /** Облік ворогів за типом (лише ненульові): бестіарій і контракти тижня (2-08, 2-10). */
+  enemies: Record<string, { seen: number; kills: number; weakKills: number }>;
 }
 
 export interface PlayerSummary {
@@ -205,6 +207,8 @@ export interface PlayerSummary {
   damageTaken: number;
   /** Ключі відзнак (awards.ts): 'kills', 'revives', 'parts', 'tank', 'untouched'. */
   awards: string[];
+  /** Невитрачені деталі наприкінці матчу (досвід екіпажу, R191). */
+  partsLeft?: number;
 }
 
 export interface AudioPrefs {

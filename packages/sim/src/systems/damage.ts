@@ -90,6 +90,7 @@ export function damageEnemy(
   emit(game.events, weak ? 'weakHit' : 'hit', e.x, e.y, kx, ky, index, bySlot, amount);
   if (e.hp <= 0) {
     if (e.type === 'core' && corePhaseDown(game, e, index)) return;
+    if (weak) game.state.tally[e.type].weakKills++;
     killEnemy(game, e, index, bySlot);
   }
 }
@@ -98,6 +99,7 @@ export function killEnemy(game: Game, e: Enemy, index: number, bySlot: number): 
   e.alive = false;
   e.hp = 0;
   game.state.enemiesAlive--;
+  game.state.tally[e.type].kills++;
   const p = game.state.players[bySlot];
   if (p) p.stats.kills++;
   let parts = ENEMIES[e.type].parts;
