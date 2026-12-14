@@ -295,5 +295,10 @@
     "height": 1,
     "static": true,
     "textured": true
+  },
+  "prop-desert/crate": {
+    "height": 1,
+    "static": true,
+    "textured": true
   }
 }
