@@ -31,7 +31,7 @@ TRELLIS = "TRELLIS (trellis-community/TRELLIS, Hugging Face)"
 ВОРОГИ = {
     "scout": "Скаут", "gunner": "Стрілець", "wasp": "Оса", "kamikaze": "Камікадзе", "sniper": "Снайпер",
     "swarm": "Рій", "shell": "Панцир", "spider": "Павук", "repairer": "Ремонтник", "turret": "Турель",
-    "foreman": "Прораб", "core": "Ядро", "wreck": "Уламки", "tent": "Намет", "sled": "Сани",
+    "foreman": "Прораб", "core": "Ядро", "wreck": "Уламки", "tent": "Намет", "sled": "Сани", "crate": "Ящик", "module": "Модуль станції",
 }
 
 
