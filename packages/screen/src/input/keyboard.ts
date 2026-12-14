@@ -12,8 +12,8 @@ export interface KeyLayout {
   right: string[];
   dash: string[];
   ability: string[];
-  /** Покупки між хвилями: зброя, броня, здібність, аптечка. */
-  buy: [string, string, string, string];
+  /** Покупки між хвилями: зброя, броня, здібність, аптечка, запасне життя (TC-014). */
+  buy: [string, string, string, string, string];
 }
 
 export const LAYOUT_WASD: KeyLayout = {
@@ -23,7 +23,7 @@ export const LAYOUT_WASD: KeyLayout = {
   right: ['KeyD'],
   dash: ['Space'],
   ability: ['ShiftLeft', 'KeyE'],
-  buy: ['Digit1', 'Digit2', 'Digit3', 'Digit4'],
+  buy: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'],
 };
 
 export const LAYOUT_ARROWS: KeyLayout = {
@@ -33,7 +33,7 @@ export const LAYOUT_ARROWS: KeyLayout = {
   right: ['ArrowRight'],
   dash: ['Enter', 'Numpad0'],
   ability: ['ShiftRight', 'Slash'],
-  buy: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'],
+  buy: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5'],
 };
 
 const pressed = new Set<string>();
@@ -65,7 +65,7 @@ export class KeyboardInput implements InputSource {
     out.dash = any(l.dash);
     out.ability = any(l.ability);
     out.buy = 0;
-    for (let i = 0; i < 4; i++) if (pressed.has(l.buy[i]!)) out.buy = i + 1;
+    for (let i = 0; i < l.buy.length; i++) if (pressed.has(l.buy[i]!)) out.buy = i + 1;
   }
 }
 

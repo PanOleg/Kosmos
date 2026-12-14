@@ -14,6 +14,9 @@ import { FEEL, HitStop } from './feel';
  * Переводить події симуляції у зворотний зв'язок: частинки, спалахи, звук, тремтіння, хіт-стоп.
  * Логіка гри від цього не залежить: усе тут косметика й може відставати чи пропускати.
  */
+/** Частка яскравості спалаху з «Менше спалахів». */
+const FEEL_CALM_FLASH = 0.25;
+
 export class FxDirector {
   readonly sparks: ParticleSystem;
   readonly debris: ParticleSystem;
@@ -26,6 +29,8 @@ export class FxDirector {
   private readonly dashTrail: number[] = [0, 0, 0, 0];
   private readonly flashLight: THREE.PointLight;
   private flashT = 0;
+  /** «Менше спалахів» (пункт 1.1-14): спалахи вибухів учетверо тьмяніші. */
+  calm = false;
   private pickupCombo = 0;
   private lastPickup = 0;
 
@@ -370,7 +375,8 @@ export class FxDirector {
       this.vignette.style.opacity = shown;
     }
     this.flashT = Math.max(0, this.flashT - dt);
-    this.flashLight.intensity = this.flashT > 0 ? 60 * (this.flashT / 0.12) : 0;
+    this.flashLight.intensity =
+      this.flashT > 0 ? 60 * (this.flashT / 0.12) * (this.calm ? FEEL_CALM_FLASH : 1) : 0;
     // Шлейф ривка: «привиди» кольору гравця вздовж шляху.
     for (let s = 0; s < this.dashTrail.length; s++) {
       if (this.dashTrail[s]! <= 0) continue;

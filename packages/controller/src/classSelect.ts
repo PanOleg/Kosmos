@@ -1,47 +1,9 @@
 import { CLASS_COLOR } from '@horizon/sim/protocol';
 import type { ClassId, LobbySlotInfo } from '@horizon/sim/protocol';
 import { hexCss } from './feedback';
+import { CLASS_META } from './classMeta';
 
-export const CLASS_META: Record<
-  ClassId,
-  { name: string; role: string; icon: string; ability: string; about: string }
-> = {
-  assault: {
-    name: 'Штурмовик',
-    role: 'Шкода',
-    icon: '▲',
-    ability: 'Перевантаження',
-    about: 'Гвинтівка. Здібність: удвічі швидша стрільба на 5 с',
-  },
-  engineer: {
-    name: 'Інженер',
-    role: 'Захист',
-    icon: '⬢',
-    ability: 'Щит',
-    about: 'Дробовик впритул, багато здоров’я. Здібність: щит-сфера всім поруч',
-  },
-  medic: {
-    name: 'Медик',
-    role: 'Підтримка',
-    icon: '✚',
-    ability: 'Лікувальне поле',
-    about: 'Пістолет. Здібність: лікує всіх поруч; піднімає дешевше',
-  },
-  tech: {
-    name: 'Технік',
-    role: 'Контроль',
-    icon: '⚡\uFE0E',
-    ability: 'ЕМІ',
-    about: 'Дуга б’є по трьох. Здібність: глушить ворогів, дрони падають',
-  },
-  kid: {
-    name: 'Малюк',
-    role: 'Для найменших',
-    icon: '●',
-    ability: '',
-    about: 'Броню не пробити: не падає. Просто бігай — стріляє сам',
-  },
-};
+export { CLASS_META } from './classMeta';
 
 const IDS: ClassId[] = ['assault', 'engineer', 'medic', 'tech', 'kid'];
 
@@ -54,6 +16,7 @@ export class ClassSelect {
       const m = CLASS_META[id];
       const b = document.createElement('button');
       b.className = 'cls';
+      b.dataset.class = id;
       b.style.color = hexCss(CLASS_COLOR[id]);
       // Портрет класу — рендер тієї самої моделі, що в грі (docs/models/portraits.py).
       b.innerHTML = `<img class="pt" src="${import.meta.env.BASE_URL}classes/${id}.png" alt="" draggable="false"><span class="nm"><span class="ic">${m.icon}</span> ${m.name}</span><span class="rl" style="color:var(--fg)">${m.role}</span><span class="ab" style="color:var(--fg)">${m.about}</span>`;

@@ -24,6 +24,7 @@ import type { ClientTransport } from './transport';
 import { Joystick } from './joystick';
 import { InputThrottle, inputSignature } from './inputThrottle';
 import { ClassSelect, CLASS_META } from './classSelect';
+import { FlashLimiter, ShopGuard, hasAbility, hasShop, resultTitle } from './rules';
 import { diag, onDiag, startUpload, watchPage } from './diag';
 import { diagPrefs } from './diagPrefs';
 import { blip, enterFullscreen, hurt, lockPage, onUserGesture, setPlayerColor } from './feedback';
@@ -170,8 +171,11 @@ function run(room: string): void {
   let buyUntil = 0;
   const shopEl = $('shop');
   const medkitBtn = $<HTMLButtonElement>('medkit');
+  const shopGuard = new ShopGuard();
   const pressBuy = (item: number, el: HTMLElement) => {
     if ((el as HTMLButtonElement).disabled) return;
+    // Палець лежав на правій половині, коли відкрився магазин, — це не покупка (TC-058).
+    if (item !== BUY_LIFE && !shopGuard.canBuy(performance.now())) return;
     buyItem = item;
     buyUntil = performance.now() + 200;
     el.classList.add('press');
@@ -234,6 +238,28 @@ function run(room: string): void {
   } catch {
     // Приватний режим: просто без збереження.
   }
+  // «Менше спалахів» (пункт 1.1-14): червоний спалах при шкоді вимкнено; вибір — на телефоні.
+  const CALM_KEY = 'horizon-calm';
+  const flash = new FlashLimiter();
+  const setCalm = (on: boolean) => {
+    flash.enabled = !on;
+    $('calm').classList.toggle('on', on);
+  };
+  try {
+    setCalm(localStorage.getItem(CALM_KEY) === '1');
+  } catch {
+    // Приватний режим: просто без збереження.
+  }
+  $('calm').addEventListener('click', () => {
+    const on = flash.enabled;
+    setCalm(on);
+    blip(620, 0.05);
+    try {
+      localStorage.setItem(CALM_KEY, on ? '1' : '0');
+    } catch {
+      // Не критично.
+    }
+  });
   $('lefty').addEventListener('click', () => {
     const on = !document.body.classList.contains('lefty');
     setLefty(on);
@@ -373,7 +399,7 @@ function run(room: string): void {
     else if (!tipsSeen.has('move')) text = '';
     else if (m.revive && !tipsSeen.has('revive'))
       text = 'Напарник упав поруч: тримайте праву кнопку, щоб підняти';
-    else if (m.shop && !tipsSeen.has('shop'))
+    else if (m.shop && hasShop(m.classId) && !tipsSeen.has('shop'))
       text = 'Пауза між хвилями: зелена кнопка лікує, решта — покращення за ⚙';
     else if (!tipsSeen.has('aim')) {
       text = 'Зброя стріляє сама в найближчого ворога — ви рухаєтесь і ховаєтесь';
@@ -381,7 +407,14 @@ function run(room: string): void {
     } else if (!tipsSeen.has('dash')) {
       text = 'Різко смикніть пальцем — ривок крізь небезпеку';
       if (shownFor('dash') > 12000) learn('dash');
-    } else if (!m.shop && !m.revive && m.ability >= 1 && !tipsSeen.has('ability') && m.classId)
+    } else if (
+      !m.shop &&
+      !m.revive &&
+      m.ability >= 1 &&
+      !tipsSeen.has('ability') &&
+      m.classId &&
+      hasAbility(m.classId)
+    )
       text = `Кільце праворуч повне — тисніть: ${CLASS_META[m.classId].ability}`;
     // Підказка відіграла, щойно її привід зник.
     if (!m.revive && tipShownAt.has('revive')) learn('revive');
@@ -400,7 +433,7 @@ function run(room: string): void {
   const haptics = (m: Extract<ScreenMessage, { t: 'status' }>) => {
     if (m.phase !== 'match' || m.down) return;
     const now = performance.now();
-    if (m.ability >= 1 && hp.ability < 1) navigator.vibrate?.(25);
+    if (m.ability >= 1 && hp.ability < 1 && hasAbility(m.classId)) navigator.vibrate?.(25);
     if (m.parts > hp.parts && !m.shop && now - hp.partsAt > 250) {
       navigator.vibrate?.(8);
       hp.partsAt = now;
@@ -576,7 +609,8 @@ function run(room: string): void {
         const rv = m.revive;
         ability.classList.toggle('revive', !!rv && rv.affordable);
         ability.classList.toggle('poor', !!rv && !rv.affordable);
-        ability.classList.toggle('ready', !rv && m.ability >= 1);
+        ability.classList.toggle('ready', !rv && m.ability >= 1 && hasAbility(m.classId));
+        ability.classList.toggle('none', !rv && !hasAbility(m.classId));
         $('ability-icon').textContent = rv ? '✚' : m.classId ? CLASS_META[m.classId].icon : '';
         $('ability-label').textContent = rv
           ? rv.affordable
@@ -587,7 +621,10 @@ function run(room: string): void {
             : '';
         const ring = rv ? rv.progress : m.ability;
         $('ring').setAttribute('stroke-dasharray', `${Math.round(ring * 100)} 100`);
-        renderShop(m.shop, m.parts, m.hp, m.maxHp);
+        // Малюк деталей не збирає: магазину йому не показуємо (пункт 1.1-11, Q-016).
+        const shop = hasShop(m.classId) ? m.shop : null;
+        shopGuard.update(shop !== null, performance.now());
+        renderShop(shop, m.parts, m.hp, m.maxHp);
         $('hp-num').textContent = m.maxHp > 0 ? `${m.hp}/${m.maxHp}` : '';
         renderPause(m);
         renderTip(m);
@@ -595,7 +632,8 @@ function run(room: string): void {
         break;
       }
       case 'hurt':
-        hurt(m.amount);
+        // Спалах не частіше раза на пів секунди (TC-074).
+        if (flash.allow(performance.now())) hurt(m.amount);
         break;
       case 'pinged': {
         // Напарник кличе: коротка потрійна вібрація й напис на 2,5 с.
@@ -611,7 +649,7 @@ function run(room: string): void {
         // Власна картка гравця; спільна таблиця — на великому екрані.
         const sum = m.summary;
         const me = sum.players[m.slot];
-        $('res-title').textContent = sum.won ? 'Станцію утримано' : 'Екіпаж упав';
+        $('res-title').textContent = resultTitle(sum);
         $('res-sub').textContent =
           `Хвиля ${sum.wave} / ${sum.waves} · ${Math.floor(sum.seconds / 60)}:${String(sum.seconds % 60).padStart(2, '0')}`;
         $('res-stats').innerHTML = me

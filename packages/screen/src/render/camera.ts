@@ -10,6 +10,8 @@ export class GameCamera {
   private readonly focus = new THREE.Vector3();
   private distance = 20;
   private trauma = 0;
+  /** «Менше тремтіння» (пункт 1.1-14): камера не трясеться зовсім. */
+  calm = false;
   // Нахил ~52° і ближча дистанція — як на концепті hud.jpg: персонажі великі й читаються.
   private readonly offsetDir = new THREE.Vector3(0, Math.sin(0.9), Math.cos(0.9));
 
@@ -28,6 +30,7 @@ export class GameCamera {
    * тож вони не мають накопичуватись у постійну тряску.
    */
   shake(amount: number, cap = 1): void {
+    if (this.calm) return;
     this.trauma = addTrauma(this.trauma, amount, cap);
   }
 

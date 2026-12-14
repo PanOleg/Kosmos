@@ -48,6 +48,12 @@ const css = `
 `;
 let styleInstalled = false;
 
+/** Заголовок результатів; пульт пише той самий (пункт 1.1-22). */
+export function resultHeading(sum: MatchSummary): string {
+  if (sum.endless) return `${t.resWave} ${sum.wave}`;
+  return sum.won ? (t.victoryByMap[sum.map] ?? t.victory) : t.defeat;
+}
+
 function card(p: PlayerSummary, i: number): string {
   const c = hexCss(classColor(p.classId));
   const row = (label: string, v: number) =>
@@ -101,7 +107,7 @@ export function showResults(
   const total = (f: (p: PlayerSummary) => number) => sum.players.reduce((a, p) => a + f(p), 0);
   const mm = `${Math.floor(sum.seconds / 60)}:${String(sum.seconds % 60).padStart(2, '0')}`;
   el.innerHTML = `
-    <h1>${sum.endless ? `${t.resWave} ${sum.wave}` : sum.won ? t.victory : t.defeat}</h1>
+    <h1>${resultHeading(sum)}</h1>
     <div class="sub"><span>${sum.endless ? `∞ ${t.endless}` : `${t.resWave} <b>${sum.wave} / ${sum.waves}</b>`}</span><span>${t.resTime} <b>${mm}</b></span><span>${t.resDifficulty} <b>${presetName}</b></span></div>
     <div class="cards">${sum.players.map(card).join('')}</div>
     ${

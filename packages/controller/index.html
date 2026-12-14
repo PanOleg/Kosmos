@@ -554,8 +554,10 @@
       .pausebtn {
         position: relative;
         overflow: hidden;
-        width: 40px;
-        height: 34px;
+        /* Не менше 48×48 (пункт 1.1-14, TC-070); між сусідніми — 16 px. */
+        width: 48px;
+        height: 48px;
+        flex: none;
         border: 1px solid rgba(255, 255, 255, 0.35);
         border-radius: 8px;
         background: rgba(0, 0, 0, 0.2);
@@ -732,8 +734,20 @@
         --accent: #ffffff;
       }
       .top {
-        height: 52px;
+        height: 60px;
         letter-spacing: 0.08em;
+      }
+      #ping {
+        margin-right: 4px;
+      }
+      .top .medkit,
+      .drops button {
+        min-width: 48px;
+        min-height: 48px;
+      }
+      /* Малюк здібності не має (пункт 1.1-11, Q-016): кнопки без дії не видно. */
+      .ability.none {
+        visibility: hidden;
       }
       #cls {
         text-transform: uppercase;
@@ -1087,6 +1101,7 @@
         </div>
         <div class="audio">
           <button id="lefty">Рух праворуч (для лівші)</button>
+          <button id="calm">Менше спалахів</button>
         </div>
       </div>
     </div>

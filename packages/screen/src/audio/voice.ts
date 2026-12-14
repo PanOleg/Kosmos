@@ -50,6 +50,8 @@ export class Voice {
   enabled = true;
   /** Музика тихішає на час фрази. */
   onSpeaking: (on: boolean) => void = () => {};
+  /** Фраза почала звучати — для субтитрів (пункт 1.1-14): що саме і скільки секунд. */
+  onLine: (id: string, seconds: number) => void = () => {};
 
   constructor(private readonly getAudio: () => { ctx: AudioContext; out: AudioNode } | null) {}
 
@@ -155,6 +157,7 @@ export class Voice {
       }
       src.start(t);
       me.src = src;
+      this.onLine(id, buf.duration);
       src.onended = () => this.next(me);
     });
   }

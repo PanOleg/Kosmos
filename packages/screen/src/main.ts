@@ -29,6 +29,8 @@ import { buildDesertArena } from './render/desertArena';
 import { Music, type MusicLevel } from './audio/music';
 import { Voice } from './audio/voice';
 import { loadAudioPrefs, saveAudioPrefs, type AudioChannel } from './audio/prefs';
+import { loadA11y, saveA11y } from './a11y';
+import { Subtitles } from './ui/subtitles';
 import { GameCamera } from './render/camera';
 import { PlayerView } from './render/players';
 import { PALETTE } from './render/palette';
@@ -119,6 +121,24 @@ voice.onSpeaking = (on) => {
   music.setDucked(on);
   sfx.setDucked(on);
 };
+
+// Доступність (пункт 1.1-14): субтитри голосу, менше спалахів, менше тремтіння.
+const safeStore = (() => {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+})();
+const a11y = loadA11y(safeStore, matchMedia('(prefers-reduced-motion: reduce)').matches);
+const subtitles = new Subtitles();
+voice.onLine = (id, seconds) => subtitles.show(id, seconds);
+function applyA11y(): void {
+  subtitles.enabled = a11y.subtitles;
+  if (!a11y.subtitles) subtitles.hide();
+  cam.calm = a11y.calmShake;
+  if (match) match.fx.calm = a11y.calmFlash;
+}
 
 // Музика / звуки / озвучка окремо (DECISIONS.md, п. 53): пульт на паузі, N / J / V, лобі.
 const audioPrefs = loadAudioPrefs();
@@ -511,6 +531,14 @@ lobby.onPing = (slot) => {
 applyAudio();
 lobbyView.setAudio(audioPrefs);
 lobbyView.onAudioToggle = (what) => toggleAudio(what);
+applyA11y();
+lobbyView.setA11y(a11y);
+lobbyView.onA11yToggle = (what) => {
+  a11y[what] = !a11y[what];
+  saveA11y(safeStore, a11y);
+  applyA11y();
+  lobbyView.setA11y(a11y);
+};
 let countdown: number | null = null;
 let seed = Number(params.get('seed') ?? Date.now() % 100000);
 
@@ -566,6 +594,7 @@ function launch(
     game.config.map.id,
   );
   const fx = new FxDirector(scene, cam, sfx, playerViews, enemyR);
+  fx.calm = a11y.calmFlash;
   match = {
     game,
     slots: order,

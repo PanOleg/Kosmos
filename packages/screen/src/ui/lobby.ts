@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import type { A11yKey, A11yPrefs } from '../a11y';
 import {
   CUSTOM_MODS,
   DEFAULT_SETTINGS,
@@ -331,6 +332,15 @@ export class LobbyView {
     this.renderSettings();
   }
 
+  private a11y: A11yPrefs = { subtitles: true, calmFlash: false, calmShake: false };
+  /** Перемикачі доступності (пункт 1.1-14). */
+  onA11yToggle: (what: A11yKey) => void = () => {};
+
+  setA11y(a: A11yPrefs): void {
+    this.a11y = { ...a };
+    this.renderSettings();
+  }
+
   private logUpload = true;
   /** Перемикач «Надсилати розробникові» й посилання «Що в журналі?» (пункт 1.1-02). */
   onLogToggle: () => void = () => {};
@@ -363,7 +373,9 @@ export class LobbyView {
   private onSettingsClick(e: Event): void {
     const b = (e.target as HTMLElement).closest('button');
     if (!b) return;
-    if (b.dataset.audio) {
+    if (b.dataset.a11y) {
+      this.onA11yToggle(b.dataset.a11y as A11yKey);
+    } else if (b.dataset.audio) {
       this.onAudioToggle(b.dataset.audio as 'music' | 'sfx' | 'voice');
     } else if (b.dataset.log === 'upload') {
       this.onLogToggle();
@@ -436,8 +448,15 @@ export class LobbyView {
           `<button data-audio="${k}" class="${this.audio[k] ? 'on' : ''}">${this.audio[k] ? '' : '🔇 '}${t.audioName[k]}</button>`,
       )
       .join('');
+    const a11y = (['subtitles', 'calmFlash', 'calmShake'] as const)
+      .map(
+        (k) =>
+          `<button data-a11y="${k}" class="${this.a11y[k] ? 'on' : ''}" aria-pressed="${this.a11y[k]}">${t.a11yName[k]}</button>`,
+      )
+      .join('');
     this.settingsEl.innerHTML = `<div class="row"><span class="lbl">${t.mapLabel}</span>${maps}</div>
 <div class="row"><span class="lbl">${t.soundLabel}</span>${audio}</div>
+<div class="row"><span class="lbl">${t.a11yLabel}</span>${a11y}</div>
 <div class="row"><span class="lbl">${t.logLabel}</span><button data-log="upload" class="${this.logUpload ? 'on' : ''}" aria-pressed="${this.logUpload}">${this.logUpload ? '' : '🔇 '}${t.logUpload}</button><button data-log="about">${t.logAbout}</button></div>
 <div class="row wrap"><span class="lbl">${t.modsLabel}</span><div class="grp">${mods}</div></div>
 <div class="row"><span class="lbl">${t.difficulty}</span>${presets}<span class="preset-note" style="opacity:.6;margin-left:auto">${s.custom ? t.customized : ''}</span></div>
