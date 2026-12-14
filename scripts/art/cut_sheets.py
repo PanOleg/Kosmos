@@ -3,7 +3,7 @@
 Запуск: python3 scripts/art/cut_sheets.py
 Вихід: docs/art-in/views/<назва>-<front|side|back|quarter>.png — по одній фігурі на файл.
 Такі картинки приймають сервіси «зображення → 3D-модель».
-Портрети класів (docs/art-in/portrait-*.png) → packages/*/public/classes/<клас>.png.
+Портрети класів (docs/art-in/portrait-*.png) → packages/*/public/classes/<клас>.webp.
 """
 
 from collections import deque
@@ -98,8 +98,9 @@ def portraits() -> None:
         fig = fig.resize((round(fig.width * k), round(fig.height * k)), Image.LANCZOS)
         out = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
         out.paste(fig, ((512 - fig.width) // 2, (512 - fig.height) // 2), fig)
+        # WebP з прозорістю (пункт 1.1-18): удесятеро менше за PNG, пульт відкривається швидше.
         for pkg in ("screen", "controller"):
-            out.save(ROOT / "packages" / pkg / "public" / "classes" / f"{name}.png", optimize=True)
+            out.save(ROOT / "packages" / pkg / "public" / "classes" / f"{name}.webp", quality=85, method=6)
         print(f"портрет {name}: {fig.size}")
 
 

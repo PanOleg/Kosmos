@@ -329,6 +329,24 @@ function makeArena(settings: SessionSettings): ArenaView {
 let currentMapId = buildConfig(lobbyView.settings).map.id;
 let arena = makeArena(lobbyView.settings);
 /** Арена іншої карти: у лобі хоста — з налаштувань, на другому екрані — з карти хоста. */
+/**
+ * Моделі карти (пункт 1.1-18): герої й набір обраної карти вантажаться, поки триває лобі;
+ * старт матчу чекає на них. Решта карт докачується в кеш після першого старту.
+ */
+function modelsFor(mapId: string): Promise<void> {
+  return models.loadMap(mapId).then((ids) => {
+    if (ids.length) console.info('[models] підставлено:', ids.join(', '));
+    // Арену збудовано до завантаження: згенеровані предмети (п. 103) з'являються після
+    // перебудови. Матч, що вже йде, не чіпаємо — там лишаються примітиви.
+    if (!match && mapId === currentMapId && ids.some((id) => id.startsWith(`prop-${mapId}/`))) {
+      discard([arena.group]);
+      arena = makeArena(arenaSettings);
+    }
+  });
+}
+let modelsReady: Promise<void> = Promise.resolve();
+let prefetched = false;
+
 function switchArena(s: SessionSettings): void {
   if (buildConfig(s).map.id === currentMapId) return;
   // Стара арена: геометрії, матеріали, текстури й карти тіней цієї побудови. Спільне між
@@ -336,6 +354,7 @@ function switchArena(s: SessionSettings): void {
   discard([arena.group]);
   arena = makeArena(s);
   currentMapId = buildConfig(s).map.id;
+  modelsReady = modelsFor(currentMapId);
   // Нова арена компілює шейдери — це не привід знижувати якість.
   quality?.settleNow();
 }
@@ -569,6 +588,10 @@ function startMatch(): void {
     (s): s is Slot => s !== null && s.classId !== null && (s.kind !== 'phone' || s.link !== null),
   );
   if (order.length === 0) return;
+  if (!prefetched) {
+    prefetched = true;
+    void models.prefetchOthers();
+  }
   const matchSeed = seed++;
   const settings = lobbyView.settings;
   const game = createGame(
@@ -799,7 +822,7 @@ if (mirror && mirrorView) {
     mirror.reset(st.classes.length, !!st.live);
     pendingSnap = null;
     if (st.live) mirrorView.setStatus(t.mirrorSync);
-    void modelsReady.then(() => startMirrorMatch(st));
+    void modelsFor(buildConfig(st.settings).map.id).then(() => startMirrorMatch(st));
   };
   mirror.onSnapshot = applySnapshot;
   mirror.onEnd = () => endMatch();
@@ -931,16 +954,7 @@ window.addEventListener('resize', () => {
   post.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Моделі вантажаться, поки триває лобі; швидкий старт чекає на них.
-const modelsReady = models.load().then((ids) => {
-  if (ids.length) console.info('[models] підставлено:', ids.join(', '));
-  // Арену збудовано до завантаження: згенеровані предмети (п. 103) з'являються після перебудови.
-  // Матч, що вже йде, не чіпаємо — там лишаються примітиви.
-  if (!match && ids.some((id) => id.startsWith(`prop-${currentMapId}/`))) {
-    discard([arena.group]);
-    arena = makeArena(arenaSettings);
-  }
-});
+modelsReady = modelsFor(currentMapId);
 
 if (params.has('quick')) {
   void modelsReady.then(() => {

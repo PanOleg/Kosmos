@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { buildId, SW_ENTRY, swPlugin } from '../../scripts/sw-plugin.mjs';
+import { assetHashes, buildId, SW_ENTRY, swPlugin } from '../../scripts/sw-plugin.mjs';
 
 const BUILD_ID = buildId();
 
@@ -138,6 +138,10 @@ export default defineConfig(({ mode }) => ({
     __ASSET_V__: JSON.stringify(String(Date.now())),
     // Ідентифікатор збірки, спільний з пультом: пульт шле його в hello (пункт 1.1-17).
     __BUILD_ID__: JSON.stringify(BUILD_ID),
+    // Хеші вмісту великих файлів (пункт 1.1-18): адреса змінюється лише разом із файлом.
+    __ASSET_HASHES__: JSON.stringify(
+      assetHashes(resolve(__dirname, 'public'), ['models', 'textures', 'voice', 'classes']),
+    ),
     __LAN_IP__: JSON.stringify(mode === 'production' ? '' : lanAddress()),
     __CONTROLLER_URL__: JSON.stringify(
       process.env.VITE_CONTROLLER_URL ??

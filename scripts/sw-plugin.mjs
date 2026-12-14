@@ -2,7 +2,8 @@
 // Плагін збірки service worker (пункт 1.1-17): `src/sw/sw.ts` екрана збирається в `sw.js`
 // у корінь області, а замість `__PRECACHE__` стає список файлів збірки й дрібних публічних.
 import { execSync } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 /** Ідентифікатор збірки, однаковий для екрана й пульта в одній збірці (технічний дизайн, 1.4). */
@@ -26,6 +27,29 @@ function walk(dir, base = dir) {
     const p = join(dir, f);
     if (statSync(p).isDirectory()) out = out.concat(walk(p, base));
     else out.push(relative(base, p).split('\\').join('/'));
+  }
+  return out;
+}
+
+/**
+ * Хеш вмісту кожного файла в теках public (пункт 1.1-18): `шлях → 10 знаків sha256`.
+ * Додається до адрес як `?v=`, тож незмінний файл не качається заново після нового заливу.
+ * @param {string} publicDir
+ * @param {string[]} dirs
+ * @returns {Record<string, string>}
+ */
+export function assetHashes(publicDir, dirs) {
+  const out = {};
+  for (const d of dirs) {
+    const abs = join(publicDir, d);
+    if (!existsSync(abs)) continue;
+    for (const f of walk(abs)) {
+      const rel = `${d}/${f}`;
+      out[rel] = createHash('sha256')
+        .update(readFileSync(join(abs, f)))
+        .digest('hex')
+        .slice(0, 10);
+    }
   }
   return out;
 }

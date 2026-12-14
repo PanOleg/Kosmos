@@ -1,3 +1,4 @@
+import { assetUrl, modelIdsFor } from './assetUrl';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -50,9 +51,6 @@ export interface StaticParts {
   meshes: StaticMesh[];
   entry: ModelEntry;
 }
-
-/** Мітка збірки (vite.config.ts); у тестах під node її немає. */
-const ASSET_V = typeof __ASSET_V__ === 'string' ? __ASSET_V__ : '0';
 
 const staticParts = new Map<string, StaticParts>();
 
@@ -163,6 +161,68 @@ function findClip(clips: THREE.AnimationClip[], name: string): THREE.AnimationCl
   return undefined;
 }
 
+let manifestP: Promise<Record<string, ModelEntry>> | null = null;
+/** Ідентифікатор → завантаження, що вже йде або завершилось (пункт 1.1-18). */
+const pending = new Map<string, Promise<void>>();
+let gltfLoader: GLTFLoader | null = null;
+
+/** public/models/manifest.json; немає — порожній, і все малюється примітивами. */
+function loadManifest(): Promise<Record<string, ModelEntry>> {
+  manifestP ??= fetch(`${import.meta.env.BASE_URL}models/manifest.json`, { cache: 'no-cache' })
+    .then((r) => (r.ok ? (r.json() as Promise<Record<string, ModelEntry>>) : {}))
+    .catch(() => ({}));
+  return manifestP;
+}
+
+async function loadOne(id: string, entry: ModelEntry): Promise<void> {
+  if (!gltfLoader) {
+    gltfLoader = new GLTFLoader();
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  try {
+    const gltf = await gltfLoader.loadAsync(assetUrl(`models/${id}.glb`));
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const size = box.getSize(new THREE.Vector3());
+    const scale = entry.scale ?? entry.height / Math.max(1e-6, size.y);
+    const center = box.getCenter(new THREE.Vector3());
+    if (entry.static) {
+      staticParts.set(
+        id,
+        bakeStatic(gltf.scene, scale, entry.origin === 'center' ? 0 : -box.min.y, entry),
+      );
+      return;
+    }
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+        // Геометрії й текстури оригіналу ділять усі екземпляри: наприкінці матчу
+        // звільняються лише клони матеріалів і скелети (render/dispose.ts).
+        shared(m.geometry);
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+          shared(mat);
+          for (const v of Object.values(mat) as unknown[])
+            if (v && (v as THREE.Texture).isTexture) shared(v as THREE.Texture);
+        }
+      }
+    });
+    loaded.set(id, {
+      gltf,
+      entry,
+      scale,
+      // Явний масштаб — модель уже в метрах гри зі ступнями в нулі (scripts/art/rig_class.py):
+      // центрувати за габаритом не можна, бо зброя стирчить уперед і зсунула б тіло назад.
+      offset:
+        entry.scale !== undefined
+          ? new THREE.Vector3()
+          : new THREE.Vector3(-center.x, -box.min.y, -center.z),
+    });
+  } catch (err) {
+    console.warn(`[models] ${id}.glb не завантажено, лишаються примітиви`, err);
+  }
+}
+
 export const models = {
   has(id: string): boolean {
     return loaded.has(id) || staticParts.has(id);
@@ -178,67 +238,43 @@ export const models = {
     return staticParts.get(id) ?? null;
   },
 
-  /** Завантажує все з маніфесту. Помилки окремих файлів не валять гру: модель просто лишається примітивом. */
-  async load(): Promise<string[]> {
-    const base = `${import.meta.env.BASE_URL}models/`;
-    let manifest: Record<string, ModelEntry>;
-    try {
-      const res = await fetch(`${base}manifest.json`, { cache: 'no-cache' });
-      if (!res.ok) return [];
-      manifest = (await res.json()) as Record<string, ModelEntry>;
-    } catch {
-      return [];
+  /**
+   * Завантажує моделі карти (пункт 1.1-18): герої, базові вороги й бос — завжди, набори
+   * `<карта>/…` — лише своєї. Уже завантажене чи те, що вантажиться, вдруге не качається.
+   * Помилки окремих файлів не валять гру: модель просто лишається примітивом.
+   * Повертає ідентифікатори, завантажені цим викликом.
+   */
+  async loadMap(mapId: string): Promise<string[]> {
+    const manifest = await loadManifest();
+    const ids = modelIdsFor(Object.keys(manifest), mapId).filter((id) => !pending.has(id));
+    for (const id of ids) pending.set(id, loadOne(id, manifest[id]!));
+    await Promise.all(modelIdsFor(Object.keys(manifest), mapId).map((id) => pending.get(id)));
+    return ids.filter((id) => loaded.has(id) || staticParts.has(id));
+  },
+
+  /**
+   * Решту карт — лише в кеш браузера й service worker, без розбору: розбір моделей посеред
+   * бою зірвав би кадри (K-089), а при виборі іншої карти файли вже будуть на місці.
+   */
+  async prefetchOthers(): Promise<void> {
+    const manifest = await loadManifest();
+    for (const id of Object.keys(manifest)) {
+      if (pending.has(id)) continue;
+      try {
+        const r = await fetch(assetUrl(`models/${id}.glb`), { priority: 'low' } as RequestInit);
+        await r.arrayBuffer();
+      } catch {
+        return; // мережі немає — не наполягаємо
+      }
     }
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-    const ids = Object.keys(manifest);
-    await Promise.all(
-      ids.map(async (id) => {
-        try {
-          const gltf = await loader.loadAsync(`${base}${id}.glb?v=${ASSET_V}`);
-          const entry = manifest[id]!;
-          const box = new THREE.Box3().setFromObject(gltf.scene);
-          const size = box.getSize(new THREE.Vector3());
-          const scale = entry.scale ?? entry.height / Math.max(1e-6, size.y);
-          const center = box.getCenter(new THREE.Vector3());
-          if (entry.static) {
-            staticParts.set(
-              id,
-              bakeStatic(gltf.scene, scale, entry.origin === 'center' ? 0 : -box.min.y, entry),
-            );
-            return;
-          }
-          gltf.scene.traverse((o) => {
-            const m = o as THREE.Mesh;
-            if (m.isMesh) {
-              m.castShadow = true;
-              m.receiveShadow = true;
-              // Геометрії й текстури оригіналу ділять усі екземпляри: наприкінці матчу
-              // звільняються лише клони матеріалів і скелети (render/dispose.ts).
-              shared(m.geometry);
-              for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-                shared(mat);
-                for (const v of Object.values(mat) as unknown[])
-                  if (v && (v as THREE.Texture).isTexture) shared(v as THREE.Texture);
-              }
-            }
-          });
-          loaded.set(id, {
-            gltf,
-            entry,
-            scale,
-            // Явний масштаб — модель уже в метрах гри зі ступнями в нулі (scripts/art/rig_class.py):
-            // центрувати за габаритом не можна, бо зброя стирчить уперед і зсунула б тіло назад.
-            offset:
-              entry.scale !== undefined
-                ? new THREE.Vector3()
-                : new THREE.Vector3(-center.x, -box.min.y, -center.z),
-          });
-        } catch (err) {
-          console.warn(`[models] ${id}.glb не завантажено, лишаються примітиви`, err);
-        }
-      }),
-    );
+  },
+
+  /** @deprecated лишено для другорядних сторінок: завантажує все. */
+  async load(): Promise<string[]> {
+    const manifest = await loadManifest();
+    const ids = Object.keys(manifest).filter((id) => !pending.has(id));
+    for (const id of ids) pending.set(id, loadOne(id, manifest[id]!));
+    await Promise.all([...pending.values()]);
     return [...loaded.keys(), ...staticParts.keys()];
   },
 

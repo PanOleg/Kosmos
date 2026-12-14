@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { resolve } from 'node:path';
-import { buildId, SW_ENTRY, swPlugin } from '../../scripts/sw-plugin.mjs';
+import { assetHashes, buildId, SW_ENTRY, swPlugin } from '../../scripts/sw-plugin.mjs';
 
 // HTTPS із самопідписаним сертифікатом: Wake Lock (екран не гасне) працює лише в захищеному
 // контексті. Телефон один раз попросить підтвердити сертифікат.
@@ -17,7 +17,11 @@ export default defineConfig({
     // Service worker пульта (пункт 1.1-17): у попередній кеш — увесь пульт із портретами.
     swPlugin({ publicDir: resolve(__dirname, 'public'), include: () => true }),
   ],
-  define: { __BUILD_ID__: JSON.stringify(buildId()) },
+  define: {
+    __BUILD_ID__: JSON.stringify(buildId()),
+    // Хеші портретів (пункт 1.1-18): адреса змінюється лише разом із файлом.
+    __ASSET_HASHES__: JSON.stringify(assetHashes(resolve(__dirname, 'public'), ['classes'])),
+  },
   build: {
     rollupOptions: {
       input: { main: resolve(__dirname, 'index.html'), sw: SW_ENTRY },

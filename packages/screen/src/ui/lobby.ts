@@ -1,3 +1,4 @@
+import { assetUrl } from '../render/assetUrl';
 import { gradeRtt, linkPath, linkReport, type LinkInput, type LinkReport } from './linkReport';
 import QRCode from 'qrcode';
 import type { A11yKey, A11yPrefs } from '../a11y';
@@ -330,7 +331,7 @@ export class LobbyView {
       const grade = s.kind === 'phone' && s.link ? gradeRtt(s.rtt) : 'good';
       const slow = grade === 'lag' || grade === 'bad' ? `<div class="w">⚠ ${t.slotSlow}</div>` : '';
       parts.push(
-        `<div class="slot on" style="border-color:${color}">${s.classId ? `<img class="pt" src="${import.meta.env.BASE_URL}classes/${s.classId}.png" alt="">` : ''}<div class="tx"><div class="n">P${i + 1} ${kind}</div><div class="c" style="color:${color}">${s.classId ? t.className[s.classId] : '—'}</div><div class="s">${conn}${ping}${relay}</div>${slow}</div></div>`,
+        `<div class="slot on" style="border-color:${color}">${s.classId ? `<img class="pt" src="${assetUrl(`classes/${s.classId}.webp`)}" alt="">` : ''}<div class="tx"><div class="n">P${i + 1} ${kind}</div><div class="c" style="color:${color}">${s.classId ? t.className[s.classId] : '—'}</div><div class="s">${conn}${ping}${relay}</div>${slow}</div></div>`,
       );
     }
     this.linkEl.classList.toggle('on', this.linkReport().banner);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shared } from './dispose';
+import { assetUrl } from './assetUrl';
 
 /**
  * Процедурні текстури станції. Малюються один раз на canvas.
@@ -8,9 +9,7 @@ import { shared } from './dispose';
  * підміняють процедурні там, де є файл і браузер; під node (тести) лишаються процедурні.
  */
 
-/** Мітка збірки (vite.config.ts): нові текстури після заливу, а не з добового кешу. */
-const ASSET_V = typeof __ASSET_V__ === 'string' ? __ASSET_V__ : '0';
-const PAINTED_DIR = `${import.meta.env?.BASE_URL ?? '/'}textures/`;
+// Адреси з хешем вмісту (пункт 1.1-18): нова текстура після заливу, незмінна — з кешу.
 const paintedCache = new Map<string, THREE.Texture>();
 
 /**
@@ -23,7 +22,7 @@ export function paintedTile(name: string, repeat: number): THREE.Texture | null 
   const key = `${name}:${repeat}`;
   let t = paintedCache.get(key);
   if (!t) {
-    t = shared(new THREE.TextureLoader().load(`${PAINTED_DIR}${name}.webp?v=${ASSET_V}`));
+    t = shared(new THREE.TextureLoader().load(assetUrl(`textures/${name}.webp`)));
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(repeat, repeat);
@@ -38,7 +37,7 @@ export function withPaintedImage(name: string, fn: (img: HTMLImageElement) => vo
   if (typeof Image === 'undefined') return;
   const img = new Image();
   img.onload = () => fn(img);
-  img.src = `${PAINTED_DIR}${name}.webp?v=${ASSET_V}`;
+  img.src = assetUrl(`textures/${name}.webp`);
 }
 
 let containerPaint: HTMLImageElement | null = null;
@@ -51,7 +50,7 @@ function withContainerPaint(fn: (img: HTMLImageElement) => void): void {
   if (containerPaint) return;
   containerPaint = new Image();
   containerPaint.onload = () => containerWaiting.splice(0).forEach((f) => f());
-  containerPaint.src = `${PAINTED_DIR}container-side.webp?v=${ASSET_V}`;
+  containerPaint.src = assetUrl('textures/container-side.webp');
 }
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {

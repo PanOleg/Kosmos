@@ -1,3 +1,4 @@
+import { assetUrl } from '../render/assetUrl';
 import QRCode from 'qrcode';
 import type { LobbySlotInfo } from '@horizon/sim/protocol';
 import { classColor, hexCss } from '../render/palette';
@@ -67,7 +68,7 @@ export class MirrorView {
       const kind = s.kind === 'phone' ? '📱' : s.kind === 'keyboard' ? '⌨' : '🤖';
       const conn = !s.connected ? t.slotLost : s.ready ? t.slotReady : t.slotChoosing;
       parts.push(
-        `<div class="slot on" style="border-color:${color}">${s.classId ? `<img class="pt" src="${import.meta.env.BASE_URL}classes/${s.classId}.png" alt="">` : ''}<div class="tx"><div class="n">P${i + 1} ${kind}</div><div class="c" style="color:${color}">${s.classId ? t.className[s.classId] : '—'}</div><div class="s">${conn}</div></div></div>`,
+        `<div class="slot on" style="border-color:${color}">${s.classId ? `<img class="pt" src="${assetUrl(`classes/${s.classId}.webp`)}" alt="">` : ''}<div class="tx"><div class="n">P${i + 1} ${kind}</div><div class="c" style="color:${color}">${s.classId ? t.className[s.classId] : '—'}</div><div class="s">${conn}</div></div></div>`,
       );
     }
     this.slotsEl.innerHTML = parts.join('');

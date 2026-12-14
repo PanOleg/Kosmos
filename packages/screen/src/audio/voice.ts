@@ -1,3 +1,4 @@
+import { assetUrl } from '../render/assetUrl';
 /**
  * Озвучка (DECISIONS.md, п. 52): заздалегідь згенеровані фрази (scripts/voice, голос macOS «Лесі»)
  * у public/voice/*.mp3 — однаково на будь-якому пристрої, навіть де немає українського синтезу.
@@ -167,7 +168,7 @@ export class Voice {
   private load(ctx: AudioContext, id: string): Promise<AudioBuffer | null> {
     const have = this.buffers.get(id);
     if (have) return Promise.resolve(have);
-    const p = fetch(`${import.meta.env.BASE_URL}voice/${id}.mp3`)
+    const p = fetch(assetUrl(`voice/${id}.mp3`))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((b) => ctx.decodeAudioData(b))
       .then((buf) => {
