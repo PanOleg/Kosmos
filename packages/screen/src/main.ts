@@ -46,6 +46,7 @@ import {
   type InputSource,
   type KeyLayout,
 } from './input/keyboard';
+import { GamepadInput, PAD, PadWatcher, padConnected } from './input/gamepad';
 import { DebugOverlay } from './debug/overlay';
 import { EnemyRenderer } from './render/enemies';
 import { ProjectileRenderer } from './render/projectiles';
@@ -437,6 +438,8 @@ lobbyView.onProfileErase = () => {
 };
 lobbyView.setProgress(progress, dayNumber(new Date()));
 const keyboardLayout = new Map<Slot, KeyLayout>();
+/** Слот геймпада → номер геймпада в navigator.getGamepads() (пункт 1.1-23). */
+const gamepadOf = new Map<Slot, number>();
 
 // ?net=local — без інтернету: пульти в інших вкладках цього ж origin (/controller/).
 const LOCAL_NET = params.get('net') === 'local';
@@ -602,6 +605,8 @@ function startMatch(): void {
   lobby.beginMatch(game, order);
   const sources = order.map((s): InputSource => {
     if (s.kind === 'keyboard') return new KeyboardInput(keyboardLayout.get(s) ?? LAYOUT_WASD);
+    if (s.kind === 'gamepad')
+      return new GamepadInput(gamepadOf.get(s) ?? 0, new BotSource(s.index));
     if (s.kind === 'bot') return new BotSource(s.index);
     return new PhoneSource(s);
   });
@@ -931,6 +936,7 @@ window.addEventListener('keydown', (e) => {
       const last = [...lobby.slots].reverse().find((s) => s && s.kind !== 'phone');
       if (last) {
         keyboardLayout.delete(last);
+        gamepadOf.delete(last);
         lobby.remove(last.index);
       }
       break;
@@ -947,6 +953,80 @@ window.addEventListener('keydown', (e) => {
       break;
   }
 });
+
+/**
+ * Геймпади (пункт 1.1-23): у лобі будь-яка кнопка приєднує, далі кнопки — як клавіші лобі;
+ * у матчі Start — пауза, на результатах A чи Start — «ще раз». Рух і здібності читає
+ * GamepadInput на кожному кроці симуляції.
+ */
+const padWatcher = new PadWatcher();
+
+function padSlot(index: number): Slot | undefined {
+  for (const [s, i] of gamepadOf) if (i === index && lobby.slots[s.index] === s) return s;
+  return undefined;
+}
+
+function pollPads(): void {
+  if (mirror) return;
+  // Від'єднаний у лобі геймпад звільняє місце; у матчі його героя веде бот.
+  if (!match)
+    for (const [s, i] of gamepadOf)
+      if (lobby.slots[s.index] !== s || !padConnected(i)) {
+        gamepadOf.delete(s);
+        if (lobby.slots[s.index] === s) {
+          lobby.remove(s.index);
+          diag.add('лобі', `P${s.index + 1}: геймпад від'єднано — місце звільнено`);
+        }
+      }
+  for (const { index, button } of padWatcher.poll()) {
+    const slot = padSlot(index);
+    if (help.open) {
+      if (button === PAD.b || button === PAD.back || button === PAD.start) help.show(false);
+      continue;
+    }
+    if (match) {
+      if (match.results && (button === PAD.a || button === PAD.start)) endMatch();
+      else if (!match.results && button === PAD.start)
+        lobby.togglePause(slot ? slot.index : PAUSE_BY_SCREEN);
+      continue;
+    }
+    if (!slot) {
+      const s = lobby.addLocal('gamepad');
+      if (s) {
+        gamepadOf.set(s, index);
+        diag.add('лобі', `P${s.index + 1}: геймпад ${index} приєднався`);
+      }
+      continue;
+    }
+    switch (button) {
+      case PAD.left:
+      case PAD.lb:
+        lobby.cycleClass(slot, -1);
+        break;
+      case PAD.right:
+      case PAD.rb:
+        lobby.cycleClass(slot, 1);
+        break;
+      case PAD.a:
+      case PAD.start:
+        if (lobby.canStart() && countdown === null) countdown = 3;
+        break;
+      case PAD.b:
+        gamepadOf.delete(slot);
+        lobby.remove(slot.index);
+        break;
+      case PAD.y:
+        lobbyView.cycleMap();
+        break;
+      case PAD.x:
+        lobbyView.cyclePreset();
+        break;
+      case PAD.back:
+        help.toggle();
+        break;
+    }
+  }
+}
 
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1348,6 +1428,7 @@ function frame(now: number): void {
       }
     }
     audioHint.set(needsAudioHint(sfx.running, audioPrefs));
+    pollPads();
     lobby.update();
     music.tick();
     music.setLevel(musicLevel());

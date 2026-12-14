@@ -42,7 +42,7 @@ export const CLASS_IDS: ClassId[] = ['assault', 'engineer', 'medic', 'tech', 'ki
 
 export interface Slot {
   index: number;
-  kind: 'phone' | 'keyboard' | 'bot';
+  kind: 'phone' | 'keyboard' | 'gamepad' | 'bot';
   token: string;
   classId: ClassId | null;
   ready: boolean;
@@ -447,7 +447,7 @@ export class LobbyHost {
     return i;
   }
 
-  addLocal(kind: 'keyboard' | 'bot'): Slot | null {
+  addLocal(kind: 'keyboard' | 'gamepad' | 'bot'): Slot | null {
     if (this.phase !== 'lobby') return null;
     const free = this.slots.findIndex((s) => s === null);
     if (free < 0) return null;
@@ -637,9 +637,11 @@ export class LobbyHost {
     this.resumeAt = null;
   }
 
-  /** Хтось із людей ще тримає керування: клавіатура або пульт на зв'язку. */
+  /** Хтось із людей ще тримає керування: клавіатура, геймпад або пульт на зв'язку. */
   private humanPresent(): boolean {
-    return this.slots.some((s) => s && (s.kind === 'keyboard' || (s.kind === 'phone' && s.link)));
+    return this.slots.some(
+      (s) => s && (s.kind === 'keyboard' || s.kind === 'gamepad' || (s.kind === 'phone' && s.link)),
+    );
   }
 
   /** Відключені, яких не чекаємо: бот уже веде або поведе за botIn секунд. */

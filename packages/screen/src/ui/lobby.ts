@@ -183,7 +183,7 @@ export class LobbyView {
     this.renderSettings();
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = t.lobbyKeysHint;
+    hint.append(t.lobbyKeysHint, document.createElement('br'), t.gamepadKeysHint);
     this.crewEl.className = 'crew';
     this.crewEl.addEventListener('click', (e) => this.onCrewClick(e));
     this.fileInput.addEventListener('change', () => {
@@ -321,7 +321,14 @@ export class LobbyView {
         continue;
       }
       const color = s.classId ? hexCss(classColor(s.classId)) : '#888';
-      const kind = s.kind === 'phone' ? '📱' : s.kind === 'keyboard' ? '⌨' : '🤖';
+      const kind =
+        s.kind === 'phone'
+          ? '📱'
+          : s.kind === 'keyboard'
+            ? '⌨'
+            : s.kind === 'gamepad'
+              ? '🎮'
+              : '🤖';
       const conn =
         s.kind === 'phone' && !s.link ? t.slotLost : s.ready ? t.slotReady : t.slotChoosing;
       const ping = s.kind === 'phone' && !Number.isNaN(s.rtt) ? ` · ${Math.round(s.rtt)} мс` : '';

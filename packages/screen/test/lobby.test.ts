@@ -517,6 +517,28 @@ describe('lobby', () => {
     expect(host.pause?.waiting.sort()).toEqual([0, 1]);
   });
 
+  test('gamepad slot (1.1-23): ready at once, shown as gamepad, counts as a human at the screen', () => {
+    const env = setup();
+    const a = env.join('a');
+    const pad = env.host.addLocal('gamepad')!;
+    expect(pad.ready).toBe(true);
+    expect(env.host.lobbyInfo()[pad.index]?.kind).toBe('gamepad');
+    a.onReliable({ t: 'ready', ready: true });
+    const order = env.host.slots.filter((s) => s !== null);
+    env.host.beginMatch(
+      createGame(
+        undefined,
+        1,
+        order.map((s) => ({ classId: s.classId! })),
+      ),
+      order,
+    );
+    a.close();
+    env.host.update();
+    // Пульт зник, але біля екрана є гравець із геймпадом: матч іде, пульт веде бот.
+    expect(env.host.running()).toBe(true);
+  });
+
   test('results reach every controller and «again» works only on the results screen', () => {
     const { host, a, b, join, tokenB } = inMatch();
     let again = 0;

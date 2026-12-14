@@ -48,7 +48,7 @@ export interface LobbySlotInfo {
   classId: ClassId | null;
   ready: boolean;
   connected: boolean;
-  kind: 'phone' | 'keyboard' | 'bot';
+  kind: 'phone' | 'keyboard' | 'gamepad' | 'bot';
   /** Забарвлення броні (мета-прогрес, косметика). */
   skin: string;
 }
