@@ -344,6 +344,41 @@ export function botInput(
     ay += ((py - p.y) / d) * w;
   }
 
+  // Слабкі місця Ядра (P-13): найближчий до пульта шлюзу біжить на нього; коли крани
+  // застрягли — заходимо Ядру в спину, навпроти точки удару.
+  if (boss.phase === 2 && boss.console && !boss.consoleUsed) {
+    let nearest = -1;
+    let nd = Infinity;
+    for (const o of s.players) {
+      if (o.down) continue;
+      const d = sq(o.x - boss.consoleX) + sq(o.y - boss.consoleY);
+      if (d < nd) {
+        nd = d;
+        nearest = o.slot;
+      }
+    }
+    if (nearest === p.slot) {
+      const d = dhypot(boss.consoleX - p.x, boss.consoleY - p.y) || 1;
+      if (d > 0.4) {
+        ax += ((boss.consoleX - p.x) / d) * 3;
+        ay += ((boss.consoleY - p.y) / d) * 3;
+      }
+    }
+  }
+  if (boss.phase === 3 && boss.weakT > 0 && boss.weakBack && boss.index >= 0) {
+    const core = s.enemies[boss.index]!;
+    const bx = core.x - boss.wx;
+    const by = core.y - boss.wy;
+    const bl = dhypot(bx, by) || 1;
+    const tx = core.x + (bx / bl) * 6;
+    const ty = core.y + (by / bl) * 6;
+    const d = dhypot(tx - p.x, ty - p.y) || 1;
+    if (d > 1) {
+      ax += ((tx - p.x) / d) * 1.5;
+      ay += ((ty - p.y) / d) * 1.5;
+    }
+  }
+
   // Капсули в центрі (P-14): деталі з капсули, капсула в польоті чи ремонтна — ідемо до точки.
   // Поранений іде лише по ремонтну. Приземлення не шкодить, тож під тінь можна (R160).
   const cap = s.capsule;

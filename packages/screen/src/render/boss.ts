@@ -4,6 +4,7 @@ import {
   CORE,
   CORE_CRANE,
   CORE_LASER,
+  CORE_WEAK,
   coreZone,
   type BossState,
   type Enemy,
@@ -14,6 +15,10 @@ import { PALETTE } from './palette';
 import { BOX, CONE4, CYL, SPHERE, merge, part, seg, type Part } from './mesh';
 import { toX, toZ } from './coords';
 import { discard } from './dispose';
+
+/** Колір слабких місць Ядра: блакитний, як деталі, — «сюди», а не «тікай». */
+const WEAK_COLOR = 0x6ff0ff;
+const CORE_WEAK_TETHERS = 8;
 import { models } from './models';
 
 const P = PALETTE;
@@ -500,7 +505,11 @@ export class BossRenderer {
       h.castShadow = true;
       // Око моделі світиться не з текстури: окремий світний диск у зіниці.
       const eye = merge([part(SPHERE, 0xffffff, CORE_EYE, [1.5, 1.5, 0.45])]);
-      this.robot.add(h, new THREE.Mesh(coreModel.glow, this.glowMat), new THREE.Mesh(eye, this.glowMat));
+      this.robot.add(
+        h,
+        new THREE.Mesh(coreModel.glow, this.glowMat),
+        new THREE.Mesh(eye, this.glowMat),
+      );
     }
     this.robot.visible = false;
     this.eyeLight.position.set(0, 4.5, 1.5);
@@ -580,6 +589,107 @@ export class BossRenderer {
       l.position.y = 3;
       scene.add(l);
       this.torches.push(l);
+    }
+    // Слабкі місця (P-13, R156): промені від турелей, коло пульта, підсвічена спина.
+    for (let i = 0; i < CORE_WEAK_TETHERS; i++) {
+      const t = new THREE.Mesh(this.boxGeo, this.tetherMat);
+      t.visible = false;
+      this.tethers.push(t);
+      scene.add(t);
+    }
+    this.consoleRing.rotation.x = this.consoleFill.rotation.x = -Math.PI / 2;
+    this.weakArc.rotation.x = -Math.PI / 2;
+    this.consoleRing.visible = this.consoleFill.visible = this.weakArc.visible = false;
+    scene.add(this.consoleRing, this.consoleFill, this.weakArc);
+  }
+
+  private readonly boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  private readonly fullArcGeo = new THREE.RingGeometry(0.85, 1, 48);
+  private readonly tetherMat = new THREE.MeshBasicMaterial({
+    color: WEAK_COLOR,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  });
+  private readonly tethers: THREE.Mesh[] = [];
+  private readonly consoleRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.9, 1, 48),
+    new THREE.MeshBasicMaterial({
+      color: WEAK_COLOR,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  private readonly consoleFill = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 48),
+    new THREE.MeshBasicMaterial({
+      color: WEAK_COLOR,
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  /** Півкільце навколо боса: спина (фаза 3) або все тіло (вікно пульта). */
+  private readonly weakArc = new THREE.Mesh(
+    this.fullArcGeo,
+    new THREE.MeshBasicMaterial({
+      color: WEAK_COLOR,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  private readonly halfArcGeo = new THREE.RingGeometry(0.85, 1, 32, 1, 0, Math.PI);
+
+  private updateWeak(boss: BossState, e: Enemy, enemies: Enemy[], time: number): void {
+    // Фаза 1: промінь від кожної живої турелі до боса — «турелі живлять щит».
+    let n = 0;
+    if (boss.phase === 1 && !boss.overload && boss.transition <= 0)
+      for (const t of enemies) {
+        if (n >= this.tethers.length) break;
+        if (!t.alive || t.type !== 'turret') continue;
+        const m = this.tethers[n++]!;
+        const dx = toX(e.x) - toX(t.x);
+        const dz = toZ(e.y) - toZ(t.y);
+        const len = Math.hypot(dx, dz);
+        m.visible = true;
+        m.position.set(toX(t.x) + dx / 2, 1.2, toZ(t.y) + dz / 2);
+        m.rotation.set(0, Math.atan2(dx, dz), 0);
+        m.scale.set(0.12, 0.12, len);
+      }
+    for (; n < this.tethers.length; n++) this.tethers[n]!.visible = false;
+    this.tetherMat.opacity = 0.35 + 0.25 * Math.abs(Math.sin(time * 4));
+
+    // Фаза 2: коло пульта шлюзу; заливка росте, поки в ньому стоять.
+    const con = boss.phase === 2 && boss.console && !boss.consoleUsed;
+    this.consoleRing.visible = this.consoleFill.visible = con;
+    if (con) {
+      const r = CORE_WEAK.consoleRadius;
+      const k = Math.min(1, boss.consoleT / (CORE_WEAK.consoleStand * 60));
+      this.consoleRing.position.set(toX(boss.consoleX), 0.05, toZ(boss.consoleY));
+      this.consoleFill.position.set(toX(boss.consoleX), 0.045, toZ(boss.consoleY));
+      this.consoleRing.scale.setScalar(r);
+      this.consoleFill.scale.setScalar(r * Math.max(0.15, k));
+      (this.consoleRing.material as THREE.MeshBasicMaterial).opacity =
+        0.6 + 0.4 * Math.sin(time * 8);
+    }
+
+    // Вікно вразливості: перевантаження (фаза 1), вікно пульта — кільце; спина — півкільце.
+    const ring = (boss.phase === 1 && boss.overload) || (boss.weakT > 0 && !boss.weakBack);
+    const back = boss.weakT > 0 && boss.weakBack;
+    this.weakArc.visible = ring || back;
+    if (ring || back) {
+      const r = e.radius + 1.2;
+      this.weakArc.geometry = back ? this.halfArcGeo : this.fullArcGeo;
+      this.weakArc.position.set(toX(e.x), 0.06, toZ(e.y));
+      this.weakArc.scale.setScalar(r);
+      // Півкільце дивиться від точки удару кранами (спина навпроти неї).
+      const ang = Math.atan2(toZ(e.y) - toZ(boss.wy), toX(e.x) - toX(boss.wx));
+      this.weakArc.rotation.set(-Math.PI / 2, 0, back ? -ang - Math.PI / 2 : 0);
+      (this.weakArc.material as THREE.MeshBasicMaterial).opacity =
+        0.55 + 0.45 * Math.abs(Math.sin(time * 9));
     }
   }
 
@@ -664,6 +774,7 @@ export class BossRenderer {
     this.updateGrid(boss, time);
     this.updateAirlock(boss, players, dt, time);
     this.updateAttack(boss, e, time);
+    this.updateWeak(boss, e, enemies, time);
   }
 
   private hideAll(): void {
@@ -672,6 +783,8 @@ export class BossRenderer {
     this.lockBeacon.visible = false;
     this.lockLight.intensity = 0;
     this.streaks.count = 0;
+    for (const t of this.tethers) t.visible = false;
+    this.consoleRing.visible = this.consoleFill.visible = this.weakArc.visible = false;
   }
 
   private updateGrid(boss: BossState, time: number): void {
@@ -788,5 +901,8 @@ export class BossRenderer {
   dispose(): void {
     discard([this.root, this.zone, this.zoneFill, this.laser, this.lockBeacon]);
     discard([this.lockLight, this.streaks, ...this.beams, ...this.torches]);
+    this.weakArc.geometry = this.fullArcGeo;
+    discard([this.consoleRing, this.consoleFill, this.weakArc, ...this.tethers]);
+    this.halfArcGeo.dispose();
   }
 }

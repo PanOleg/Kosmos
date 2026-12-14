@@ -7,7 +7,7 @@ import { emit } from '../events';
 import type { Game } from '../state';
 import { dropParts } from './pickups';
 import { onPlayerDown } from './revive';
-import { corePhaseDown, onCoreKilled } from '../ai/core';
+import { corePhaseDown, onCoreKilled, coreDamageMul } from '../ai/core';
 
 export function damagePlayer(
   game: Game,
@@ -80,6 +80,8 @@ export function damageEnemy(
       return;
     }
   }
+  // Слабкі місця Ядра (P-13): турелі-щит, перевантаження, вікно пульта, спина.
+  if (e.type === 'core') amount *= coreDamageMul(game, e, kx, ky);
   e.hp -= amount;
   const p = game.state.players[bySlot];
   if (p) p.stats.damageDealt += amount;

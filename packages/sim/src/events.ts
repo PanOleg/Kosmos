@@ -54,7 +54,10 @@ export type GameEventType =
   | 'stormWarn'
   | 'storm'
   | 'capsuleWarn'
-  | 'capsuleLand';
+  | 'capsuleLand'
+  | 'coreConsole'
+  | 'coreShieldDown'
+  | 'coreExposed';
 
 export interface GameEvent {
   type: GameEventType;

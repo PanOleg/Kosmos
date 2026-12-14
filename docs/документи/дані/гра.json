@@ -289,6 +289,25 @@
       ]
     }
   },
+  "coreWeak": {
+    "_source": "packages/sim/src/config/coreWeak.ts",
+    "minDamageMul": 0.4,
+    "maxDamageMul": 3,
+    "shieldPerTurret": 0.1,
+    "overloadMul": 2,
+    "turretBurnoutEvery": 8,
+    "consoleStand": 1,
+    "consoleRadius": 1.5,
+    "consoleInset": 4,
+    "consoleHpShare": 0.1,
+    "consoleWindow": 4,
+    "consoleMul": 2,
+    "backWindow": 3,
+    "backMul": 3,
+    "backArc": 180,
+    "aimBonus": 30,
+    "maxWorstCaseSlowdown": 1.16
+  },
   "threat": {
     "_source": "packages/sim/src/config/threat.ts",
     "base": {

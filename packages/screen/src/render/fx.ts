@@ -227,6 +227,12 @@ export class FxDirector {
       case 'propGone':
         this.debris.burst(8, X, 0.6, Z, 1, 0, 4, Math.PI * 2, 1, 0.16, 0x8a7a68);
         break;
+      case 'coreShieldDown':
+      case 'coreExposed':
+        // Слабке місце Ядра відкрилось (P-13): блакитний спалах — «бий сюди».
+        this.cam.shake(0.3);
+        this.sparks.burst(30, X, 2, Z, 1, 0, 9, Math.PI * 2, 0.5, 0.2, 0x6ff0ff);
+        break;
       case 'capsuleLand':
         // Капсула в центрі (P-14): удар об підлогу без шкоди — пил і легкий струс.
         this.cam.shake(0.25);

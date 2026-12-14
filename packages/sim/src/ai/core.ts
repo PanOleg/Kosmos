@@ -1,5 +1,6 @@
 import { fighterCount, isArmored } from '../config/classes';
 import { CORE, SWARM, TURRET } from '../config/enemies';
+import { CORE_WEAK } from '../config/coreWeak';
 import { swarmCount } from '../config/difficulty';
 import { PLAYER_COUNT_MUL } from '../config/waves';
 import { resolveCircle } from '../collision/world';
@@ -64,6 +65,14 @@ function enterPhase(game: Game, phase: number): void {
   b.attack = 0;
   b.attackState = 0;
   b.attackT = 0;
+  b.overload = false;
+  b.burnT = 0;
+  b.console = false;
+  b.consoleT = 0;
+  b.consoleUsed = false;
+  b.weakT = 0;
+  b.weakMul = 1;
+  b.weakBack = false;
   const e = game.state.enemies[b.index]!;
   if (phase === 1) spawnWallTurrets(game);
   emit(game.events, 'bossPhase', e.x, e.y, 0, 0, b.index, phase);
@@ -148,9 +157,14 @@ export function updateCore(game: Game, e: Enemy, index: number): void {
     b.transition--;
     return;
   }
+  updateWeakSpots(game, e);
   if (b.phase === 1) phase1(game, e, index);
   else if (b.phase === 2) phase2(game, e, index);
-  else if (b.phase === 3) phase3(game, e, index);
+  else if (b.phase === 3) {
+    // Крани застрягли (вікно спини): бос не атакує (R154).
+    if (b.weakT > 0 && b.weakBack) return;
+    phase3(game, e, index);
+  }
 }
 
 /** Відстань від точки до найближчого променя сітки. */
@@ -246,6 +260,25 @@ function phase2(game: Game, e: Enemy, index: number): void {
     b.airlockState = 1;
     b.airlockT = 0;
     const a = locks[next]!;
+    // Пульт шлюзу (R152): коло ближче до центру, від сирени до закриття.
+    const al = dhypot(a.x, a.y) || 1;
+    const inset = Math.max(0, al - CORE_WEAK.consoleInset) / al;
+    b.console = true;
+    b.consoleUsed = false;
+    b.consoleT = 0;
+    b.consoleX = a.x * inset;
+    b.consoleY = a.y * inset;
+    emit(
+      game.events,
+      'coreConsole',
+      b.consoleX,
+      b.consoleY,
+      0,
+      0,
+      next,
+      0,
+      CORE_WEAK.consoleRadius,
+    );
     emit(game.events, 'airlockWarn', a.x, a.y, 0, 0, next, 0, CORE.airlockWarn);
   } else if (b.airlockState === 1 && b.airlockT >= secToTicks(CORE.airlockWarn)) {
     b.airlockState = 2;
@@ -258,6 +291,7 @@ function phase2(game: Game, e: Enemy, index: number): void {
     if (b.airlockT >= secToTicks(CORE.airlockOpen)) {
       b.airlockState = 0;
       b.airlockT = 0;
+      b.console = false;
       emit(game.events, 'airlockClose', a.x, a.y, 0, 0, b.airlock);
     }
   }
@@ -412,11 +446,20 @@ function phase3(game: Game, e: Enemy, index: number): void {
   }
   if (b.attack === CORE_CRANE && b.attackT >= secToTicks(CORE.craneWarn)) {
     const r2 = CORE.craneRadius * CORE.craneRadius;
+    let landed = false;
     for (const o of s.players)
-      if (!o.down && sq(o.x - b.tx) + sq(o.y - b.ty) <= r2)
+      if (!o.down && sq(o.x - b.tx) + sq(o.y - b.ty) <= r2) {
         damagePlayer(game, o, CORE.craneDamage * game.config.mods.enemyDamage, b.tx, b.ty);
+        landed = true;
+      }
     emit(game.events, 'craneHit', b.tx, b.ty, 0, 0, index, 1, CORE.craneRadius);
     finish(b);
+    // Промах: крани застрягають, спина навпроти точки удару вразлива (R154).
+    if (!landed) {
+      openWeak(game, e, CORE_WEAK.backWindow, CORE_WEAK.backMul, true);
+      b.wx = b.tx;
+      b.wy = b.ty;
+    }
   }
 }
 
@@ -424,4 +467,89 @@ function finish(b: Game['state']['boss']): void {
   b.attackState = 0;
   b.attackT = 0;
   b.attack = (b.attack + 1) % 4;
+}
+
+/** Вікно вразливості боса: множник шкоди на час; для спини — лише задня половина. */
+function openWeak(game: Game, e: Enemy, sec: number, mul: number, back: boolean): void {
+  const b = game.state.boss;
+  b.weakT = secToTicks(sec);
+  b.weakMul = mul;
+  b.weakBack = back;
+  e.exposed = true;
+  emit(game.events, 'coreExposed', e.x, e.y, b.tx - e.x, b.ty - e.y, b.index, back ? 1 : 0, sec);
+}
+
+/** Щокроку: вікно вразливості, перегорання турелей (фаза 1), пульт шлюзу (фаза 2). */
+function updateWeakSpots(game: Game, e: Enemy): void {
+  const b = game.state.boss;
+  const s = game.state;
+  if (b.weakT > 0 && --b.weakT === 0) {
+    b.weakMul = 1;
+    b.weakBack = false;
+    e.exposed = false;
+  }
+  if (b.phase === 1 && !b.overload && b.transition <= 0) {
+    // Запобіжник (R151): одна турель — з найменшим здоров'ям — перегорає без деталей.
+    if (++b.burnT >= secToTicks(CORE_WEAK.turretBurnoutEvery)) {
+      b.burnT = 0;
+      let worst = -1;
+      for (let i = 0; i < s.enemies.length; i++) {
+        const t = s.enemies[i]!;
+        if (t.alive && t.type === 'turret' && (worst < 0 || t.hp < s.enemies[worst]!.hp)) worst = i;
+      }
+      if (worst >= 0) {
+        const t = s.enemies[worst]!;
+        t.alive = false;
+        t.hp = 0;
+        s.enemiesAlive--;
+        emit(game.events, 'kill', t.x, t.y, 0, 0, worst, -1, 0);
+      }
+    }
+    if (wallTurretsAlive(game) === 0) {
+      b.overload = true;
+      emit(game.events, 'coreShieldDown', e.x, e.y, 0, 0, b.index);
+    }
+  }
+  if (b.phase === 2 && b.console && !b.consoleUsed) {
+    const r2 = CORE_WEAK.consoleRadius * CORE_WEAK.consoleRadius;
+    let on = false;
+    for (const p of s.players)
+      if (!p.down && sq(p.x - b.consoleX) + sq(p.y - b.consoleY) <= r2) on = true;
+    b.consoleT = on ? b.consoleT + 1 : 0;
+    if (b.consoleT >= secToTicks(CORE_WEAK.consoleStand)) {
+      // Шлюз закривається; бос втрачає частку здоров'я фази й відкривається на вікно.
+      b.consoleUsed = true;
+      b.console = false;
+      const a = game.config.map.airlocks[b.airlock];
+      b.airlockState = 0;
+      b.airlockT = 0;
+      if (a) emit(game.events, 'airlockClose', a.x, a.y, 0, 0, b.airlock);
+      e.hp = Math.max(1, e.hp - e.maxHp * CORE_WEAK.consoleHpShare);
+      openWeak(game, e, CORE_WEAK.consoleWindow, CORE_WEAK.consoleMul, false);
+    }
+  }
+}
+
+function wallTurretsAlive(game: Game): number {
+  let n = 0;
+  for (const t of game.state.enemies) if (t.alive && t.type === 'turret') n++;
+  return n;
+}
+
+/**
+ * Множник шкоди по Ядру (R148–R154): турелі-щит, перевантаження, вікно пульта, спина.
+ * kx, ky — напрям польоту кулі (від стрільця до боса). Межі — CORE_WEAK.
+ */
+export function coreDamageMul(game: Game, e: Enemy, kx: number, ky: number): number {
+  const b = game.state.boss;
+  let mul = 1;
+  if (b.phase === 1) {
+    const alive = b.overload ? 0 : wallTurretsAlive(game);
+    mul = alive === 0 ? CORE_WEAK.overloadMul : 1 - CORE_WEAK.shieldPerTurret * alive;
+  }
+  if (b.weakT > 0) {
+    if (!b.weakBack) mul = Math.max(mul, b.weakMul);
+    else if (kx * (b.wx - e.x) + ky * (b.wy - e.y) > 0) mul = Math.max(mul, b.weakMul);
+  }
+  return Math.min(CORE_WEAK.maxDamageMul, Math.max(CORE_WEAK.minDamageMul, mul));
 }

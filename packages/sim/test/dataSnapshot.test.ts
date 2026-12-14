@@ -63,6 +63,7 @@ function snapshot() {
     autoaim: src('classes.ts', cfg.AUTOAIM),
     difficulty: src('difficulty.ts', cfg.PRESETS),
     capsules: src('capsules.ts', cfg.CAPSULES),
+    coreWeak: src('coreWeak.ts', cfg.CORE_WEAK),
     threat: src('threat.ts', {
       base: cfg.THREAT_BASE,
       levels: cfg.THREAT_LEVELS,

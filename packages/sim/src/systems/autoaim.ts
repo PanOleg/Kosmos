@@ -1,5 +1,6 @@
 import { AIR_COVER_HEIGHT, ENEMIES, KAMIKAZE, SCOUT, SNIPER, SPIDER } from '../config/enemies';
 import { isHigh, outOfReach } from '../entities/enemy';
+import { CORE_WEAK } from '../config/coreWeak';
 import { SPIDER_FLIGHT } from '../ai/spider';
 import { SNIPER_AIM } from '../ai/sniper';
 import { hasLineOfSight } from '../collision/world';
@@ -19,7 +20,7 @@ export function threatOf(e: Enemy): number {
   if (e.type === 'scout' && e.ai === SCOUT_WINDUP) t += SCOUT.windupThreat;
   if (e.type === 'sniper' && e.ai === SNIPER_AIM) t += SNIPER.aimThreat;
   if (e.type === 'spider' && e.ai === SPIDER_FLIGHT) t += SPIDER.flightThreat;
-  if (e.exposed) t += 10;
+  if (e.exposed) t += e.type === 'core' ? CORE_WEAK.aimBonus : 10;
   return t;
 }
 

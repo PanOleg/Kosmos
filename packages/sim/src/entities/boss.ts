@@ -28,6 +28,22 @@ export interface BossState {
   /** Точка удару (кран) або ціль лазера. */
   tx: number;
   ty: number;
+  /** Слабкі місця (P-13). Фаза 1: усі турелі знищено — перевантаження до кінця фази. */
+  overload: boolean;
+  /** Тики до наступного перегорання турелі. */
+  burnT: number;
+  /** Фаза 2: пульт шлюзу активний; де він; скільки тиків на ньому стоять; чи вже ним скористались. */
+  console: boolean;
+  consoleX: number;
+  consoleY: number;
+  consoleT: number;
+  consoleUsed: boolean;
+  /** Вікно вразливості: тики, множник; back — лише задня половина відносно (wx, wy). */
+  weakT: number;
+  weakMul: number;
+  weakBack: boolean;
+  wx: number;
+  wy: number;
 }
 
 export function createBossState(): BossState {
@@ -49,5 +65,17 @@ export function createBossState(): BossState {
     attackT: 0,
     tx: 0,
     ty: 0,
+    overload: false,
+    burnT: 0,
+    console: false,
+    consoleX: 0,
+    consoleY: 0,
+    consoleT: 0,
+    consoleUsed: false,
+    weakT: 0,
+    weakMul: 1,
+    weakBack: false,
+    wx: 0,
+    wy: 0,
   };
 }
