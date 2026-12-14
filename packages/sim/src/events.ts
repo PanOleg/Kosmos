@@ -57,7 +57,9 @@ export type GameEventType =
   | 'capsuleLand'
   | 'coreConsole'
   | 'coreShieldDown'
-  | 'coreExposed';
+  | 'coreExposed'
+  | 'mapEventWarn'
+  | 'mapEvent';
 
 export interface GameEvent {
   type: GameEventType;

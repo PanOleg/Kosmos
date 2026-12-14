@@ -64,6 +64,7 @@ function snapshot() {
     difficulty: src('difficulty.ts', cfg.PRESETS),
     capsules: src('capsules.ts', cfg.CAPSULES),
     coreWeak: src('coreWeak.ts', cfg.CORE_WEAK),
+    mapEvents: src('mapEvents.ts', cfg.MAP_EVENTS),
     threat: src('threat.ts', {
       base: cfg.THREAT_BASE,
       levels: cfg.THREAT_LEVELS,

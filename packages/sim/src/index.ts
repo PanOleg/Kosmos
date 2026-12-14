@@ -28,6 +28,7 @@ import { updatePlayers } from './systems/movement';
 import { buildNav, NAV_INFLATE, NAV_INFLATE_WIDE, updateNav } from './systems/navigation';
 import { updatePickups } from './systems/pickups';
 import { createCapsuleState, updateCapsules } from './systems/capsules';
+import { createMapEventState, updateMapEvent } from './systems/mapEvents';
 import { createWaveState, startWave, updateWaves } from './systems/waves';
 
 export interface PlayerSlotSetup {
@@ -63,6 +64,7 @@ export function createGame(
     boss: createBossState(),
     tally: createTally(),
     capsule: createCapsuleState(seed),
+    mapEvent: createMapEventState(seed),
   };
   // Вирівнювання доходу між складностями (R131, пункт 1.1-08): переданий конфіг не чіпаємо.
   const fighters = fighterCount(state.players);
@@ -108,6 +110,7 @@ export function step(game: Game, inputs: readonly PlayerInput[]): GameState {
   updateRevive(game);
   updateAbilities(game);
   updateWaves(game);
+  updateMapEvent(game);
   updateCapsules(game);
   updateEnemies(game);
   updateRockets(game);
@@ -163,6 +166,8 @@ export {
   gridDistance,
 } from './ai/core';
 export type { BossState } from './entities/boss';
+export type { MapEventState } from './systems/mapEvents';
+export { slowAtGame, healRateAt } from './systems/mapEvents';
 export { abilityReadiness, ABILITY_CLASS_INDEX } from './systems/abilities';
 export { shopOpen, upgradePrice, wholeParts } from './systems/upgrades';
 export { reviveCost, downedAllyNear } from './systems/revive';

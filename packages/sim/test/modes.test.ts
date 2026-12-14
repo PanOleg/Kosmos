@@ -55,6 +55,8 @@ describe('match modifiers', () => {
       pauseMul: 0.5,
       shop: false,
       scatter: false,
+      weather: true,
+      events: true,
     });
     expect(buildConfig({ ...DEFAULT_SETTINGS, modifiers: ['ambush'] }).rules.scatter).toBe(true);
     expect(c.mods.enemySpeed).toBeCloseTo(1.2);

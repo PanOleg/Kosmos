@@ -1,6 +1,6 @@
-import { slowAt } from '../config/map';
+import { healRateAt, slowAtGame } from './mapEvents';
 import { resolveCircle } from '../collision/world';
-import { DT, secToTicks, sq } from '../math';
+import { DT, secToTicks } from '../math';
 import type { PlayerInput } from '../protocol';
 import type { Game } from '../state';
 import { emit } from '../events';
@@ -32,10 +32,11 @@ export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void 
     }
 
     // Відьмині кола лісу: живий гравець усередині повільно відновлює здоров'я.
-    const heal = game.config.map.healZones;
-    if (heal && p.hp < p.maxHp)
-      for (const z of heal)
-        if (sq(p.x - z.x) + sq(p.y - z.y) < z.r * z.r) p.hp = Math.min(p.maxHp, p.hp + z.rate * DT);
+    // І блукаюче коло — подія карти (3-04).
+    if (p.hp < p.maxHp) {
+      const rate = healRateAt(game, p.x, p.y);
+      if (rate > 0) p.hp = Math.min(p.maxHp, p.hp + rate * DT);
+    }
 
     let mx = inp.move.x;
     let my = inp.move.y;
@@ -85,7 +86,7 @@ export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void 
       }
     } else {
       // Зибучі піски й замети сповільнюють крок; ривок їх перетинає.
-      const slow = slowAt(game.config.map, p.x, p.y);
+      const slow = slowAtGame(game, p.x, p.y);
       const tx = mx * cfg.speed * slow;
       const ty = my * cfg.speed * slow;
       let dvx = tx - p.vx;

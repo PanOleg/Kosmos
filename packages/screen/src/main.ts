@@ -90,6 +90,7 @@ import {
   stationCalm,
   stationStageOpen,
 } from './meta/stages';
+import { MapEventRenderer } from './render/mapEvents';
 import { FindRenderer } from './render/finds';
 import { ErrorGate } from './frameGuard';
 import { keepScreenAwake } from './wake';
@@ -643,6 +644,7 @@ interface Match {
   /** Знахідки й схованки (2-12): план від сіду матчу й їхній показ. */
   finds: FindRun;
   findR: FindRenderer;
+  eventR: MapEventRenderer;
   fx: FxDirector;
   abilityR: AbilityRenderer;
   rocketR: RocketRenderer;
@@ -762,6 +764,7 @@ function launch(
       progress.album[game.config.map.id] ?? { finds: 0, caches: 0 },
     ),
     findR: new FindRenderer(scene, game.config.map.id),
+    eventR: new MapEventRenderer(scene),
     fx,
     rocketR: new RocketRenderer(scene, game.state.rockets.length),
     hiddenR: new HiddenEnemyMarkers(scene, game.state.enemies.length, game.config.map.obstacles),
@@ -786,6 +789,7 @@ function launch(
     (window as unknown as { game: Game }).game = game;
     (window as unknown as { hiddenR: HiddenEnemyMarkers }).hiddenR = match.hiddenR;
     (window as unknown as { finds: FindRun }).finds = match.finds;
+    (window as unknown as { eventR: MapEventRenderer }).eventR = match.eventR;
     // window.spawn('kamikaze', 3) — будь-який ворог біля випадкового люка/шлюзу.
     (window as unknown as { spawn: (t: EnemyType, n?: number) => void }).spawn = (t, n = 1) => {
       const pts = ['wasp', 'kamikaze', 'sniper', 'swarm'].includes(t)
@@ -855,6 +859,7 @@ function endMatch(): void {
   match.bulletR.dispose();
   match.pickupR.dispose();
   match.findR.dispose();
+  match.eventR.dispose();
   match.rocketR.dispose();
   match.propR.dispose();
   match.bossR.dispose();
@@ -1364,6 +1369,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
   m.fx.update(g, dt);
   m.abilityR.update(g, dt, time);
   m.rocketR.update(g.state.rockets, time);
+  m.eventR.update(g.state.mapEvent, g.config.map.airlocks, time);
   m.hiddenR.update(g.state.enemies, alpha, cam.camera, time);
   m.propR.update(g.state.props, dt);
   m.bossR.update(g.state.boss, g.state.enemies, ps, dt, time);

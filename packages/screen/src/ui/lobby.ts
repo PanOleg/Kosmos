@@ -66,7 +66,7 @@ const css = `
 .lobby .settings .row.wrap { flex-wrap: wrap; row-gap: calc(6 * var(--u)); }
 .lobby .settings .row.wrap .grp { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)) calc(8 * var(--u)); flex: 1; min-width: 0; }
 .lobby .settings .lbl { width: calc(110 * var(--u)); opacity: .7; }
-.lobby .settings button[data-mod], .lobby .settings button[data-endless] { padding: calc(5 * var(--u)) calc(6 * var(--u)); font-size: calc(12 * var(--u)); white-space: nowrap; }
+.lobby .settings button[data-mod], .lobby .settings button[data-endless], .lobby .settings button[data-rule] { padding: calc(5 * var(--u)) calc(6 * var(--u)); font-size: calc(12 * var(--u)); white-space: nowrap; }
 .lobby .settings button { font: inherit; color: inherit; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
   border-radius: calc(8 * var(--u)); padding: calc(5 * var(--u)) calc(12 * var(--u)); cursor: pointer; }
 .lobby .settings button.copper { box-shadow: inset 0 0 0 2px #c87533; }
@@ -129,6 +129,9 @@ export function loadSettings(): SessionSettings {
           ? v.modifiers.filter((m) => MODIFIERS.includes(m))
           : [],
         endless: v.endless === true,
+        // Перемикачі карти (3-04): вимкнено лише явним false — старі записи без них «так».
+        weather: v.weather !== false,
+        events: v.events !== false,
         threat: typeof v.threat === 'number' && v.threat > 0 ? Math.floor(v.threat) : 0,
       };
     }
@@ -501,6 +504,10 @@ export class LobbyView {
     } else if (b.dataset.endless) {
       this.settings.endless = !this.settings.endless;
       this.commit();
+    } else if (b.dataset.rule === 'weather' || b.dataset.rule === 'events') {
+      const k = b.dataset.rule;
+      this.settings[k] = this.settings[k] === false;
+      this.commit();
     } else if (b.dataset.waves) this.stepWaves(Number(b.dataset.waves));
     else if (b.dataset.adv) {
       this.settingsEl.classList.toggle('open');
@@ -555,6 +562,8 @@ export class LobbyView {
         (m) =>
           `<button data-mod="${m}" class="${active.has(m) ? 'on' : ''}" title="${t.modDesc[m]}">${t.modName2[m]}</button>`,
       ).join('') +
+      `<button data-rule="weather" class="${s.weather !== false ? 'on' : ''}" title="${t.weatherDesc}">${t.weatherRule}</button>` +
+      `<button data-rule="events" class="${s.events !== false ? 'on' : ''}" title="${t.eventsDesc}">${t.eventsRule}</button>` +
       `<button data-endless="1" class="${s.endless ? 'on' : ''}" title="${t.endlessDesc}" style="margin-left:auto">∞ ${t.endless}</button>`;
     const audio = (['music', 'sfx', 'voice'] as const)
       .map(

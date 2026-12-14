@@ -31,9 +31,14 @@ const SEEDS = Number(process.env.MEASURE_SEEDS) || 5;
 const MAP = (process.env.MEASURE_MAP || 'station') as MapId;
 const THREAT = Number(process.env.MEASURE_THREAT) || 0;
 const MODS = (process.env.MEASURE_MODS || '').split(',').filter(Boolean) as ModifierId[];
+/** MEASURE_EVENTS=0 — без подій карт (3-04), для порівняння «до» і «після». */
+const EVENTS = process.env.MEASURE_EVENTS !== '0';
 const OUT =
   process.env.MEASURE_OUT || resolve(__dirname, '../../../docs/документи/дані/замір-ботів.md');
-const PRESETS: PresetId[] = ['easy', 'normal', 'hard'];
+/** MEASURE_PRESETS=hard — лише вибрані пресети. */
+const PRESETS: PresetId[] = process.env.MEASURE_PRESETS
+  ? (process.env.MEASURE_PRESETS.split(',') as PresetId[])
+  : ['easy', 'normal', 'hard'];
 const TEAMS: ClassId[][] = [
   ['assault'],
   ['assault', 'medic'],
@@ -73,6 +78,7 @@ function play(preset: PresetId, team: ClassId[], seed: number): Run {
     map: MAP,
     modifiers: MODS,
     threat: THREAT,
+    events: EVENTS,
   });
   const g = createGame(
     config,

@@ -1,6 +1,6 @@
 import { fighterCount, isArmored } from '../config/classes';
 import { ENEMY_HP_MUL } from '../config/waves';
-import { slowAt } from '../config/map';
+import { slowAtGame } from './mapEvents';
 import { clearHash, insertHash } from '../collision/spatial';
 import { raycast, resolveCircle } from '../collision/world';
 import { AIR_TYPES, CROWD, ENEMIES, type EnemyType } from '../config/enemies';
@@ -394,7 +394,7 @@ export function updateEnemies(game: Game): void {
     if (e.type === 'core') continue;
 
     // Наземні в'язнуть у пісках і заметах так само, як гравці; дрони — ні.
-    const slow = e.air ? 1 : slowAt(game.config.map, e.x, e.y);
+    const slow = e.air ? 1 : slowAtGame(game, e.x, e.y);
     let wx = steer.x * e.speed * slow;
     let wy = steer.y * e.speed * slow;
     // Панцир повертає корпус сам, повільно; решта дивиться, куди йде.

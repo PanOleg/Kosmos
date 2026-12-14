@@ -6,7 +6,9 @@ import { SPIDER_FLIGHT, SPIDER_WINDUP } from './spider';
 import { SNIPER_AIM } from './sniper';
 import { BUY_LIFE, BUY_MEDKIT } from '../protocol';
 import { UPGRADES } from '../config/upgrades';
-import { slowAt, type SlowZone } from '../config/map';
+import type { SlowZone } from '../config/map';
+import { MAP_EVENTS, MAP_EVENT_KIND } from '../config/mapEvents';
+import { slowAtGame } from '../systems/mapEvents';
 import { SCOUT_WINDUP } from './scout';
 import { KAMI_DIVE, KAMI_WINDUP } from './kamikaze';
 import { TEAM_ENEMY } from '../entities/projectile';
@@ -80,6 +82,39 @@ const SLOW_LOOK = 4;
 const steer = { x: 0, y: 0 };
 
 /**
+ * Зони сповільнення для обходу: статичні карти й подія, що діє (3-04). Вихор — коло; смугу
+ * обвалу 9×4 м боти бачать трьома колами вздовж неї. Масиви заготовлено: без алокацій.
+ */
+const dynZones: SlowZone[] = [];
+const eventZones: SlowZone[] = [0, 1, 2].map(() => ({ x: 0, y: 0, r: 0, mul: 1 }));
+function slowZonesOf(game: Game): SlowZone[] | undefined {
+  const base = game.config.map.slowZones;
+  const ev = game.state.mapEvent;
+  const whirl = ev.kind === MAP_EVENT_KIND.whirl;
+  if (ev.phase !== 2 || (!whirl && ev.kind !== MAP_EVENT_KIND.avalanche)) return base;
+  dynZones.length = 0;
+  if (base) for (const z of base) dynZones.push(z);
+  if (whirl) {
+    const z = eventZones[0]!;
+    z.x = ev.x;
+    z.y = ev.y;
+    z.r = MAP_EVENTS.desert.radius;
+    z.mul = MAP_EVENTS.desert.mul;
+    dynZones.push(z);
+  } else
+    for (let k = 0; k < 3; k++) {
+      const z = eventZones[k]!;
+      // Уздовж смуги — перпендикуляр до (a, dir).
+      z.x = ev.x - ev.dir * (k - 1) * 3;
+      z.y = ev.y + ev.a * (k - 1) * 3;
+      z.r = 2.3;
+      z.mul = MAP_EVENTS.ice.mul;
+      dynZones.push(z);
+    }
+  return dynZones;
+}
+
+/**
  * Обхід зон сповільнення: напрямок (ux, uy) одиничний, результат — у steer. Зовні, якщо шлях
  * перетинає зону ближче ніж SLOW_LOOK, — іде по дотичній з ближчого боку; на краю — не дає
  * зайти; усередині — веде назовні найкоротшим шляхом. Повертає true, якщо бот у самій зоні.
@@ -141,7 +176,6 @@ export function botInput(
   rally: { x: number; y: number } | null = null,
 ): void {
   const s = game.state;
-  const map = game.config.map;
   const p = s.players[slot];
   out.ability = false;
   out.dash = false;
@@ -328,7 +362,7 @@ export function botInput(
   for (const k of s.pickups) {
     if (!k.alive) continue;
     // У бою по деталі в зибучі піски не ходимо; коли спокійно — можна.
-    if (near > 0 && slowAt(map, k.x, k.y) < 1) continue;
+    if (near > 0 && slowAtGame(game, k.x, k.y) < 1) continue;
     const d = sq(k.x - p.x) + sq(k.y - p.y);
     if (d < pd) {
       pd = d;
@@ -484,9 +518,10 @@ export function botInput(
   // Зибучі піски й замети обходимо по краю. Не тоді, коли рятуємося від удару (вийти із зони
   // ракети важливіше), ідемо піднімати впалого чи спокійно збираємо деталь, що лежить у пісках.
   let stuck = false;
-  const calmLoot = near === 0 && pd < 1e9 && slowAt(map, px, py) < 1;
-  if (map.slowZones && !dodging && !danger && rescue < 0 && !calmLoot) {
-    stuck = avoidSlow(map.slowZones, p.x, p.y, out.move.x, out.move.y);
+  const calmLoot = near === 0 && pd < 1e9 && slowAtGame(game, px, py) < 1;
+  const zones = slowZonesOf(game);
+  if (zones && !dodging && !danger && rescue < 0 && !calmLoot) {
+    stuck = avoidSlow(zones, p.x, p.y, out.move.x, out.move.y);
     out.move.x = steer.x;
     out.move.y = steer.y;
   }

@@ -7,6 +7,7 @@ import type { Rocket } from './entities/rocket';
 import type { Prop } from './entities/prop';
 import type { BossState } from './entities/boss';
 import type { CapsuleState } from './systems/capsules';
+import type { MapEventState } from './systems/mapEvents';
 import type { Perches } from './collision/perches';
 import type { Enemy } from './entities/enemy';
 import type { Player } from './entities/player';
@@ -41,6 +42,8 @@ export interface GameState {
   tally: EnemyTally;
   /** Капсули в центрі (пункт 2-04). */
   capsule: CapsuleState;
+  /** Подія карти й її змінна зона (пункт 3-04). */
+  mapEvent: MapEventState;
 }
 
 export interface TallyEntry {

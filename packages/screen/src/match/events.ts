@@ -99,6 +99,9 @@ export function dispatchMatchEvents(m: MatchEventTarget, d: MatchEventDeps): voi
     } else if (e.type === 'airlockWarn') {
       m.hud.announce(t.airlockAlert, '', 1.5);
       voice.say(desert ? 'airlockDesert' : 'airlock', 3);
+    } else if (e.type === 'mapEventWarn') {
+      m.hud.announce(t.mapEventName[e.a] ?? '', t.mapEventSub[e.a] ?? '', 2.5);
+      sfx.airlockWarn(0);
     } else if (e.type === 'stormWarn') {
       m.hud.announce(t.stormWarn, t.stormWarnSub, 2.5);
       sfx.airlockWarn(0);

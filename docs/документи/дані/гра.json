@@ -308,6 +308,85 @@
     "aimBonus": 30,
     "maxWorstCaseSlowdown": 1.16
   },
+  "mapEvents": {
+    "_source": "packages/sim/src/config/mapEvents.ts",
+    "station": {
+      "kind": "jam",
+      "waves": [
+        4,
+        6,
+        8
+      ],
+      "from": 0,
+      "to": [
+        3,
+        1
+      ],
+      "warn": 3
+    },
+    "desert": {
+      "kind": "whirl",
+      "fromWave": 3,
+      "radius": 2.5,
+      "mul": 0.5,
+      "orbit": 17,
+      "speed": 2,
+      "duration": 20,
+      "warn": 3,
+      "startMin": 4,
+      "startMax": 14
+    },
+    "ice": {
+      "kind": "avalanche",
+      "fromWave": 3,
+      "ridges": [
+        {
+          "x": 0,
+          "y": 15
+        },
+        {
+          "x": 12.5,
+          "y": -16
+        },
+        {
+          "x": -14,
+          "y": -17
+        }
+      ],
+      "offset": 2.6,
+      "halfWidth": 4.5,
+      "halfDepth": 2,
+      "mul": 0.6,
+      "warn": 3,
+      "startMin": 4,
+      "startMax": 14
+    },
+    "forest": {
+      "kind": "ring",
+      "fromWave": 2,
+      "points": [
+        {
+          "x": -9.5,
+          "y": 10
+        },
+        {
+          "x": 10.5,
+          "y": 9
+        },
+        {
+          "x": -20.5,
+          "y": -8
+        },
+        {
+          "x": 9,
+          "y": -15
+        }
+      ],
+      "r": 2.2,
+      "rate": 4,
+      "warn": 3
+    }
+  },
   "threat": {
     "_source": "packages/sim/src/config/threat.ts",
     "base": {
@@ -464,7 +543,9 @@
       "playerDamageMul": 1,
       "pauseMul": 1,
       "shop": true,
-      "scatter": false
+      "scatter": false,
+      "weather": true,
+      "events": true
     }
   },
   "upgrades": {

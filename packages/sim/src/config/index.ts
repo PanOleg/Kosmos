@@ -17,6 +17,10 @@ export interface MatchRules {
   shop: boolean;
   /** Групи ворогів діляться між кількома точками появи (як у пустелі) — на будь-якій карті. */
   scatter: boolean;
+  /** «Погода карти» (R213, D-014): буря й хуртовина. Типово так — як було. */
+  weather: boolean;
+  /** «Події карти» (R213, R218): збій шлюзів, вихор, обвал, блукаюче коло. Типово так. */
+  events: boolean;
 }
 export const DEFAULT_RULES: MatchRules = {
   partsMul: 1,
@@ -24,6 +28,8 @@ export const DEFAULT_RULES: MatchRules = {
   pauseMul: 1,
   shop: true,
   scatter: false,
+  weather: true,
+  events: true,
 };
 
 /**
@@ -76,6 +82,9 @@ export interface SessionSettings {
   endless?: boolean;
   /** Рівень загрози (P-02); 0 чи немає — пресет і повзунки, як раніше. */
   threat?: number;
+  /** Перемикачі лобі (3-04): false — вимкнено; немає — увімкнено, як раніше. */
+  weather?: boolean;
+  events?: boolean;
 }
 
 /** Повзунки розширених налаштувань; шкода ворогів іде за пресетом. */
@@ -121,6 +130,8 @@ export function buildConfig(s: SessionSettings): GameConfig {
   if (active.has('noShop')) rules.shop = false;
   if (active.has('rush')) rules.pauseMul = 0.5;
   if (active.has('ambush')) rules.scatter = true;
+  if (s.weather === false) rules.weather = false;
+  if (s.events === false) rules.events = false;
   let list = buildWaves(waves, !!s.endless);
   if (active.has('drones')) list = dronesOnly(list);
   return {
@@ -146,3 +157,4 @@ export * from './revive';
 export * from './threat';
 export * from './capsules';
 export * from './coreWeak';
+export * from './mapEvents';

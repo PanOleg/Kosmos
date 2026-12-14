@@ -1,4 +1,5 @@
 import { fighterCount } from '../config/classes';
+import { jamAirlock } from './mapEvents';
 import { groupCount, groupUnits } from '../economy';
 import { randInt } from '../rng';
 import { BOSS_HP_MUL, PICKUPS } from '../config/waves';
@@ -78,7 +79,7 @@ export function wavePreview(game: Game, index: number): { type: EnemyTypeArg; co
 /** 0 — спокійно, 1 — попередження, 2 — буря. Рахується з таймера хвилі: без власного стану. */
 function stormPhaseAt(game: Game, timer: number): 0 | 1 | 2 {
   const st = game.config.map.storm;
-  if (!st || timer <= 0) return 0;
+  if (!st || timer <= 0 || !game.config.rules.weather) return 0;
   const period = secToTicks(st.every);
   const t = timer % period;
   const start = period - secToTicks(st.duration);
@@ -211,7 +212,9 @@ function spawnGroup(
   }
   // Наземні — зі шлюзів, дрони — з вентиляційних люків у стелі (PROMPT, «Сетинг»).
   const points = air ? game.config.map.vents : game.config.map.airlocks;
-  const idx = airlock === 'any' ? w.airlockCursor++ % points.length : airlock % points.length;
+  const raw = airlock === 'any' ? w.airlockCursor++ % points.length : airlock % points.length;
+  // Збій шлюзів (3-04): групи заклинених воріт виходять з інших.
+  const idx = air ? raw : jamAirlock(game, raw);
   // Розосереджена поява (DECISIONS.md, п. 64): групу ділимо на частини, кожна виходить з іншої
   // точки — щоб хвилю не можна було перестріляти в одному проході.
   if ((game.config.map.scatterSpawns || game.config.rules.scatter) && count > 1) {
