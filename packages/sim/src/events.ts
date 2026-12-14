@@ -52,7 +52,9 @@ export type GameEventType =
   | 'bleedOut'
   | 'playerReturn'
   | 'stormWarn'
-  | 'storm';
+  | 'storm'
+  | 'capsuleWarn'
+  | 'capsuleLand';
 
 export interface GameEvent {
   type: GameEventType;

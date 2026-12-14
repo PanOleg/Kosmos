@@ -5,6 +5,7 @@ import { emit } from '../events';
 import { DT, secToTicks, dcos, dsin, sq } from '../math';
 import { randRange } from '../rng';
 import type { Game } from '../state';
+import { returnToCargo } from './capsules';
 
 export function dropParts(game: Game, x: number, y: number, count: number): void {
   const s = game.state;
@@ -26,6 +27,7 @@ export function dropParts(game: Game, x: number, y: number, count: number): void
     p.value = 1;
     p.life = secToTicks(PICKUPS.life);
     p.magnet = -1;
+    p.capsule = false;
     n--;
   }
 }
@@ -46,6 +48,7 @@ export function updatePickups(game: Game): void {
     p.py = p.y;
     if (--p.life <= 0) {
       p.alive = false;
+      if (p.capsule && s.wave.phase === 'active') returnToCargo(game, p.value);
       continue;
     }
     // Магніт тримає одного гравця, доки той поруч: без перетягування між двома.

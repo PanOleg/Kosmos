@@ -1,5 +1,6 @@
 import { isArmored } from '../config/classes';
 import { ENEMIES, FOREMAN } from '../config/enemies';
+import { addCargo, capsuleShare } from './capsules';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import { emit } from '../events';
@@ -110,7 +111,10 @@ export function killEnemy(game: Game, e: Enemy, index: number, bySlot: number): 
     w.summonedParts += parts;
   }
   emit(game.events, 'kill', e.x, e.y, e.vx, e.vy, index, bySlot, parts);
-  if (parts > 0) dropParts(game, e.x, e.y, parts);
+  // Капсули (P-14): частка деталей іде у вантаж хвилі й прилетить у центр.
+  const share = parts > 0 ? capsuleShare(game) : 0;
+  if (share > 0) addCargo(game, parts * share);
+  if (parts * (1 - share) > 0) dropParts(game, e.x, e.y, parts * (1 - share));
   // Смерть Прораба позбавляє хвилю підкріплення: решта груп не з'явиться (п. 36).
   if (e.type === 'core') {
     const w = game.state.wave;

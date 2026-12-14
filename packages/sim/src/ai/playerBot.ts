@@ -344,6 +344,21 @@ export function botInput(
     ay += ((py - p.y) / d) * w;
   }
 
+  // Капсули в центрі (P-14): деталі з капсули, капсула в польоті чи ремонтна — ідемо до точки.
+  // Поранений іде лише по ремонтну. Приземлення не шкодить, тож під тінь можна (R160).
+  const cap = s.capsule;
+  let capParts = false;
+  if (cap.kind === 0) for (const k of s.pickups) if (k.alive && k.capsule) capParts = true;
+  const capWant = cap.repair > 0 || (!hurt && (capParts || (cap.warn > 0 && cap.kind === 0)));
+  if (capWant) {
+    const d = dhypot(cap.x - p.x, cap.y - p.y) || 1;
+    if (d > 1) {
+      const w = cap.repair > 0 && hurt ? 2.2 : near === 0 ? 1.6 : 0.7;
+      ax += ((cap.x - p.x) / d) * w;
+      ay += ((cap.y - p.y) / d) * w;
+    }
+  }
+
   // Команда: не відбиватися далі ніж на 7 м від гурту; поранений тулиться до Медика.
   let cx = 0;
   let cy = 0;

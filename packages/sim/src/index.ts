@@ -27,6 +27,7 @@ import { updateEnemies } from './systems/enemies';
 import { updatePlayers } from './systems/movement';
 import { buildNav, NAV_INFLATE, NAV_INFLATE_WIDE, updateNav } from './systems/navigation';
 import { updatePickups } from './systems/pickups';
+import { createCapsuleState, updateCapsules } from './systems/capsules';
 import { createWaveState, startWave, updateWaves } from './systems/waves';
 
 export interface PlayerSlotSetup {
@@ -61,6 +62,7 @@ export function createGame(
     partsCarry: 0,
     boss: createBossState(),
     tally: createTally(),
+    capsule: createCapsuleState(seed),
   };
   // Вирівнювання доходу між складностями (R131, пункт 1.1-08): переданий конфіг не чіпаємо.
   const fighters = fighterCount(state.players);
@@ -106,6 +108,7 @@ export function step(game: Game, inputs: readonly PlayerInput[]): GameState {
   updateRevive(game);
   updateAbilities(game);
   updateWaves(game);
+  updateCapsules(game);
   updateEnemies(game);
   updateRockets(game);
   updateAutoaim(game);

@@ -1339,6 +1339,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
   m.enemyR.update(g.state.enemies, ps, alpha, dt, time);
   m.bulletR.update(g.state.projectiles, alpha, m.classes);
   m.pickupR.update(g.state.pickups, alpha, time);
+  m.pickupR.updateCapsule(g.state.capsule, time);
   m.fx.update(g, dt);
   m.abilityR.update(g, dt, time);
   m.rocketR.update(g.state.rockets, time);

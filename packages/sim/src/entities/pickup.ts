@@ -10,6 +10,8 @@ export interface Pickup {
   life: number;
   /** Слот гравця, до якого магнітиться, -1 — ні до кого. */
   magnet: number;
+  /** Випала з капсули: непідібрана повертається у вантаж (P-14). */
+  capsule: boolean;
 }
 
 export function createPickupPool(capacity: number): Pickup[] {
@@ -26,6 +28,7 @@ export function createPickupPool(capacity: number): Pickup[] {
       value: 1,
       life: 0,
       magnet: -1,
+      capsule: false,
     });
   return pool;
 }

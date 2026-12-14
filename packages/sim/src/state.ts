@@ -6,6 +6,7 @@ import type { StaticWorld } from './collision/world';
 import type { Rocket } from './entities/rocket';
 import type { Prop } from './entities/prop';
 import type { BossState } from './entities/boss';
+import type { CapsuleState } from './systems/capsules';
 import type { Perches } from './collision/perches';
 import type { Enemy } from './entities/enemy';
 import type { Player } from './entities/player';
@@ -38,6 +39,8 @@ export interface GameState {
   boss: BossState;
   /** Облік ворогів за типом для бестіарію й контрактів (пункт 2-08, R198). */
   tally: EnemyTally;
+  /** Капсули в центрі (пункт 2-04). */
+  capsule: CapsuleState;
 }
 
 export interface TallyEntry {

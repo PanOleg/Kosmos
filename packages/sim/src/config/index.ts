@@ -144,3 +144,4 @@ export * from './waves';
 export * from './upgrades';
 export * from './revive';
 export * from './threat';
+export * from './capsules';

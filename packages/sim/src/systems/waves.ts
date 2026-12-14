@@ -12,6 +12,7 @@ import { secToTicks, dcos, dsin, dhypot } from '../math';
 import type { Game } from '../state';
 import { spawnEnemy } from './enemies';
 import { initCore } from '../ai/core';
+import { capsulesWaveEnd } from './capsules';
 
 export type WavePhase = 'pause' | 'active' | 'vacuum' | 'done';
 
@@ -165,6 +166,7 @@ export function updateWaves(game: Game): void {
     emit(game.events, 'waveCleared', 0, 0, 0, 0, w.index, w.index + 1 >= waves.length ? 1 : 0);
     w.phase = 'vacuum';
     w.timer = secToTicks(PICKUPS.vacuum);
+    capsulesWaveEnd(game);
     clearProps(game);
   }
 }
