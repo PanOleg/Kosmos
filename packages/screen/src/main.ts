@@ -76,6 +76,10 @@ import { LobbyView } from './ui/lobby';
 import { t } from './ui/i18n';
 import { CLASS_IDS, LobbyHost, PAUSE_BY_SCREEN, type Slot } from './net/lobby';
 import { AutoQuality, estimateRefresh, qualitySettings } from './quality';
+import { BotSource, PhoneSource, type SourceContext } from './input/sources';
+import { setShadows } from './render/shadows';
+import { MAP_VOICE, dispatchMatchEvents, type MatchEventDeps } from './match/events';
+import { stepMirrorTicks } from './match/mirrorStep';
 import { ErrorGate } from './frameGuard';
 import { keepScreenAwake } from './wake';
 import { AudioHint, needsAudioHint } from './ui/audioHint';
@@ -233,14 +237,6 @@ if (DEBUG) {
     return url;
   };
 }
-
-/** Репліки за картою; чого ще не записано — замінює запасна (audio/voice.ts). */
-const MAP_VOICE: Record<string, { start: string; victory: string; foreman: string; core: string }> =
-  {
-    desert: { start: 'startDesert', victory: 'victoryDesert', foreman: 'scorpion', core: 'sphinx' },
-    ice: { start: 'startIce', victory: 'victoryIce', foreman: 'sabretooth', core: 'yeti' },
-    forest: { start: 'startForest', victory: 'victoryForest', foreman: 'wolf', core: 'bear' },
-  };
 
 // ---------- Лобі й мережа ----------
 
@@ -505,40 +501,14 @@ if (!WATCH) void openRoom();
 /** Останній заклик «Сюди!»: хто й до якого моменту (performance.now). */
 let rally: { slot: number; until: number } | null = null;
 
-class BotSource implements InputSource {
-  constructor(private readonly slot: number) {}
-  read(out: PlayerInput): void {
-    if (!match) return;
-    // «Сюди!» від живого гравця: боти 5 с ідуть до нього.
-    const caller =
-      rally && performance.now() < rally.until && rally.slot !== this.slot
-        ? match.game.state.players[rally.slot]
-        : null;
-    botInput(match.game, this.slot, out, caller && !caller.down ? caller : null);
-    // ?debug: window.forceAbility = true — боти тиснуть здібність, щойно вона готова (огляд ефектів).
-    if (DEBUG && (window as unknown as { forceAbility?: boolean }).forceAbility)
-      out.ability = match.game.state.tick % 2 === 0;
-  }
-}
-
-/** Телефон; якщо зв'язку немає довше за поріг — веде бот, повернення — знову телефон. */
-class PhoneSource implements InputSource {
-  private readonly bot: BotSource;
-  constructor(private readonly s: Slot) {
-    this.bot = new BotSource(s.index);
-  }
-  read(out: PlayerInput): void {
-    if (lobby.botControlled(this.s)) {
-      this.bot.read(out);
-      return;
-    }
-    out.move.x = this.s.input.move.x;
-    out.move.y = this.s.input.move.y;
-    out.ability = this.s.input.ability;
-    out.dash = this.s.input.dash;
-    out.buy = this.s.input.buy;
-  }
-}
+/** Що джерела вводу бачать з екрана (input/sources.ts). */
+const sourceCtx: SourceContext = {
+  game: () => match?.game ?? null,
+  rally: () => rally,
+  botControlled: (s) => lobby.botControlled(s),
+  now: () => performance.now(),
+  forceAbility: () => DEBUG && !!(window as unknown as { forceAbility?: boolean }).forceAbility,
+};
 
 interface Match {
   game: Game;
@@ -613,9 +583,9 @@ function startMatch(): void {
   const sources = order.map((s): InputSource => {
     if (s.kind === 'keyboard') return new KeyboardInput(keyboardLayout.get(s) ?? LAYOUT_WASD);
     if (s.kind === 'gamepad')
-      return new GamepadInput(gamepadOf.get(s) ?? 0, new BotSource(s.index));
-    if (s.kind === 'bot') return new BotSource(s.index);
-    return new PhoneSource(s);
+      return new GamepadInput(gamepadOf.get(s) ?? 0, new BotSource(s.index, sourceCtx));
+    if (s.kind === 'bot') return new BotSource(s.index, sourceCtx);
+    return new PhoneSource(s, sourceCtx);
   });
   const skins = order.map((s) => s.skin);
   mirrorHost.beginMatch(
@@ -786,13 +756,13 @@ if (DEBUG) Object.assign(window as unknown as Record<string, unknown>, { mirror,
 /** Знімок прийшов раніше, ніж сцена матчу встигла зібратися (чекала моделей). */
 let pendingSnap: string | null = null;
 
-function applySnapshot(json: string): void {
+function applySnapshot(data: string): void {
   if (!match || !mirror) {
-    pendingSnap = json;
+    pendingSnap = data;
     return;
   }
   pendingSnap = null;
-  restoreSnapshot(match.game, json);
+  restoreSnapshot(match.game, data);
   mirror.resumeAt(match.game.state.tick);
   diag.add('другий екран', `знімок застосовано, тик ${match.game.state.tick}`);
 }
@@ -1064,81 +1034,9 @@ if (params.has('quick')) {
 
 // ---------- Кадр ----------
 
+const eventDeps: MatchEventDeps = { lobby, sfx, voice };
 function handleMatchEvents(m: Match): void {
-  const g = m.game;
-  const ev = g.events;
-  for (let i = 0; i < ev.count; i++) {
-    const e = ev.list[i]!;
-    m.fx.handle(e);
-    m.abilityR.handle(e);
-    if (e.type === 'playerHit') lobby.hurt(e.a, e.value);
-    else if (e.type === 'purchase' || e.type === 'purchaseFail') {
-      lobby.bought(e.a, e.b, e.type === 'purchase');
-      if (e.type === 'purchase') {
-        m.hud.purchased(e.a);
-        sfx.purchase(true);
-      } else sfx.purchase(false);
-    }
-    if (e.type === 'kill' && e.b >= 0 && e.b < m.waveKills.length) m.waveKills[e.b]!++;
-    const def = g.config.waves[e.a];
-    const desert = g.config.map.id === 'desert';
-    if (e.type === 'wavePause' && def) {
-      // Бос карти має своє ім'я (у лісі — Вовк і Ведмідь).
-      const bossName = def.boss ? t.enemyNameByMap[g.config.map.id]?.[def.boss] : undefined;
-      m.hud.announce(bossName ? bossName.toUpperCase() : def.name, t.stationSignal, 2.5);
-      sfx.stationSignal();
-      voice.say(
-        def.boss === 'foreman'
-          ? (MAP_VOICE[g.config.map.id]?.foreman ?? 'foreman')
-          : def.boss === 'core'
-            ? (MAP_VOICE[g.config.map.id]?.core ?? 'core')
-            : `wave${e.a + 1}`,
-        def.boss ? 3 : 2,
-      );
-    } else if (e.type === 'revived' && e.b >= 0) {
-      m.hud.announce(t.revived(e.a + 1), '', 1.6);
-      voice.say('revived', 1);
-    } else if (e.type === 'waveCleared' && def && e.b === 0) {
-      // Найкращий у хвилі — лише для команди: одинаку це нічого не каже.
-      const best = m.waveKills.indexOf(Math.max(...m.waveKills));
-      const bp = g.state.players[best];
-      const sub =
-        g.state.players.length > 1 && bp && m.waveKills[best]! > 0
-          ? t.waveBest(best + 1, t.className[bp.classId] ?? '', m.waveKills[best]!)
-          : '';
-      m.hud.announce(t.waveCleared, sub, sub ? 3 : 2);
-      m.waveKills.fill(0);
-      voice.say('cleared', 1);
-    } else if (e.type === 'bossPhase') {
-      m.hud.announce(t.bossPhase(e.b), e.b === 1 ? t.lightsOut : '', 2.2);
-      voice.say(
-        e.b === 1
-          ? desert
-            ? 'sandstorm'
-            : 'lightsOut'
-          : g.config.map.id === 'station'
-            ? `phase${e.b}`
-            : `beastPhase${e.b}`,
-        3,
-      );
-    } else if (e.type === 'airlockWarn') {
-      m.hud.announce(t.airlockAlert, '', 1.5);
-      voice.say(desert ? 'airlockDesert' : 'airlock', 3);
-    } else if (e.type === 'stormWarn') {
-      m.hud.announce(t.stormWarn, t.stormWarnSub, 2.5);
-      sfx.airlockWarn(0);
-    } else if (e.type === 'storm') {
-      if (e.b === 1) {
-        // Фраза записана лише про піщану бурю — на «Кризі» хуртовину оголошує тільки напис.
-        m.hud.announce(desert ? t.stormOn : t.blizzardOn, '', 2);
-        if (desert) voice.say('sandstorm', 3);
-        else voice.say('blizzard', 3);
-        sfx.airlockOpen(0);
-      } else m.hud.announce(t.stormOff, '', 1.5);
-    } else if (e.type === 'playerDown' && g.state.players.length > 1) {
-      voice.say('down', 2);
-    }
-  }
+  dispatchMatchEvents(m, eventDeps);
 }
 
 let last = performance.now();
@@ -1159,28 +1057,7 @@ function applyQuality(level: number): void {
     renderer.setSize(window.innerWidth, window.innerHeight);
     post.setSize(window.innerWidth, window.innerHeight);
   }
-  if (want.shadows !== renderer.shadowMap.enabled) {
-    renderer.shadowMap.enabled = want.shadows;
-    if (!want.shadows) {
-      // Без проходу тіней кожен об'єкт малюється один раз, а не двічі.
-      scene.traverse((o) => {
-        const l = o as THREE.Light;
-        if (l.isLight && l.castShadow) {
-          l.castShadow = false;
-          shadowsOff.add(l);
-        }
-      });
-    } else {
-      for (const l of shadowsOff) l.castShadow = true;
-      shadowsOff.clear();
-      // Шейдери зібрані без тіней — перезбираємо (арену могли змінити, поки тіней не було).
-      scene.traverse((o) => {
-        const mat = (o as THREE.Mesh).material;
-        if (Array.isArray(mat)) mat.forEach((x) => (x.needsUpdate = true));
-        else if (mat) mat.needsUpdate = true;
-      });
-    }
-  }
+  setShadows(renderer, scene, want.shadows, shadowsOff);
   if (want.post && !post.enabled && !LOWFX) {
     // Після роздільності: буфери постобробки беруть розмір з рендерера.
     post = new PostFx(renderer, scene, cam.camera, true);
@@ -1365,21 +1242,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
  * наздоганяємо зайвим кроком за кадр, черга порожня — чекаємо (стоп-кадр, а не ривок уперед).
  */
 function stepMirror(m: Match, mc: MirrorClient, dt: number): void {
-  const g = m.game;
-  acc += m.fx.stop.consume(dt);
-  let steps = 0;
-  while (steps < 8 && m.fx.stop.left <= 0 && mc.available(g.state.tick) > 0) {
-    const late = mc.behind(g.state.tick);
-    if (acc < DT && !late) break;
-    if (!mc.next(g.state.tick, m.inputs)) break;
-    step(g, m.inputs);
-    mc.check(g.state.tick, () => hashState(g.state));
-    handleMatchEvents(m);
-    acc = Math.max(0, acc - DT);
-    steps++;
-  }
-  if (mc.available(g.state.tick) === 0) acc = Math.min(acc, DT);
-  if (acc > 6 * DT) acc = 0;
+  acc = stepMirrorTicks(m, mc, dt, acc, () => handleMatchEvents(m));
 }
 
 function debugLine(): string {

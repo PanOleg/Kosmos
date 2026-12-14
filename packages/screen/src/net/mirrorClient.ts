@@ -12,7 +12,7 @@ import {
   type PlayerInput,
   type ScreenMessage,
 } from '@horizon/sim/protocol';
-import type { ClassId, SessionSettings } from '@horizon/sim';
+import { fromBase64, unpackValue, type ClassId, type SessionSettings } from '@horizon/sim';
 import { PEER_PREFIX, PEER_SERVER } from './peerjsHost';
 import { HOST_ID } from './localHost';
 import { iceServers } from './ice';
@@ -174,10 +174,10 @@ export class MirrorClient {
         }
         this.snapParts[msg.i] = msg.data;
         if (this.snapParts.filter((x) => x !== undefined).length === msg.n) {
-          const json = this.snapParts.join('');
+          const data = this.snapParts.join('');
           this.snapParts = [];
           this.waitingSnap = true;
-          this.onSnapshot(json);
+          this.onSnapshot(data);
         }
         break;
       case 'mTicks': {
@@ -188,13 +188,15 @@ export class MirrorClient {
         for (const [tick, h] of msg.hash) this.hashes.set(tick, h);
         if (msg.from < 0 || !this.players) break;
         const per = this.players * MIRROR_INPUT_SIZE;
-        const rows = msg.inp.length / per;
+        const inp = decodeInputs(msg.inp);
+        if (!inp) break;
+        const rows = inp.length / per;
         for (let r = 0; r < rows; r++) {
           const tick = msg.from + r;
           const k = tick - this.base;
           if (k < 0) continue;
           // Проґавлене (дзеркало щойно прийшло посеред матчу) — дірки заповнить знімок.
-          this.queue[k] = msg.inp.slice(r * per, (r + 1) * per);
+          this.queue[k] = inp.slice(r * per, (r + 1) * per);
         }
         break;
       }
@@ -293,4 +295,15 @@ export class MirrorClient {
 
 export function blankInputs(n: number): PlayerInput[] {
   return Array.from({ length: n }, emptyInput);
+}
+
+/** Ввід порції mTicks (пункт 2-15): base64 → packValue-масив чисел; зіпсоване — null. */
+export function decodeInputs(data: unknown): number[] | null {
+  if (typeof data !== 'string') return null;
+  try {
+    const v = unpackValue(fromBase64(data));
+    return Array.isArray(v) && v.every((x) => typeof x === 'number') ? (v as number[]) : null;
+  } catch {
+    return null;
+  }
 }

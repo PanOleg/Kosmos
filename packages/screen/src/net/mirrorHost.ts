@@ -1,6 +1,8 @@
 import {
   hashState,
+  packValue,
   takeSnapshot,
+  toBase64,
   type ClassId,
   type Game,
   type PlayerInput,
@@ -147,9 +149,9 @@ export class MirrorHost {
     if (this.want.size) {
       // Спершу — те, що вже в буфері: у лінії все йде по порядку, дзеркало відкине старше.
       if (this.inp.length) this.send(this.lastPause, this.lastResume, this.lastDropped);
-      const json = takeSnapshot(game);
+      const data = takeSnapshot(game);
       const id = ++this.snapId;
-      const n = Math.ceil(json.length / SNAP_CHUNK);
+      const n = Math.ceil(data.length / SNAP_CHUNK);
       for (const l of this.want)
         for (let i = 0; i < n; i++)
           l.sendReliable({
@@ -157,9 +159,9 @@ export class MirrorHost {
             id,
             i,
             n,
-            data: json.slice(i * SNAP_CHUNK, (i + 1) * SNAP_CHUNK),
+            data: data.slice(i * SNAP_CHUNK, (i + 1) * SNAP_CHUNK),
           });
-      this.log(`знімок тику ${tick} (${Math.round(json.length / 1024)} КБ) → ${this.want.size}`);
+      this.log(`знімок тику ${tick} (${Math.round(data.length / 1024)} КБ) → ${this.want.size}`);
       this.want.clear();
     }
     if (this.from < 0) this.from = tick;
@@ -185,7 +187,7 @@ export class MirrorHost {
     const msg: MirrorMessage = {
       t: 'mTicks',
       from: this.from,
-      inp: this.inp,
+      inp: toBase64(packValue(this.inp)),
       hash: this.hash,
       pause,
       resumeIn,

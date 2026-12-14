@@ -137,6 +137,7 @@ export { incomeMul, partsBeforeCore, treePrice } from './economy';
 export { threatOf } from './systems/autoaim';
 export { serializeState, hashState } from './serialize';
 export { takeSnapshot, restoreSnapshot, type Snapshot } from './restore';
+export { packValue, unpackValue, toBase64, fromBase64 } from './binary';
 export { SCOUT_WINDUP } from './ai/scout';
 export { botInput } from './ai/playerBot';
 export { WASP_WINDUP } from './ai/wasp';

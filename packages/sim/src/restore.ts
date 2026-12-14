@@ -1,6 +1,7 @@
 import { clearDynamic, setDynamic } from './collision/world';
 import { NAV_INFLATE, NAV_INFLATE_WIDE, refreshNavArea } from './systems/navigation';
 import type { Game, GameState } from './state';
+import { fromBase64, packValue, toBase64, unpackValue } from './binary';
 
 /**
  * Знімок для другого екрана (DECISIONS.md, п. 98): стан плюс поле навігації. Поле
@@ -15,13 +16,14 @@ export interface Snapshot {
   navWide: number[];
 }
 
+/** Знімок у бінарному вигляді (binary.ts), закодований base64 для JSON-каналу (пункт 2-15). */
 export function takeSnapshot(game: Game): string {
   const snap: Snapshot = {
     state: game.state,
     nav: Array.from(game.nav.dist),
     navWide: Array.from(game.navWide.dist),
   };
-  return JSON.stringify(snap);
+  return toBase64(packValue(snap));
 }
 
 /**
@@ -29,8 +31,8 @@ export function takeSnapshot(game: Game): string {
  * самим конфігом). Укриття Прораба переносяться у світ і в навігацію; решта похідного
  * (сітка ворогів, центри роїв) будується на початку кожного кроку сама.
  */
-export function restoreSnapshot(game: Game, json: string): void {
-  const snap = JSON.parse(json) as Snapshot;
+export function restoreSnapshot(game: Game, data: string): void {
+  const snap = unpackValue(fromBase64(data)) as Snapshot;
   const w = game.world;
   for (let slot = 0; slot < game.state.props.length; slot++) {
     const o = w.obstacles[w.dynamicBase + slot]!;

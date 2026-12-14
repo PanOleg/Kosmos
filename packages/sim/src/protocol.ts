@@ -142,14 +142,17 @@ export type MirrorMessage =
       /** Матч уже йде: дзеркало чекає на знімок, перш ніж відтворювати. */
       live?: boolean;
     }
-  /** Частина i з n знімка id (takeSnapshot). */
+  /** Частина i з n знімка id (takeSnapshot: бінарний, base64). */
   | { t: 'mSnap'; id: number; i: number; n: number; data: string }
   | {
       t: 'mTicks';
       /** Номер тику (state.tick до кроку) першого вводу. */
       from: number;
-      /** На тик — по MIRROR_INPUT_SIZE чисел на гравця (encodeMirrorInput). */
-      inp: number[];
+      /**
+       * На тик — по MIRROR_INPUT_SIZE чисел на гравця (encodeMirrorInput), упаковані
+       * packValue і закодовані base64 (пункт 2-15).
+       */
+      inp: string;
       /** [тик, hashState] — стан після кроку, коли state.tick став цим числом. */
       hash: [number, number][];
       pause: PauseInfo | null;
