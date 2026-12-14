@@ -305,5 +305,10 @@
     "height": 1,
     "static": true,
     "textured": true
+  },
+  "prop-ice/crate": {
+    "height": 1,
+    "static": true,
+    "textured": true
   }
 }
