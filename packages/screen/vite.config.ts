@@ -2,6 +2,9 @@ import { networkInterfaces } from 'node:os';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { buildId, SW_ENTRY, swPlugin } from '../../scripts/sw-plugin.mjs';
+
+const BUILD_ID = buildId();
 
 /**
  * Запис озвучки власним голосом (DECISIONS.md, п. 55): сторінка /record.html шле кожну фразу
@@ -91,9 +94,29 @@ function vendorChunk(id: string): string | undefined {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [voiceRecorder()],
+  plugins: [
+    voiceRecorder(),
+    // Service worker (пункт 1.1-17): у попередній кеш — код і шрифти; моделі, текстури й
+    // голос кешуються під час гри.
+    swPlugin({
+      publicDir: resolve(__dirname, 'public'),
+      include: (p) =>
+        (p.startsWith('fonts/') && p.endsWith('.woff2')) ||
+        p === 'manifest.webmanifest' ||
+        /^icon[-\w]*\.(png|svg)$/.test(p),
+    }),
+  ],
   // three не ділиться на частини й важить ~720 кБ — це очікувано.
-  build: { chunkSizeWarningLimit: 800, rollupOptions: { output: { manualChunks: vendorChunk } } },
+  build: {
+    chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      input: { main: resolve(__dirname, 'index.html'), sw: SW_ENTRY },
+      output: {
+        manualChunks: vendorChunk,
+        entryFileNames: (c) => (c.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
+      },
+    },
+  },
   server: {
     host: true,
     port: 5173,
@@ -113,6 +136,8 @@ export default defineConfig(({ mode }) => ({
     // Мітка збірки: додається до адрес моделей і текстур, які браузер кешує на добу (vercel.json),
     // тож після кожного заливу підтягуються нові файли, а не вчорашні з кешу.
     __ASSET_V__: JSON.stringify(String(Date.now())),
+    // Ідентифікатор збірки, спільний з пультом: пульт шле його в hello (пункт 1.1-17).
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
     __LAN_IP__: JSON.stringify(mode === 'production' ? '' : lanAddress()),
     __CONTROLLER_URL__: JSON.stringify(
       process.env.VITE_CONTROLLER_URL ??

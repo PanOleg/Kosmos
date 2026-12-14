@@ -21,6 +21,7 @@ import { emptyInput, parsePeerServer, peerQuery } from '@horizon/sim/protocol';
 import { buildArena, type ArenaView } from './render/arena';
 import { createAmbience, type Ambience } from './render/ambience';
 import { roomCode } from './net/roomCode';
+import { SwUpdater, updateSafe } from './sw/register';
 import { HostSteps } from './ui/hostSteps';
 import { LinkCard } from './ui/linkCard';
 import { HelpOverlay } from './ui/help';
@@ -245,7 +246,11 @@ const lobby = new LobbyHost(
   () => performance.now(),
   // randomUUID — лише в захищеному контексті; екран за http://<LAN-IP> його не має.
   () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join(''),
+  __BUILD_ID__,
 );
+// Service worker (пункт 1.1-17): лише в зібраній грі.
+const swUpdater = new SwUpdater((text) => logNet(text));
+if (import.meta.env.PROD) swUpdater.start('/sw.js', '/');
 const lobbyView = new LobbyView(lobby);
 const help = new HelpOverlay();
 // Картка «Зв'язок із телефонами» (пункт 1.1-16): клавіша C або плашка в лобі.
@@ -1102,6 +1107,14 @@ function frameLobby(now: number, dt: number): void {
   if (now - lobbyRenderAt > 200) {
     lobbyRenderAt = now;
     lobbyView.setMirrors(mirrorHost.count);
+    swUpdater.tick(
+      updateSafe({
+        inLobby: lobby.phase === 'lobby',
+        countdown: countdown !== null,
+        phonesOnline: lobby.slots.filter((s) => s?.kind === 'phone' && s.link).length,
+        mirrors: mirrorHost.count,
+      }),
+    );
     lobbyView.render(countdown);
     linkCard.update(lobbyView.linkReport());
     const people = lobby.slots.filter((s) => s !== null && s.kind !== 'bot');

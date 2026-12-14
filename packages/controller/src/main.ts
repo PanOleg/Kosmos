@@ -53,6 +53,8 @@ const CONN_HINT: Record<ConnHint, string> = {
 };
 import { diag, onDiag, startUpload, watchPage } from './diag';
 import { diagPrefs } from './diagPrefs';
+// Спільний з екраном клієнт service worker (пункт 1.1-17): той самий файл, щоб правила не розійшлися.
+import { SwUpdater } from '../../screen/src/sw/register';
 import { blip, enterFullscreen, hurt, lockPage, onUserGesture, setPlayerColor } from './feedback';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -164,6 +166,10 @@ function run(room: string): void {
       // приватний режим без сховища — повернення в слот зробить екран за вільним місцем
     }
   };
+  // Service worker пульта (пункт 1.1-17): сторінка відкривається миттєво й без інтернету.
+  // Нова версія сама сторінку не перехоплює: лише за кнопкою «Оновити сторінку».
+  const swUpdater = new SwUpdater((text) => diag.add('пульт', text));
+  if (import.meta.env.PROD) swUpdater.start('/controller/sw.js', '/controller/');
   // ?net=local — без мережі, через BroadcastChannel з екраном на тому ж origin.
   const net: ClientTransport =
     params.get('net') === 'local' ? new LocalNet(room) : new ControllerNet(room);
@@ -551,7 +557,12 @@ function run(room: string): void {
   // Відмова екрана (місць немає, матч уже йде) — не глухий кут: пульт сам проситься знову
   // кожні кілька секунд і показує відлік; кнопка «Спробувати ще» — те саме негайно.
   // Лінія після відмови лишається відкритою, тож повтор — це ще одне привітання нею ж.
-  const hello = (): ControllerMessage => ({ t: 'hello', v: PROTOCOL_VERSION, token: loadToken() });
+  const hello = (): ControllerMessage => ({
+    t: 'hello',
+    v: PROTOCOL_VERSION,
+    token: loadToken(),
+    build: __BUILD_ID__,
+  });
   let fullReason = '';
   let retryTimer = 0;
   let retryTries = 0;
@@ -586,7 +597,7 @@ function run(room: string): void {
   };
   $('full-retry').addEventListener('click', () => {
     blip(660, 0.06);
-    if (fullReason === 'version') location.reload();
+    if (fullReason === 'version') void swUpdater.refresh();
     else retryNow();
   });
 

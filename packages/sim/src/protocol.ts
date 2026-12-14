@@ -55,7 +55,8 @@ export interface LobbySlotInfo {
 
 /** Пульт → екран. */
 export type ControllerMessage =
-  | { t: 'hello'; v: number; token: string }
+  /** build — ідентифікатор збірки пульта (пункт 1.1-17): інший при тій самій v — лише рядок у журналі. */
+  | { t: 'hello'; v: number; token: string; build?: string }
   /** null — зняти роль: клас звільняється для інших. */
   | { t: 'class'; classId: ClassId | null }
   | { t: 'ready'; ready: boolean }

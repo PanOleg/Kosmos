@@ -48,6 +48,28 @@ function setup() {
 }
 
 describe('lobby', () => {
+  test('a controller from another build is accepted and logged once (1.1-17)', () => {
+    const host = new LobbyHost(
+      () => 0,
+      () => 'tok',
+      'b2',
+    );
+    const lines: string[] = [];
+    host.log = (t) => lines.push(t);
+    for (const id of ['a', 'b']) {
+      const l = new FakeLink(id);
+      host.attach(l);
+      l.onReliable({ t: 'hello', v: PROTOCOL_VERSION, token: '', build: 'b1' });
+      expect(l.last('welcome')).toBeDefined();
+    }
+    const same = new FakeLink('c');
+    host.attach(same);
+    same.onReliable({ t: 'hello', v: PROTOCOL_VERSION, token: '', build: 'b2' });
+    expect(lines.filter((t) => t.includes('іншої збірки'))).toEqual([
+      'пульт з іншої збірки: b1, екран — b2 (версія протоколу та сама)',
+    ]);
+  });
+
   test('phones get slots and distinct classes', () => {
     const { host, join } = setup();
     const a = join('a');

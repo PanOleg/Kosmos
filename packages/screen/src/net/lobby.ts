@@ -126,9 +126,14 @@ export class LobbyHost {
   /** Підсумок останнього матчу: пульт, що перепідключився на екрані результатів, теж його отримає. */
   private summary: MatchSummary | null = null;
 
+  /** Збірки пультів, про які вже написали в журнал. */
+  private readonly builds = new Set<string>();
+
   constructor(
     private readonly now: () => number,
     private readonly newToken: () => string,
+    /** Ідентифікатор збірки екрана (пункт 1.1-17). */
+    private readonly build = '',
   ) {}
 
   /** Нове з'єднання від пульта: чекаємо hello. */
@@ -174,6 +179,12 @@ export class LobbyHost {
         link.sendReliable({ t: 'full', reason: 'version' });
         this.refuse(`версія протоколу ${String(m.v)}, потрібна ${PROTOCOL_VERSION}`);
         return;
+      }
+      // Пульт — недовірений: беремо лише короткий рядок.
+      const b = typeof m.build === 'string' ? m.build.slice(0, 16) : '';
+      if (b && this.build && b !== this.build && !this.builds.has(b)) {
+        this.builds.add(b);
+        this.log(`пульт з іншої збірки: ${b}, екран — ${this.build} (версія протоколу та сама)`);
       }
       // Повернення в свій слот за токеном: клас, колір, деталі й стан лишаються.
       // Повторне hello тією самою лінією: місце вже є, другого не даємо й лінію не рвемо.
