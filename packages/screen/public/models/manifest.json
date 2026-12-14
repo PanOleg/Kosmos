@@ -300,5 +300,10 @@
     "height": 1,
     "static": true,
     "textured": true
+  },
+  "prop-ice/module": {
+    "height": 1,
+    "static": true,
+    "textured": true
   }
 }

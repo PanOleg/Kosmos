@@ -64,6 +64,15 @@ bm.from_mesh(me)
 bmesh.ops.triangulate(bm, faces=bm.faces[:])
 uv = bm.loops.layers.uv.active
 
+# «floor=<частка висоти>» — TRELLIS інколи ліпить під предмет плиту-тінь; прибираємо грані, що цілком
+# лежать у нижньому шарі такої товщини, і точки, що лишилися без граней.
+floor = next((float(a[6:]) for a in args if a.startswith("floor=")), 0.0)
+if floor:
+    z0 = min(v.co.z for v in bm.verts)
+    cut = z0 + floor * (max(v.co.z for v in bm.verts) - z0)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v.co.z <= cut for v in f.verts)], context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+
 # Початок координат: центр по горизонталі, ноги на підлозі (або центр корпусу для дронів).
 xs = [v.co.x for v in bm.verts]
 ys = [v.co.y for v in bm.verts]
