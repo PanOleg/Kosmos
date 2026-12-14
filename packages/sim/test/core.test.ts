@@ -1,3 +1,4 @@
+import { raycast } from '../src/collision/world';
 import { describe, expect, test } from 'vitest';
 import {
   createGame,
@@ -142,8 +143,14 @@ describe('station core', () => {
         // Один стоїть під самими дверима, інший — ближче до центру.
         a!.x = a!.px = al.x - (al.x / l) * 2.2;
         a!.y = a!.py = al.y - (al.y / l) * 2.2;
-        b!.x = b!.px = al.x * 0.6;
-        b!.y = b!.py = al.y * 0.6;
+        // Ближче до центру, але з вільною прямою до дверей: на півночі станції між ними
+        // ряди контейнерів (після правки 1.1-06 вони на іншій висоті).
+        const f =
+          [0.6, 0.7, 0.8, 0.5].find(
+            (k) => raycast(g.world, al.x * k, al.y * k, al.x * 0.9, al.y * 0.9, false) >= 1,
+          ) ?? 0.6;
+        b!.x = b!.px = al.x * f;
+        b!.y = b!.py = al.y * f;
         pulled = Math.hypot(al.x - b!.x, al.y - b!.y);
       }
       for (let i = 0; i < g.events.count; i++)

@@ -25,7 +25,7 @@ import { REVIVE } from './config/revive';
 import { updatePlayerFire, updateProjectiles } from './systems/combat';
 import { updateEnemies } from './systems/enemies';
 import { updatePlayers } from './systems/movement';
-import { buildNav, updateNav } from './systems/navigation';
+import { buildNav, NAV_INFLATE, NAV_INFLATE_WIDE, updateNav } from './systems/navigation';
 import { updatePickups } from './systems/pickups';
 import { createWaveState, startWave, updateWaves } from './systems/waves';
 
@@ -77,7 +77,8 @@ export function createGame(
     state,
     events: createEventBuffer(),
     hash: createSpatialHash(config.map.radius + 2, 2, ENEMY_CAPACITY),
-    nav: buildNav(world, 0.45),
+    nav: buildNav(world, NAV_INFLATE),
+    navWide: buildNav(world, NAV_INFLATE_WIDE),
     cover: buildCover(world, 0.6, 0.8),
     perches: buildPerches(world),
   };
@@ -85,6 +86,7 @@ export function createGame(
   if (fighterCount(state.players) === 1)
     for (const p of state.players) if (!isArmored(p.classId)) p.autoRevives = REVIVE.soloAuto;
   updateNav(game.nav, state);
+  updateNav(game.navWide, state);
   if (config.waves.length > 0) startWave(game, 0);
   else state.wave.phase = 'done';
   return game;

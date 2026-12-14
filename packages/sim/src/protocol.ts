@@ -30,7 +30,7 @@ export function emptyInput(): PlayerInput {
  * Ненадійний невпорядкований канал — бінарні пакети: ввід (повний стан пульта) і пінг.
  */
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** Колір гравця = колір класу (DECISIONS.md, п. 22); спільний для екрана й пульта. */
 export const CLASS_COLOR: Record<ClassId, number> = {

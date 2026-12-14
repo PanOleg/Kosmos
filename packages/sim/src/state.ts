@@ -50,6 +50,8 @@ export interface Game {
   events: EventBuffer;
   hash: SpatialHash;
   nav: NavField;
+  /** Друге поле — для широких тіл (Панцир, Прораб), пункт 1.1-06. */
+  navWide: NavField;
   cover: CoverPoints;
   perches: Perches;
 }

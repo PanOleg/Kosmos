@@ -2,6 +2,7 @@ import { queryNear, raycast, type StaticWorld } from '../collision/world';
 import { isArmored } from '../config/classes';
 import type { GameState } from '../state';
 import { sq } from '../math';
+import { FOREMAN, SHELL } from '../config/enemies';
 
 /**
  * Поле відстаней до найближчого живого гравця (Дейкстра з кількох джерел) на сітці 1 м.
@@ -22,6 +23,17 @@ const INF = 1e9;
 
 /** Запас навколо перешкод у спільному полі ворогів (тіло звичайного ворога). */
 export const NAV_INFLATE = 0.45;
+
+/**
+ * Запас для другого поля — широких тіл, Панцира й Прораба (пункт 1.1-06; технічний дизайн,
+ * розділ 9): радіус найширшого з них мінус 5 см, як у перевірці стін Прораба.
+ */
+export const NAV_INFLATE_WIDE = Math.max(SHELL.radius, FOREMAN.radius) - 0.05;
+
+/** Хто ходить широким полем. */
+export function wideBody(type: string): boolean {
+  return type === 'shell' || type === 'foreman';
+}
 
 /** Сама сітка прохідності, без відстаней: досить для перевірки зв'язності. */
 export type NavGrid = Pick<NavField, 'cell' | 'half' | 'n' | 'blocked'>;

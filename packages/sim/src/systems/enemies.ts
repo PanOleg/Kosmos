@@ -17,6 +17,7 @@ import {
   navNearestOpen,
   navUnreachable,
   updateNav,
+  wideBody,
 } from './navigation';
 import { clearProps } from './props';
 import { updateGunner } from '../ai/gunner';
@@ -188,7 +189,9 @@ export function steerTo(game: Game, e: Enemy, tx: number, ty: number): void {
     return;
   }
   seeking = true;
-  if (sampleNav(game.nav, e.x, e.y)) {
+  // Широкі тіла — своїм полем (пункт 1.1-06); де воно не веде (тіло притиснуте до стіни,
+  // широкого шляху немає) — спільним, а далі запобіжник застрягання.
+  if ((wideBody(e.type) && sampleNav(game.navWide, e.x, e.y)) || sampleNav(game.nav, e.x, e.y)) {
     steer.x = navDir.x;
     steer.y = navDir.y;
   } else {
@@ -303,10 +306,13 @@ function pickTarget(game: Game, e: Enemy): number {
 
 export function updateEnemies(game: Game): void {
   const s = game.state;
-  if (s.tick % NAV_EVERY === 0 && updateNav(game.nav, s, game.world) && propsSealPath(game)) {
-    // Запобіжник від вічної зупинки хвилі: укриття, що відрізали дорогу, розсипаються.
-    clearProps(game);
-    updateNav(game.nav, s, game.world);
+  if (s.tick % NAV_EVERY === 0) {
+    if (updateNav(game.nav, s, game.world) && propsSealPath(game)) {
+      // Запобіжник від вічної зупинки хвилі: укриття, що відрізали дорогу, розсипаються.
+      clearProps(game);
+      updateNav(game.nav, s, game.world);
+    }
+    updateNav(game.navWide, s, game.world);
   }
 
   const h = game.hash;

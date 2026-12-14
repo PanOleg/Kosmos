@@ -1,5 +1,5 @@
 import { clearDynamic, setDynamic } from './collision/world';
-import { NAV_INFLATE, refreshNavArea } from './systems/navigation';
+import { NAV_INFLATE, NAV_INFLATE_WIDE, refreshNavArea } from './systems/navigation';
 import type { Game, GameState } from './state';
 
 /**
@@ -11,10 +11,16 @@ export interface Snapshot {
   state: GameState;
   /** nav.dist, той самий порядок клітинок. */
   nav: number[];
+  /** navWide.dist — поле широких тіл (пункт 1.1-06). */
+  navWide: number[];
 }
 
 export function takeSnapshot(game: Game): string {
-  const snap: Snapshot = { state: game.state, nav: Array.from(game.nav.dist) };
+  const snap: Snapshot = {
+    state: game.state,
+    nav: Array.from(game.nav.dist),
+    navWide: Array.from(game.navWide.dist),
+  };
   return JSON.stringify(snap);
 }
 
@@ -32,6 +38,7 @@ export function restoreSnapshot(game: Game, json: string): void {
     const box = [o.minX, o.minY, o.maxX, o.maxY] as const;
     clearDynamic(w, slot);
     refreshNavArea(game.nav, w, NAV_INFLATE, ...box);
+    refreshNavArea(game.navWide, w, NAV_INFLATE_WIDE, ...box);
   }
   game.state = snap.state;
   for (let slot = 0; slot < snap.state.props.length; slot++) {
@@ -39,7 +46,9 @@ export function restoreSnapshot(game: Game, json: string): void {
     if (!p.alive) continue;
     const o = setDynamic(w, slot, p.x, p.y, p.len, p.thick, p.rot, p.height);
     refreshNavArea(game.nav, w, NAV_INFLATE, o.minX, o.minY, o.maxX, o.maxY);
+    refreshNavArea(game.navWide, w, NAV_INFLATE_WIDE, o.minX, o.minY, o.maxX, o.maxY);
   }
   game.nav.dist.set(snap.nav);
+  game.navWide.dist.set(snap.navWide);
   game.events.count = 0;
 }
