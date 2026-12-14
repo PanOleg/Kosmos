@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /**
  * Довідка «Як грати» (DECISIONS.md, п. 67): одна сторінка поверх лобі для тих, хто вперше
  * взяв пульт. Клавіша H або кнопка «?» — показати/сховати; Esc теж ховає.
@@ -13,6 +15,7 @@ const css = `
 .help h3 { margin: 0 0 calc(4 * var(--u)); font-size: calc(14 * var(--u)); letter-spacing: .12em; text-transform: uppercase; color: #ffcc40; }
 .help p { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.5; opacity: .92; }
 .help .cls b { display: inline-block; min-width: calc(96 * var(--u)); }
+.help .foot button { font: inherit; color: #ffcc40; background: none; border: 1px solid rgba(255,204,64,.5); border-radius: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(10 * var(--u)); cursor: pointer; }
 .help .foot { margin-top: calc(16 * var(--u)); font-size: calc(13 * var(--u)); opacity: .55; text-align: center; }
 /* Кутові кнопки — в одиницях --u, як решта інтерфейсу. Поруч ліворуч стоїть така сама кнопка
    діагностики (diagView.ts): її right = 18 + 40 + 8; рядок підказки лобі (lobby.ts, .hint) має
@@ -26,17 +29,19 @@ const html = `<div class="box">
 <div class="grid">
 <div><h3>Мета</h3><p>Разом відбити всі хвилі й здолати Ядро. Програш — коли впали всі одразу.</p></div>
 <div><h3>Керування з телефона</h3><p>Ліва половина екрана — рух, різкий рух пальцем — ривок. Праворуч — здібність. Стрільба автоматична: персонаж сам цілить у найближчого ворога.</p></div>
-<div class="cls"><h3>Класи</h3><p><b style="color:#ff5a5a">Штурмовик</b> гвинтівка; перевантаження — шквал вогню.<br><b style="color:#ffa040">Інженер</b> дробовик зблизька; накриває щитом усіх поруч.<br><b style="color:#5ae08a">Медик</b> пістолет здалеку; поле лікує всіх поруч.<br><b style="color:#5aa0ff">Технік</b> дуга б'є кількох; ЕМІ глушить дронів.</p></div>
+<div class="cls"><h3>Класи</h3><p><b style="color:#ff5a5a">Штурмовик</b> гвинтівка; перевантаження — шквал вогню.<br><b style="color:#ffa040">Інженер</b> дробовик зблизька; накриває щитом усіх поруч; сильний проти натовпу впритул і великих цілей.<br><b style="color:#5ae08a">Медик</b> пістолет здалеку; поле лікує всіх поруч; сильний проти далеких стрілків-дронів.<br><b style="color:#5aa0ff">Технік</b> дуга б'є кількох; ЕМІ глушить дронів; сильний проти роїв і тих, хто вибухає.</p></div>
 <div><h3>Упав напарник</h3><p>Підійдіть і тримайте кнопку здібності — це коштує деталей. Не встигли — він повернеться на початку наступної хвилі.</p></div>
 <div><h3>Деталі й магазин</h3><p>З ворогів падають деталі ⚙ — більшість ділиться порівну між усіма, рахунок у кожного свій. Між хвилями відкривається магазин: зброя, броня, здібність, аптечка.</p></div>
 <div><h3>Небезпека на підлозі</h3><p>Червоні кола й лінії — туди зараз ударить. Вийдіть із зони або перетніть її ривком. У Панцира й Турелі слабке місце ззаду.</p></div>
 <div><h3>Корисне</h3><p>📣 на пульті — покликати напарників «Сюди!». ⏸ (утримати) — пауза. Якщо зв'язок зник, персонажа тимчасово веде бот.</p></div>
 <div><h3>Карти й режими</h3><p>Пустеля: зибучі піски й бурі, вороги з усіх боків. Крига: замети й хуртовини. Режими в лобі ускладнюють матч; «Без кінця» — хвилі після Ядра.</p></div>
 </div>
-<div class="foot">H або Esc — закрити</div>
+<div class="foot"><button class="again">${t.hostAgain}</button> · H або Esc — закрити</div>
 </div>`;
 
 export class HelpOverlay {
+  /** «Три кроки ще раз» (пункт 1.1-10). */
+  onSteps: () => void = () => {};
   private readonly root = document.createElement('div');
   private readonly btn = document.createElement('button');
 
@@ -47,6 +52,11 @@ export class HelpOverlay {
     this.root.className = 'help';
     this.root.innerHTML = html;
     this.root.addEventListener('click', () => this.show(false));
+    this.root.querySelector('.again')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.show(false);
+      this.onSteps();
+    });
     this.btn.className = 'helpbtn';
     this.btn.textContent = '?';
     this.btn.title = 'Як грати (H)';

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchSummary } from '@horizon/sim/protocol';
+import { CLASS_META } from '../src/classMeta';
 import {
+  TIPS,
   connHint,
+  shopTipDue,
+  tipHoldMs,
+  wordCount,
   FlashLimiter,
   ShopGuard,
   hasAbility,
@@ -87,5 +92,37 @@ describe('підказка під час під’єднання', () => {
   });
   it('сигналінг є, а лінії немає — мережа не пускає', () => {
     expect(connHint({ local: false, signaling: true, unavailable: false })).toBe('blocked');
+  });
+});
+
+// Пункт 1.1-10: текстові підказки пульта (UX, розділ 6.2).
+describe('текстові підказки пульта', () => {
+  const all = [TIPS.revive, TIPS.shop, TIPS.aim, TIPS.dash, TIPS.ability('Ривок-щит')];
+  it('не довші за вісім слів і без «праворуч»', () => {
+    for (const s of all) {
+      expect(wordCount(s)).toBeLessThanOrEqual(8);
+      expect(s).not.toMatch(/праворуч|праву/);
+    }
+  });
+  it('тримаються секунду на слово, не менше чотирьох', () => {
+    expect(tipHoldMs('два слова')).toBe(4000);
+    expect(tipHoldMs('один два три чотири п’ять шість')).toBe(6000);
+  });
+  it('магазин — не в паузі перед першою хвилею і не довше трьох пауз', () => {
+    expect(shopTipDue(1)).toBe(false);
+    expect(shopTipDue(2)).toBe(true);
+    expect(shopTipDue(4)).toBe(true);
+    expect(shopTipDue(5)).toBe(false);
+  });
+});
+
+// Пункт 1.1-10 (R136): «свої» вороги в картках класів; Штурмовикові — після відповіді автора.
+describe('«свої» вороги класів', () => {
+  it('є в Інженера, Медика й Техніка; описом, без імен ворогів однієї карти', () => {
+    for (const c of ['engineer', 'medic', 'tech'] as const) {
+      expect(CLASS_META[c].foe).toBeTruthy();
+      expect(CLASS_META[c].foe).not.toMatch(/Камікадзе|Снайпер|Рій|Скаут|Панцир/);
+    }
+    expect(CLASS_META.assault.foe).toBeUndefined();
   });
 });

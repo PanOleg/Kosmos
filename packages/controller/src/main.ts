@@ -29,6 +29,12 @@ import {
   FlashLimiter,
   ShopGuard,
   connHint,
+  DASH_TIP_MS,
+  SHOP_TIP_FROM_PAUSE,
+  SHOP_TIP_PAUSES,
+  shopTipDue,
+  TIPS,
+  tipHoldMs,
   hasAbility,
   hasShop,
   resultTitle,
@@ -408,8 +414,19 @@ function run(room: string): void {
       /* не критично */
     }
   };
+  // Паузи з магазином у цьому матчі: перша — до першої хвилі (пункт 1.1-10).
+  let shopPauses = 0;
+  let shopWas = false;
   const renderTip = (m: Extract<ScreenMessage, { t: 'status' }>) => {
     const now = performance.now();
+    if (m.phase !== 'match') shopPauses = 0;
+    const shopNow = m.phase === 'match' && !!m.shop;
+    if (shopNow && !shopWas) {
+      shopPauses++;
+      // Побачив підказку в трьох паузах — досить, навіть без покупки.
+      if (shopPauses >= SHOP_TIP_FROM_PAUSE + SHOP_TIP_PAUSES) learn('shop');
+    }
+    shopWas = shopNow;
     const shownFor = (id: string) => {
       if (!tipShownAt.has(id)) tipShownAt.set(id, now);
       return now - tipShownAt.get(id)!;
@@ -417,16 +434,16 @@ function run(room: string): void {
     let text = '';
     if (m.phase !== 'match' || m.down || m.pause) text = '';
     else if (!tipsSeen.has('move')) text = '';
-    else if (m.revive && !tipsSeen.has('revive'))
-      text = 'Напарник упав поруч: тримайте праву кнопку, щоб підняти';
-    else if (m.shop && hasShop(m.classId) && !tipsSeen.has('shop'))
-      text = 'Пауза між хвилями: зелена кнопка лікує, решта — покращення за ⚙';
+    else if (m.revive && !tipsSeen.has('revive')) text = TIPS.revive;
+    else if (m.shop && hasShop(m.classId) && !tipsSeen.has('shop') && shopTipDue(shopPauses))
+      text = TIPS.shop;
+    else if (m.shop) text = '';
     else if (!tipsSeen.has('aim')) {
-      text = 'Зброя стріляє сама в найближчого ворога — ви рухаєтесь і ховаєтесь';
-      if (shownFor('aim') > 7000) learn('aim');
+      text = TIPS.aim;
+      if (shownFor('aim') > tipHoldMs(TIPS.aim)) learn('aim');
     } else if (!tipsSeen.has('dash')) {
-      text = 'Різко смикніть пальцем — ривок крізь небезпеку';
-      if (shownFor('dash') > 12000) learn('dash');
+      // Зникає лише після ривка (стік його зараховує); у кожній хвилі — знову на початку.
+      if (shownFor(`dash${m.wave}`) < DASH_TIP_MS) text = TIPS.dash;
     } else if (
       !m.shop &&
       !m.revive &&
@@ -435,12 +452,10 @@ function run(room: string): void {
       m.classId &&
       hasAbility(m.classId)
     )
-      text = `Кільце праворуч повне — тисніть: ${CLASS_META[m.classId].ability}`;
+      text = TIPS.ability(CLASS_META[m.classId].ability);
     // Підказка відіграла, щойно її привід зник.
     if (!m.revive && tipShownAt.has('revive')) learn('revive');
-    if (!m.shop && tipShownAt.has('shop')) learn('shop');
     if (m.revive && !tipsSeen.has('revive')) shownFor('revive');
-    if (m.shop && !tipsSeen.has('shop')) shownFor('shop');
     const el = $('tip');
     el.hidden = text === '';
     if (text && el.textContent !== text) el.textContent = text;
@@ -713,6 +728,7 @@ function run(room: string): void {
               ? $('life')
               : document.querySelector<HTMLElement>(`.buy[data-item="${m.item}"]`);
         if (m.ok) {
+          learn('shop');
           navigator.vibrate?.(40);
           blip(880, 0.1, 0.12);
           btn?.classList.remove('flash');

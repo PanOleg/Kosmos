@@ -19,7 +19,7 @@ export class ClassSelect {
       b.dataset.class = id;
       b.style.color = hexCss(CLASS_COLOR[id]);
       // Портрет класу — рендер тієї самої моделі, що в грі (docs/models/portraits.py).
-      b.innerHTML = `<img class="pt" src="${import.meta.env.BASE_URL}classes/${id}.png" alt="" draggable="false"><span class="nm"><span class="ic">${classSignSvg(id)}</span> ${m.name}</span><span class="rl" style="color:var(--fg)">${m.role}</span><span class="ab" style="color:var(--fg)">${m.about}</span>`;
+      b.innerHTML = `<img class="pt" src="${import.meta.env.BASE_URL}classes/${id}.png" alt="" draggable="false"><span class="nm"><span class="ic">${classSignSvg(id)}</span> ${m.name}</span><span class="rl" style="color:var(--fg)">${m.role}</span><span class="ab" style="color:var(--fg)">${m.about}</span>${m.foe ? `<span class="ab foe" style="color:var(--fg)">Сильний проти: ${m.foe}</span>` : ''}`;
       b.addEventListener('click', () => onPick(id));
       root.appendChild(b);
       this.cards.set(id, b);

@@ -3,7 +3,18 @@ import type { ClassId } from '@horizon/sim/protocol';
 /** Назви, значки й підписи класів на пульті. Чисті дані: модуль читають і тести в Node. */
 export const CLASS_META: Record<
   ClassId,
-  { name: string; role: string; ability: string; about: string }
+  {
+    name: string;
+    role: string;
+    ability: string;
+    about: string;
+    /**
+     * «Свої» вороги (K-032; GDD, R136; пункт 1.1-10): описом, а не іменем — на кожній карті
+     * вороги звуться по-своєму. Штурмовикові не задано: його ворога канон не називає,
+     * це питання до автора (R136).
+     */
+    foe?: string;
+  }
 > = {
   assault: {
     name: 'Штурмовик',
@@ -16,18 +27,21 @@ export const CLASS_META: Record<
     role: 'Захист',
     ability: 'Щит',
     about: 'Дробовик впритул, багато здоров’я. Здібність: щит-сфера всім поруч',
+    foe: 'натовп упритул і великі цілі',
   },
   medic: {
     name: 'Медик',
     role: 'Підтримка',
     ability: 'Лікувальне поле',
     about: 'Пістолет. Здібність: лікує всіх поруч; піднімає дешевше',
+    foe: 'далекі стрілки-дрони',
   },
   tech: {
     name: 'Технік',
     role: 'Контроль',
     ability: 'ЕМІ',
     about: 'Дуга б’є по трьох. Здібність: глушить ворогів, дрони падають',
+    foe: 'рої й ті, хто вибухає',
   },
   kid: {
     name: 'Малюк',

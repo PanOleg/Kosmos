@@ -80,3 +80,38 @@ export function connHint(s: ConnSigns): ConnHint {
   if (!s.signaling) return 'noRoom';
   return s.unavailable ? 'noScreen' : 'blocked';
 }
+
+/**
+ * Текстові підказки першого матчу (пункт 1.1-10; UX, розділ 6.2): не довше восьми слів,
+ * без «праворуч» і «праву кнопку» — у режимі для лівші кнопка ліворуч.
+ */
+export const TIPS = {
+  revive: 'Напарник упав: тримайте кнопку здібності',
+  shop: 'Пауза: зелена кнопка лікує, решта — покращення',
+  aim: 'Зброя стріляє сама — ви лише рухаєтесь',
+  dash: 'Різко смикніть пальцем — ривок крізь небезпеку',
+  ability: (name: string): string => `Кільце повне — тисніть велику кнопку: ${name}`,
+} as const;
+
+/** Слова — частини з літерою чи цифрою; тире й двокрапка словами не рахуються. */
+export function wordCount(text: string): number {
+  return text.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
+}
+
+/** Скільки тримати підказку: секунда на слово, не менше чотирьох. */
+export function tipHoldMs(text: string): number {
+  return Math.max(4000, wordCount(text) * 1000);
+}
+
+/**
+ * Підказка про магазин — з другої паузи (перша — до першої хвилі, деталей ще нуль)
+ * і доки гравець не купив або не побачив її в трьох паузах.
+ */
+export const SHOP_TIP_FROM_PAUSE = 2;
+export const SHOP_TIP_PAUSES = 3;
+export function shopTipDue(pause: number): boolean {
+  return pause >= SHOP_TIP_FROM_PAUSE && pause < SHOP_TIP_FROM_PAUSE + SHOP_TIP_PAUSES;
+}
+
+/** Підказку про ривок показуємо на початку кожної хвилі, доки ривка не було. */
+export const DASH_TIP_MS = 12000;

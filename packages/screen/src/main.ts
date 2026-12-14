@@ -20,6 +20,7 @@ import {
 import { emptyInput, parsePeerServer, peerQuery } from '@horizon/sim/protocol';
 import { buildArena, type ArenaView } from './render/arena';
 import { createAmbience, type Ambience } from './render/ambience';
+import { HostSteps } from './ui/hostSteps';
 import { LinkCard } from './ui/linkCard';
 import { HelpOverlay } from './ui/help';
 import { DiagView } from './ui/diagView';
@@ -248,6 +249,18 @@ const lobbyView = new LobbyView(lobby);
 const help = new HelpOverlay();
 // Картка «Зв'язок із телефонами» (пункт 1.1-16): клавіша C або плашка в лобі.
 const linkCard = new LinkCard();
+// Три кроки господаря (пункт 1.1-10): при першому відкритті; не на другому екрані й не в ?quick.
+const toggleFullscreen = (): void => {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen?.().catch(() => {});
+};
+const hostSteps = new HostSteps(
+  params.has('watch') || params.has('quick')
+    ? { getItem: () => '1', setItem: () => {} }
+    : safeStore,
+  toggleFullscreen,
+);
+help.onSteps = () => hostSteps.restart();
 lobbyView.onLinkCard = () => linkCard.show(true);
 watchPage('екран');
 let currentRoom = '';
@@ -441,6 +454,7 @@ async function openRoom(): Promise<void> {
       await transport.start(code);
       currentRoom = code;
       lobbyView.setRoom(roomQuery(code), code, controllerUrl);
+      hostSteps.setRoom(`${controllerUrl}${roomQuery(code)}`, code);
       lobbyView.setWatch(
         `${location.origin}${location.pathname}?watch=${code}${LOCAL_NET ? '&net=local' : ''}${PEER_QUERY}`,
       );
@@ -823,6 +837,12 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  // Три кроки господаря: Enter — далі, Esc — усе лобі; решта клавіш (Пробіл, F) діє як завжди.
+  if (!match && hostSteps.open && (e.code === 'Enter' || e.code === 'Escape')) {
+    if (e.code === 'Enter') hostSteps.next();
+    else hostSteps.finish();
+    return;
+  }
   // Картка зв'язку — лише в лобі; поки відкрита, інші клавіші лобі не діють.
   if (!match && ((e.code === 'KeyC' && !e.repeat) || (linkCard.open && e.code === 'Escape'))) {
     if (!linkCard.open) linkCard.update(lobbyView.linkReport());
@@ -1087,6 +1107,21 @@ function frameLobby(now: number, dt: number): void {
     lobbyRenderAt = now;
     lobbyView.render(countdown);
     linkCard.update(lobbyView.linkReport());
+    const people = lobby.slots.filter((s) => s !== null && s.kind !== 'bot');
+    hostSteps.update(
+      {
+        sound: sfx.running,
+        joined: people.length,
+        ready: people.filter((s) => s!.ready).length,
+      },
+      lobby.slots
+        .map((s, i) =>
+          s
+            ? `P${i + 1} ${s.classId ? t.className[s.classId] : '—'} ${s.ready ? t.slotReady : t.slotChoosing}`
+            : `P${i + 1} ${t.hostSlotFree}`,
+        )
+        .join(' · '),
+    );
   }
   cam.update([], 0, dt, now / 1000);
 }
