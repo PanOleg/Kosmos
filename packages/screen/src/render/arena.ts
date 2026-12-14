@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR_GLINT_NAME, GLINT, buildDecor } from './decor';
 import { contactShadows } from './contact';
 import type { MapDef, Obstacle } from '@horizon/sim';
@@ -27,6 +28,8 @@ export interface ArenaView {
   setDarkness(k: number): void;
   /** Ховає колону й клітку реактора, поки на ньому стоїть Ядро. */
   setReactorVisible(on: boolean): void;
+  /** Стадії станції (3-01): рівне робоче світло й мирний декор — у лобі й у паузах. */
+  setCalm?(on: boolean): void;
   /** Небо, серпанок, сила оточення й експозиція — у кожної карти свої (п. 49). */
   sky: ArenaSky;
 }
@@ -160,7 +163,9 @@ function applyFloorArt(
   }
 }
 
-export function buildArena(map: MapDef): ArenaView {
+export function buildArena(map: MapDef, stage = 0): ArenaView {
+  // Стадія 3: пишніші кущі в клумбах (plant() читає це під час побудови).
+  plantLush = stage >= 3;
   const g = new THREE.Group();
   const R = map.radius;
   const flick: FlickerLight[] = [];
@@ -295,7 +300,7 @@ export function buildArena(map: MapDef): ArenaView {
   // Космос: зорі й планета під станцією на заході.
   const stars = makeStars();
   g.add(stars);
-  const planet = makePlanet();
+  const planet = makePlanet(stage >= 4);
   planet.userData.dynamic = true;
   planet.scale.setScalar(PLANET_SCALE);
   planet.position.set(-R - 55, -70, 0);
@@ -400,7 +405,8 @@ export function buildArena(map: MapDef): ArenaView {
     const a = Math.PI / 2 - (s * Math.PI) / 2;
     const color = sectorLight[s]!;
     // На висоті 8 м: нижче верхівки кущів і контейнерів підходять надто близько й пересвічуються.
-    const base = s === 2 ? 45 : 70;
+    // Стадія 3: оранжерея цвіте — її ліхтар світить як інші.
+    const base = s === 2 && stage < 3 ? 45 : 70;
     const l = new THREE.PointLight(color, base, 34, 1.4);
     l.position.set(Math.cos(a) * (R - 9), 8, -Math.sin(a) * (R - 9));
     g.add(l);
@@ -421,10 +427,16 @@ export function buildArena(map: MapDef): ArenaView {
   });
   const lampGeo = new THREE.BoxGeometry(1.1, 0.35, 0.2);
   const stripGeo = new THREE.BoxGeometry(1.6, 0.08, 0.1);
+  // Стадія 1: кожна друга лампа в паузі світить рівним робочим світлом (окремий матеріал).
+  const steadyMat = new THREE.MeshStandardMaterial({
+    color: PALETTE.emergencyRed,
+    emissive: PALETTE.emergencyRed,
+    emissiveIntensity: 2.2,
+  });
   for (let i = 0; i < 24; i++) {
     const a = ((i + 0.5) / 24) * Math.PI * 2;
     if (angleIn(a, WEST_START, WEST_LEN)) continue;
-    const lamp = new THREE.Mesh(lampGeo, redMat);
+    const lamp = new THREE.Mesh(lampGeo, i % 2 ? steadyMat : redMat);
     lamp.position.set(Math.cos(a) * (R - 0.05), 2.2, -Math.sin(a) * (R - 0.05));
     lamp.rotation.y = a + Math.PI / 2;
     g.add(lamp);
@@ -435,6 +447,7 @@ export function buildArena(map: MapDef): ArenaView {
   }
   // Лампи мерехтять окремо від джерел світла: лише емісив.
   flick.push({ base: 0, phase: 2.2, emissive: redMat });
+  flick.push({ base: 0, phase: 2.9, emissive: steadyMat });
 
   // Сонячні панелі назовні корпусу — силует орбітальної станції.
   const panelMat = new THREE.MeshStandardMaterial({
@@ -467,7 +480,12 @@ export function buildArena(map: MapDef): ArenaView {
   g.add(contactShadows(map, 0.6));
   // Наповнення відсіків (труби, розмітка, обладнання, трава, відблиски підлоги) — вже злите
   // у чотири меші.
-  const decor = buildDecor(map);
+  const decor = buildDecor(map, stage);
+  // Мирний декор стадій 4–5: видно лише в лобі й у паузах (у бою на екрані — тільки бій).
+  const calmDecor = stageDecor(stage);
+  // Кіт ховається в бою: не зливати в статичні пакети.
+  calmDecor.group.userData.dynamic = true;
+  g.add(calmDecor.group);
   g.add(decor);
   const glintMesh = decor.getObjectByName(FLOOR_GLINT_NAME) as THREE.Mesh | undefined;
   const glintMat = glintMesh ? (glintMesh.material as THREE.MeshBasicMaterial) : null;
@@ -478,6 +496,9 @@ export function buildArena(map: MapDef): ArenaView {
   if (!new URLSearchParams(location.search).has('nobatch')) batchStatic(g);
 
   let dark = 0;
+  let calm = true;
+  const steadyColor = new THREE.Color(PALETTE.workLight);
+  const alarmColor = new THREE.Color(PALETTE.emergencyRed);
   return {
     group: g,
     sky: {
@@ -496,7 +517,17 @@ export function buildArena(map: MapDef): ArenaView {
     setReactorVisible(on: boolean) {
       if (reactor) reactor.visible = on;
     },
+    setCalm(on: boolean) {
+      calm = on;
+    },
     update(time: number, focus?: THREE.Vector3) {
+      // Стадія 1+: у лобі й паузах реактор і половина ламп світять рівно (відповідь на Q-007).
+      const steady = calm && stage >= 1 && dark === 0;
+      coreLight.userData.base = steady ? 90 : 75;
+      const sc = steady ? steadyColor : alarmColor;
+      steadyMat.color.copy(sc);
+      steadyMat.emissive.copy(sc);
+      calmDecor.update(time, calm && dark === 0);
       followShadow(moon, MOON_OFFSET, focus);
       // У темряві лишається дрібка розсіяного світла, щоб силуети не зникали зовсім.
       const lit = 1 - 0.92 * dark;
@@ -512,10 +543,11 @@ export function buildArena(map: MapDef): ArenaView {
             (1 - (1 - GLINT_DARK) * dark),
         );
       for (const f of flick) {
-        // Мерехтіння: повільна хвиля + рідкісні короткі провали.
-        const slow = 0.85 + 0.15 * Math.sin(time * 2.1 + f.phase);
-        const glitch = Math.sin(time * 37 + f.phase * 13) > 0.97 ? 0.25 : 1;
-        if (f.light) f.light.intensity = f.base * slow * glitch * lit;
+        // Мерехтіння: повільна хвиля + рідкісні короткі провали; рівне світло — без них.
+        const slow = steady ? 1 : 0.85 + 0.15 * Math.sin(time * 2.1 + f.phase);
+        const glitch = !steady && Math.sin(time * 37 + f.phase * 13) > 0.97 ? 0.25 : 1;
+        const base = f.light === coreLight ? (coreLight.userData.base as number) : f.base;
+        if (f.light) f.light.intensity = base * slow * glitch * lit;
         if (f.emissive) f.emissive.emissiveIntensity = 2 * slow * glitch;
       }
     },
@@ -764,8 +796,33 @@ const plantMats = [0x3f8a3c, 0x4f9a4a, 0x2f7034, 0x5aa850].map((c) =>
 );
 const leafGeo = shared(new THREE.IcosahedronGeometry(1, 0));
 
+/** Стадія 3 (оранжерея цвіте): 5 куль листя замість 3 і квіти-цятки; вище кущ не стає. */
+let plantLush = false;
+// Один матеріал на всі квіти: стадія коштує не більше одного нового виклику малювання.
+const flowerMat = shared(
+  new THREE.MeshStandardMaterial({
+    color: 0xff9cc4,
+    emissive: 0xff9cc4,
+    emissiveIntensity: 0.25,
+    roughness: 0.7,
+  }),
+);
+const flowerGeo = shared(new THREE.TetrahedronGeometry(0.13, 0));
+
 function plant(size: number, seed: number): THREE.Object3D {
   const g = new THREE.Group();
+  if (plantLush) {
+    // Нижні кулі листя ширше в боки й квіти на них: силует перешкоди не вищає.
+    const n = plantMats.length;
+    const m = new THREE.Mesh(leafGeo, plantMats[(((seed + 2) % n) + n) % n]!);
+    const a = seed * 1.7 + 1;
+    m.position.set(Math.cos(a) * size * 0.6, size * 0.4, Math.sin(a) * size * 0.6);
+    m.scale.setScalar(size * 0.5);
+    g.add(m);
+    const fl = new THREE.Mesh(flowerGeo, flowerMat);
+    fl.position.set(Math.cos(a) * size * 0.75, size * 0.75, Math.sin(a) * size * 0.75);
+    g.add(fl);
+  }
   for (let k = 0; k < 3; k++) {
     // Сід буває від'ємним (південь арени), а остача в JS — теж: нормалізуємо індекс.
     const n = plantMats.length;
@@ -875,7 +932,7 @@ function makeStars(): THREE.Points {
   );
 }
 
-function makePlanet(): THREE.Object3D {
+function makePlanet(alive = false): THREE.Object3D {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
@@ -891,6 +948,27 @@ function makePlanet(): THREE.Object3D {
     ctx.fillStyle = `rgba(${200 + (i % 3) * 15}, ${210 + (i % 2) * 20}, 240, ${0.05 + (i % 5) * 0.03})`;
     const y = (i * 37) % 256;
     ctx.fillRect(0, y, 512, 3 + (i % 7));
+  }
+  // Стадія 4 «Жива планета»: материки й океани, хмари поверх.
+  if (alive) {
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = i % 3 ? 'rgba(70, 150, 90, 0.55)' : 'rgba(120, 170, 80, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(
+        (i * 97) % 512,
+        40 + ((i * 61) % 180),
+        18 + (i % 5) * 9,
+        9 + (i % 4) * 6,
+        i,
+        0,
+        7,
+      );
+      ctx.fill();
+    }
+    for (let i = 0; i < 30; i++) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.fillRect((i * 53) % 512, (i * 29) % 256, 40 + (i % 6) * 10, 4);
+    }
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -917,4 +995,87 @@ function makePlanet(): THREE.Object3D {
   );
   g.add(atmo);
   return g;
+}
+
+/**
+ * Мирний декор стадій станції 4–5 (3-01; аналіз левел-дизайнера, 5.2): кіт (стадія 4) і емблема
+ * на підлозі (стадія 5) — по одному виклику малювання. Кіт видно лише в лобі й у паузах.
+ * Човників за бортом немає: вони були б другим викликом стадії 5 понад бюджет. Кіт лежить на столі лабораторії (22, 9.5): на підлозі робот-прибиральник був би
+ * силуетом ворога. Емблема — на підлозі зали поза реактором, не вище 0.02 м.
+ */
+function stageDecor(stage: number): {
+  group: THREE.Group;
+  update(time: number, calm: boolean): void;
+} {
+  const group = new THREE.Group();
+  if (stage < 4) return { group, update() {} };
+  const fur = new THREE.MeshStandardMaterial({
+    color: 0xd08a3c,
+    roughness: 0.9,
+    flatShading: true,
+  });
+  // Кіт із примітивів, злитий в одну геометрію: один виклик малювання.
+  const parts = [
+    new THREE.SphereGeometry(0.28, 8, 6).scale(1.3, 0.55, 0.85),
+    new THREE.SphereGeometry(0.15, 8, 6).translate(0.3, 0.06, 0.08),
+    new THREE.TorusGeometry(0.22, 0.04, 4, 10, Math.PI)
+      .rotateX(Math.PI / 2)
+      .translate(-0.05, -0.05, 0),
+    ...[-1, 1].map((s) =>
+      new THREE.ConeGeometry(0.05, 0.09, 4).translate(0.32, 0.18, 0.08 + s * 0.07),
+    ),
+  ].map((p) => (p.index ? p.toNonIndexed() : p));
+  for (const p of parts) p.deleteAttribute('uv');
+  const cat = new THREE.Mesh(mergeGeometries(parts)!, fur);
+  const body = cat;
+  cat.position.set(toX(22), 0.9 + 0.15, toZ(9.5));
+  cat.rotation.y = 0.4;
+  group.add(cat);
+
+  if (stage >= 5) {
+    // Емблема екіпажу: кільце з чотирма зірками навколо реактора.
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const x = c.getContext('2d')!;
+    x.strokeStyle = 'rgba(255, 214, 120, 0.9)';
+    x.lineWidth = 10;
+    x.beginPath();
+    x.arc(128, 128, 112, 0, Math.PI * 2);
+    x.stroke();
+    x.fillStyle = 'rgba(255, 214, 120, 0.9)';
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2;
+      x.beginPath();
+      for (let j = 0; j < 10; j++) {
+        const rr = j % 2 ? 7 : 16;
+        const b = a + (j * Math.PI) / 5;
+        x.lineTo(
+          128 + Math.cos(a) * 112 + Math.cos(b) * rr,
+          128 + Math.sin(a) * 112 + Math.sin(b) * rr,
+        );
+      }
+      x.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const emblem = new THREE.Mesh(
+      new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+      }),
+    );
+    emblem.position.y = 0.02;
+    group.add(emblem);
+  }
+  return {
+    group,
+    update(time: number, calm: boolean) {
+      cat.visible = calm;
+      // Кіт дихає: ледь помітно.
+      body.scale.y = 1 + 0.05 * Math.sin(time * 1.6);
+    },
+  };
 }

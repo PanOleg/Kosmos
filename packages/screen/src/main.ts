@@ -81,6 +81,7 @@ import { setShadows } from './render/shadows';
 import { MAP_VOICE, dispatchMatchEvents, type MatchEventDeps } from './match/events';
 import { stepMirrorTicks } from './match/mirrorStep';
 import { FindRun } from './meta/finds';
+import { pickStage, stationCalm, stationStageOpen } from './meta/stages';
 import { FindRenderer } from './render/finds';
 import { ErrorGate } from './frameGuard';
 import { keepScreenAwake } from './wake';
@@ -256,6 +257,7 @@ const help = new HelpOverlay();
 const station = new StationOverlay();
 function toggleStation(): void {
   station.setProgress(progress);
+  station.setStage(stationStage(), stationStageOpen(progress));
   station.toggle();
 }
 // Картка «Зв'язок із телефонами» (пункт 1.1-16): клавіша C або плашка в лобі.
@@ -306,10 +308,14 @@ let stormK = 0;
 let ambience: Ambience | null = null;
 /** Налаштування, з якими збудовано поточну арену. */
 let arenaSettings: SessionSettings;
+/** Стадія станції (3-01); до завантаження профілю — чинний вигляд. */
+let stationStage: () => number = () => 0;
+/** ?debug: window.stage(n) — показати стадію n без рівня екіпажу (для огляду вигляду). */
+let forcedStage: number | null = null;
 function makeArena(settings: SessionSettings): ArenaView {
   arenaSettings = settings;
   const map = buildConfig(settings).map;
-  const a = map.id === 'station' ? buildArena(map) : buildDesertArena(map);
+  const a = map.id === 'station' ? buildArena(map, stationStage()) : buildDesertArena(map);
   // Світла кромка високих перешкод (пункт 1.1-15).
   a.group.add(tallEdges(map.obstacles));
   fogBase = a.sky.fogDensity;
@@ -378,6 +384,48 @@ const store = (() => {
 // Збереження з міграціями й резервними копіями (пункт 1.1-03).
 const progressStore = new ProgressStore(store, String(__ASSET_V__));
 const progress = progressStore.load();
+/**
+ * Стадія станції (3-01): найвища відкрита або вибрана в «Станції» (клавіша V). Вибір — не
+ * прогрес, а налаштування вигляду цього екрана: окремий ключ, як підказки карт.
+ */
+const LOOK_KEY = 'horizon-look';
+stationStage = (): number => {
+  if (forcedStage !== null) return forcedStage;
+  // Другий екран показує чинний вигляд: прогрес екіпажу живе на головному.
+  if (params.has('watch')) return 0;
+  let picked: number | undefined;
+  try {
+    const v = Number(store?.getItem(LOOK_KEY) ?? NaN);
+    if (Number.isInteger(v)) picked = v;
+  } catch {
+    // Сховище недоступне — найвища відкрита.
+  }
+  return pickStage(stationStageOpen(progress), picked);
+};
+// Арену лобі збудовано до завантаження профілю — зі стадією 0.
+if (currentMapId === 'station' && stationStage() !== 0) {
+  discard([arena.group]);
+  arena = makeArena(lobbyView.settings);
+}
+if (DEBUG)
+  (window as unknown as { stage: (n: number) => void }).stage = (n) => {
+    forcedStage = n;
+    discard([arena.group]);
+    arena = makeArena(arenaSettings);
+  };
+function cycleStationStage(): void {
+  const open = stationStageOpen(progress);
+  const next = (stationStage() + 1) % (open + 1);
+  try {
+    store?.setItem(LOOK_KEY, String(next));
+  } catch {
+    // Не збереглось — діє до перезавантаження арени.
+  }
+  if (!match && currentMapId === 'station') {
+    discard([arena.group]);
+    arena = makeArena(arenaSettings);
+  }
+}
 if (progressStore.migratedFrom !== null)
   diag.add('сторінка', `профіль переведено з версії ${progressStore.migratedFrom}`);
 if (progressStore.source === 'new' || progressStore.source === 'backup') {
@@ -742,6 +790,7 @@ function endMatch(): void {
   // Решта сцени матчу (здібності та все, що не має власного dispose) — тим самим обходом.
   for (const o of [...scene.children]) if (o !== arena.group) discard([o]);
   arena.setDarkness(0);
+  arena.setCalm?.(true);
   arena.setReactorVisible(true);
   scene.environmentIntensity = envBase;
   stormK = 0;
@@ -885,7 +934,13 @@ window.addEventListener('keydown', (e) => {
     toggleStation();
     return;
   }
-  if (station.open) return;
+  if (station.open) {
+    if (e.code === 'KeyV' && !e.repeat) {
+      cycleStationStage();
+      station.setStage(stationStage(), stationStageOpen(progress));
+    }
+    return;
+  }
   // Повний екран — будь-коли: на телевізорі й проекторі рамка браузера лише заважає.
   if (e.code === 'KeyF' && !e.repeat) {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -1242,6 +1297,7 @@ function frameMatch(m: Match, now: number, dt: number): void {
   m.bossR.update(g.state.boss, g.state.enemies, ps, dt, time);
   // Фаза 1 Ядра: станція гасить світло, лишаються ліхтарі гравців і світні смуги.
   arena.setDarkness(m.bossR.darkness);
+  arena.setCalm?.(stationCalm(g.state.phase === 'playing' ? g.state.wave : null, m.bossR.darkness));
   arena.setReactorVisible(!m.bossR.present);
   scene.environmentIntensity = envBase * (1 - 0.85 * m.bossR.darkness);
   // Буря: серпанок густішає в кілька разів і так само плавно спадає.

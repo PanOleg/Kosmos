@@ -157,7 +157,10 @@ const WEST = Math.PI;
 const WINDOW_HALF = Math.PI / 4;
 const AIRLOCK_ANGLES = [Math.PI / 2, 0, -Math.PI / 2, Math.PI];
 
-export function buildDecor(map: MapDef): THREE.Group {
+export function buildDecor(map: MapDef, stage = 0): THREE.Group {
+  // Стадія 2 станції (3-01): у відсіку лад — палети складено, на дахах контейнерів речі.
+  const pallets = stage >= 2 ? 14 : DENSITY.pallets;
+  const roofExtras = stage >= 2 ? 3 : DENSITY.roofExtras;
   const R = map.radius;
   const hull: Part[] = [];
   const glow: Part[] = [];
@@ -577,7 +580,7 @@ export function buildDecor(map: MapDef): THREE.Group {
     if (o.tag !== 'container' || o.kind !== 'rect') continue;
     cornerMarks(o, 0.3, 0.55, 0.09, C.yellow);
     const taken = roofTaken.get(o) ?? [];
-    for (let k = 0, tries = 0; k < DENSITY.roofExtras && tries < 14; tries++) {
+    for (let k = 0, tries = 0; k < roofExtras && tries < 14; tries++) {
       const lx = (rand2() - 0.5) * (o.hw * 2 - 1.1);
       const ly = (rand2() - 0.5) * (o.hh * 2 - 0.95);
       if (taken.some(([tx, ty]) => Math.hypot(tx - lx, ty - ly) < 0.95)) continue;
@@ -623,7 +626,7 @@ export function buildDecor(map: MapDef): THREE.Group {
         );
     }
   // Ще палети й стоси листів: половина попід північною стіною.
-  for (let tries = 0, placed = 0; tries < 400 && placed < DENSITY.pallets; tries++) {
+  for (let tries = 0, placed = 0; tries < 400 && placed < pallets; tries++) {
     const a = Math.PI / 4 + 0.06 + rand2() * (Math.PI / 2 - 0.12);
     const r = placed % 2 === 0 ? 26.6 + rand2() * 1.8 : 12 + rand2() * 14;
     const x = Math.cos(a) * r;

@@ -1,6 +1,7 @@
 import { MASTERY, starCount } from '../meta/ladder';
 import type { Progress } from '../meta/progress';
 import { FINDS, albumCount } from '../meta/finds';
+import { STAGES } from '../meta/stages';
 import {
   BESTIARY,
   CREW_REWARDS,
@@ -39,6 +40,7 @@ const css = `
 .station .bst { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: calc(3 * var(--u)) calc(8 * var(--u)); font-size: calc(12 * var(--u)); }
 .station .bst b { font-weight: 400; opacity: .55; text-align: center; }
 .station .bst span { opacity: .75; }
+.station .look { font-size: calc(13 * var(--u)); opacity: .8; margin: calc(-4 * var(--u)) 0 calc(10 * var(--u)); }
 .station .alb { display: grid; grid-template-columns: auto 1fr; gap: calc(3 * var(--u)) calc(8 * var(--u)); font-size: calc(12 * var(--u)); }
 .station .alb i { font-style: normal; opacity: .4; }
 .station .alb i.t3 { opacity: 1; color: #e4f6ff; }
@@ -159,8 +161,12 @@ function albumBlock(p: Progress): string {
 }
 
 /** Уся сторінка «Станції» з профілю. */
-export function stationHtml(p: Progress): string {
-  return `<div class="box"><h2>${t.stationTitle}</h2><div class="cols">
+export function stationHtml(p: Progress, stage = { now: 0, open: 0 }): string {
+  const next = STAGES.station.levels[stage.open + 1];
+  const look = `<div class="look">${t.stageLine(stage.now, t.stageName[stage.now] ?? '')}${
+    stage.open > 0 ? ` · ${t.stagePick}` : ''
+  }${next ? ` · ${t.stageNext(next)}` : ''}</div>`;
+  return `<div class="box"><h2>${t.stationTitle}</h2>${look}<div class="cols">
     ${crewBlock(p)}${weeklyBlock(p)}${bestiaryBlock(p)}${albumBlock(p)}
     <div><h3>${t.masteryOf(starCount(p), MASTERY.total)}</h3>${masteryGrid(p)}</div>
   </div><div class="foot">${t.stationClose}</div></div>`;
@@ -169,6 +175,7 @@ export function stationHtml(p: Progress): string {
 export class StationOverlay {
   private readonly root = document.createElement('div');
   private progress: Progress | null = null;
+  private stage = { now: 0, open: 0 };
 
   constructor() {
     const style = document.createElement('style');
@@ -185,11 +192,17 @@ export class StationOverlay {
 
   setProgress(p: Progress): void {
     this.progress = p;
-    if (this.open) this.root.innerHTML = stationHtml(p);
+    if (this.open) this.root.innerHTML = stationHtml(p, this.stage);
+  }
+
+  /** Стадія станції (3-01): яка показана й яка найвища відкрита. */
+  setStage(now: number, open: number): void {
+    this.stage = { now, open };
+    if (this.open && this.progress) this.root.innerHTML = stationHtml(this.progress, this.stage);
   }
 
   show(on: boolean): void {
-    if (on && this.progress) this.root.innerHTML = stationHtml(this.progress);
+    if (on && this.progress) this.root.innerHTML = stationHtml(this.progress, this.stage);
     this.root.classList.toggle('on', on);
   }
 

@@ -39,6 +39,18 @@ const uk = {
   stationTitle: 'Станція',
   stationOpen: 'Станція',
   stationClose: 'T або Esc — закрити',
+  /** Стадії станції (3-01, D-004). */
+  stageName: [
+    'Аварія',
+    'Є струм',
+    'Відсік і лабораторія',
+    'Оранжерея цвіте',
+    'Жива планета',
+    'Дім',
+  ],
+  stageLine: (n: number, name: string) => `Вигляд станції: стадія ${n} «${name}»`,
+  stagePick: 'V — інша відкрита стадія',
+  stageNext: (level: number) => `наступна — з рівня екіпажу ${level}`,
   crewLevel: (n: number) => `Рівень екіпажу ${n}`,
   crewXp: (a: number, b: number) => `${a} / ${b} досвіду до наступного`,
   crewNext: (lvl: number, name: string) => `Рівень ${lvl}: ${name}`,
