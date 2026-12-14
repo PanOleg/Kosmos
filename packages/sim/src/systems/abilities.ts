@@ -6,6 +6,8 @@ import type { Game } from '../state';
 import { SCOUT_CHASE, SCOUT_WINDUP } from '../ai/scout';
 import { UPGRADES } from '../config/upgrades';
 import { abilityBoosted, abilityCooldownTicks } from './upgrades';
+import { MOD } from '../config/modules';
+import { hasMod } from './modules';
 
 /** Індекс класу в подіях: рендер вибирає ефект за ним. */
 export const ABILITY_CLASS_INDEX = { assault: 0, engineer: 1, medic: 2, tech: 3, kid: 4 } as const;
@@ -71,7 +73,12 @@ function activate(game: Game, p: Player): void {
       );
       break;
     case 'medic':
-      p.abilityT = secToTicks(ABILITIES.healField.duration);
+      // Маяк: поле лишається там, де ввімкнене, — ширше й довше.
+      p.abilityT = secToTicks(
+        hasMod(p, 'D_BEACON') ? MOD.beacon.duration : ABILITIES.healField.duration,
+      );
+      p.ms.fieldX = p.x;
+      p.ms.fieldY = p.y;
       break;
     case 'engineer': {
       // Щит-сфера кожному, хто стоїть поруч, і собі; повторний щит оновлює, а не додається.
@@ -83,6 +90,7 @@ function activate(game: Game, p: Player): void {
         if (sq(o.x - p.x) + sq(o.y - p.y) > radius * radius) continue;
         o.shield = o.shieldMax = hp;
         o.shieldT = secToTicks(cfg.duration);
+        o.shieldBy = p.slot;
       }
       break;
     }
@@ -107,18 +115,34 @@ function activate(game: Game, p: Player): void {
 function tickActive(game: Game, p: Player): void {
   if (p.classId !== 'medic' || p.down) return;
   const cfg = ABILITIES.healField;
-  const r2 = cfg.radius * cfg.radius;
+  const beacon = hasMod(p, 'D_BEACON');
+  const overheal = hasMod(p, 'D_OVERHEAL');
+  const radius = beacon ? MOD.beacon.radius : cfg.radius;
+  const cx = beacon ? p.ms.fieldX : p.x;
+  const cy = beacon ? p.ms.fieldY : p.y;
+  const r2 = radius * radius;
   const amount =
     (abilityBoosted(p) ? UPGRADES.abilityBoost.healPerSecond : cfg.perSecond) / TICKS_PER_SEC;
-  // Поле рухається разом із Медиком і лікує всіх живих поруч, включно з ним самим.
+  // Поле рухається разом із Медиком (з Маяком — стоїть) і лікує всіх живих поруч, і його.
   for (const o of game.state.players) {
-    if (o.down || o.hp >= o.maxHp) continue;
-    if (sq(o.x - p.x) + sq(o.y - p.y) > r2) continue;
+    if (o.down || isArmored(o.classId)) continue;
+    if (o.hp >= o.maxHp && !overheal) continue;
+    if (sq(o.x - cx) + sq(o.y - cy) > r2) continue;
+    const extra = o.hp + amount - o.maxHp;
     o.hp = Math.min(o.maxHp, o.hp + amount);
+    // Надлікування: зайве стає щитом до 30.
+    if (overheal && extra > 0 && o.shield < MOD.overheal.max) {
+      o.shield = Math.min(MOD.overheal.max, o.shield + extra);
+      if (o.shieldMax < o.shield) o.shieldMax = MOD.overheal.max;
+      o.shieldT = Math.max(o.shieldT, secToTicks(MOD.overheal.duration));
+    }
   }
 }
 
 function endAbility(game: Game, p: Player): void {
-  if (p.classId === 'assault') p.overheatT = secToTicks(ABILITIES.overload.overheat);
+  if (p.classId === 'assault')
+    p.overheatT = secToTicks(
+      hasMod(p, 'A_COOLANT') ? MOD.coolant.overheat : ABILITIES.overload.overheat,
+    );
   emit(game.events, 'abilityEnd', p.x, p.y, 0, 0, p.slot, ABILITY_CLASS_INDEX[p.classId]);
 }

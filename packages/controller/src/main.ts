@@ -13,9 +13,11 @@ import {
   type ScreenMessage,
   type ScreenPhase,
   type ShopInfo,
+  type ModuleOfferInfo,
   type UiLang,
   BUY_MEDKIT,
   BUY_LIFE,
+  BUY_REROLL,
   parsePeerServer,
   peerQuery,
   classSignSvg,
@@ -218,10 +220,20 @@ function run(room: string): void {
   const shopEl = $('shop');
   const medkitBtn = $<HTMLButtonElement>('medkit');
   const shopGuard = new ShopGuard();
+  /** Картка модуля, яку зараз переглядають (2-05, UX 4.5): другий дотик по ній — вибір. */
+  let preview = 0;
   const pressBuy = (item: number, el: HTMLElement) => {
     if ((el as HTMLButtonElement).disabled) return;
     // Палець лежав на правій половині, коли відкрився магазин, — це не покупка (TC-058).
     if (item !== BUY_LIFE && !shopGuard.canBuy(performance.now())) return;
+    if (el.classList.contains('card') && preview !== item) {
+      preview = item;
+      for (const b of document.querySelectorAll<HTMLElement>('.buy.card'))
+        b.classList.toggle('sel', b === el);
+      navigator.vibrate?.(15);
+      return;
+    }
+    preview = 0;
     buyItem = item;
     buyUntil = performance.now() + 200;
     el.classList.add('press');
@@ -233,6 +245,11 @@ function run(room: string): void {
       pressBuy(Number(b.dataset.item), b);
     });
   medkitBtn.addEventListener('pointerdown', () => pressBuy(BUY_MEDKIT, medkitBtn));
+  const rerollBtn = $<HTMLButtonElement>('reroll');
+  rerollBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    pressBuy(BUY_REROLL, rerollBtn);
+  });
   const lifeBtn = $<HTMLButtonElement>('life');
   lifeBtn.addEventListener('pointerdown', () => pressBuy(BUY_LIFE, lifeBtn));
 
@@ -368,13 +385,56 @@ function run(room: string): void {
       : '';
   };
 
+  const BUY_ICONS = ['⦿', '⛨', '✦'];
+  const BUY_KEYS = ['weapon', 'armor', 'abilityUpg'] as const;
+  /** Картки модулів (2-05, R168): три кнопки магазину стають картками, аптечку змінює «перекинути». */
+  const renderModules = (mods: ModuleOfferInfo, parts: number) => {
+    shopEl.hidden = false;
+    ability.style.display = 'none';
+    medkitBtn.hidden = true;
+    lifeBtn.hidden = true;
+    rerollBtn.hidden = mods.reroll === null;
+    if (mods.reroll !== null) {
+      rerollBtn.disabled = parts < mods.reroll;
+      $('reroll-price').textContent = `⚙ ${mods.reroll}`;
+    }
+    $('shop-title').textContent = t.moduleTitle;
+    $('shop-time').textContent = String(mods.secondsLeft);
+    document.querySelectorAll<HTMLButtonElement>('.buy').forEach((b, i) => {
+      const c = mods.cards[i];
+      b.hidden = !c;
+      if (!c) return;
+      b.classList.add('card');
+      b.classList.toggle('rare', c.rare);
+      b.classList.toggle('sel', preview === i + 1);
+      b.querySelector('.bi')!.textContent = c.icon;
+      const bn = b.querySelector<HTMLElement>('.bn')!;
+      bn.textContent = c.name;
+      const small = document.createElement('small');
+      small.textContent = c.text;
+      bn.append(small);
+      b.querySelector('.pips')!.innerHTML = '';
+      b.querySelector('.bp')!.textContent = c.rare ? '★' : '';
+      b.disabled = false;
+    });
+  };
   const renderShop = (shop: ShopInfo | null, parts: number, hp: number, maxHp: number) => {
     const fullHp = hp >= maxHp;
     const open = shop !== null;
     shopEl.hidden = !open;
     ability.style.display = open ? 'none' : '';
     medkitBtn.hidden = !open;
+    rerollBtn.hidden = true;
     lifeBtn.hidden = !shop || shop.life === null;
+    $('shop-title').textContent = t.shopUpgrades;
+    document.querySelectorAll<HTMLButtonElement>('.buy').forEach((b, i) => {
+      if (!b.classList.contains('card')) return;
+      preview = 0;
+      b.classList.remove('card', 'rare', 'sel');
+      b.hidden = false;
+      b.querySelector('.bi')!.textContent = BUY_ICONS[i]!;
+      b.querySelector('.bn')!.textContent = t[BUY_KEYS[i]!];
+    });
     if (!shop) return;
     if (shop.life !== null) {
       lifeBtn.disabled = parts < shop.life;
@@ -707,7 +767,10 @@ function run(room: string): void {
         // Малюк деталей не збирає: магазину йому не показуємо (пункт 1.1-11, Q-016).
         const shop = hasShop(m.classId) ? m.shop : null;
         shopGuard.update(shop !== null, performance.now());
-        renderShop(shop, m.parts, m.hp, m.maxHp);
+        if (m.modules) {
+          shopGuard.update(true, performance.now());
+          renderModules(m.modules, m.parts);
+        } else renderShop(shop, m.parts, m.hp, m.maxHp);
         $('hp-num').textContent = m.maxHp > 0 ? `${m.hp}/${m.maxHp}` : '';
         renderPause(m);
         renderTip(m);

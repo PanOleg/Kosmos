@@ -10,6 +10,9 @@ import {
   isArmored,
   reviveCost,
   wholeParts,
+  medkitHeal,
+  moduleDef,
+  rerollPrice,
   type ClassId,
   type Player,
   type ReviveInfo,
@@ -37,6 +40,8 @@ import {
   type UiLang,
 } from '@horizon/sim/protocol';
 import type { Link } from './transport';
+import { t as ui } from '../ui/i18n';
+import { MODULE_ICON } from '../ui/moduleIcons';
 
 export const MAX_SLOTS = 4;
 export const CLASS_IDS: ClassId[] = ['assault', 'engineer', 'medic', 'tech', 'kid'];
@@ -752,11 +757,24 @@ export class LobbyHost {
                     upgradePrice(p, 'ability', g.config.endless),
                   ],
                   medkit: p.medkitBought ? null : UPGRADES.medkit.price,
-                  medkitHeal: UPGRADES.medkit.heal,
+                  medkitHeal: medkitHeal(p),
                   life:
                     fighterCount(g.state.players) === 1 && !isArmored(p.classId) && !p.lifeBought
                       ? REVIVE.soloLifePrice
                       : null,
+                }
+              : null,
+          modules:
+            p && g && p.offer.length > 0
+              ? {
+                  secondsLeft: Math.ceil(g.state.wave.timer / TICKS_PER_SEC),
+                  cards: p.offer.map((id) => ({
+                    icon: MODULE_ICON[id],
+                    name: ui.moduleText[id]?.[0] ?? id,
+                    text: ui.moduleText[id]?.[1] ?? '',
+                    rare: !!moduleDef(id)?.rare,
+                  })),
+                  reroll: rerollPrice(p),
                 }
               : null,
           revive: rv && { ...rv, progress: Math.round(rv.progress * 20) / 20 },

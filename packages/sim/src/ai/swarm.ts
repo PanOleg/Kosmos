@@ -1,4 +1,5 @@
 import { SWARM } from '../config/enemies';
+import { meleeSparks } from '../systems/modules';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
 import { secToTicks, dcos, dsin, sq } from '../math';
@@ -51,6 +52,7 @@ export function updateSwarm(game: Game, e: Enemy, index: number): void {
   const d2 = sq(p.x - e.x) + sq(p.y - e.y);
   if (e.aiT === 0 && d2 < sq(SWARM.biteRange + game.config.player.radius)) {
     damagePlayer(game, p, e.damage, e.x, e.y);
+    if (p.mods.length > 0) meleeSparks(game, p, e, index);
     emit(game.events, 'enemyAttack', e.x, e.y, e.fx, e.fy, index, 2);
     e.aiT = secToTicks(SWARM.biteEvery);
   }

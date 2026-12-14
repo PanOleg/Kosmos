@@ -1,4 +1,5 @@
 import type { Game } from '@horizon/sim';
+import { MOD_EV_REROLL, MOD_EV_TAKEN } from '@horizon/sim';
 import { waveTitle } from '../ui/hud';
 import type { Sfx } from '../audio/sfx';
 import type { Voice } from '../audio/voice';
@@ -54,6 +55,10 @@ export function dispatchMatchEvents(m: MatchEventTarget, d: MatchEventDeps): voi
         m.hud.purchased(e.a);
         sfx.purchase(true);
       } else sfx.purchase(false);
+    } else if (e.type === 'module' && (e.value === MOD_EV_TAKEN || e.value === MOD_EV_REROLL)) {
+      // Модуль узято чи картки перекинуто (2-05): той самий відгук, що й на покупку.
+      m.hud.purchased(e.a);
+      sfx.purchase(true);
     }
     if (e.type === 'kill' && e.b >= 0 && e.b < m.waveKills.length) m.waveKills[e.b]!++;
     const def = g.config.waves[e.a];

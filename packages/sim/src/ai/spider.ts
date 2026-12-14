@@ -1,4 +1,5 @@
 import { SPIDER } from '../config/enemies';
+import { meleeSparks } from '../systems/modules';
 import { hasLineOfSight } from '../collision/world';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
@@ -145,8 +146,10 @@ export function updateSpider(game: Game, e: Enemy, index: number): void {
         e.alt = 0;
         const r2 = SPIDER.landRadius * SPIDER.landRadius;
         for (const o of game.state.players)
-          if (!o.down && sq(o.x - e.x) + sq(o.y - e.y) <= r2)
+          if (!o.down && sq(o.x - e.x) + sq(o.y - e.y) <= r2) {
             damagePlayer(game, o, e.damage, e.x, e.y);
+            if (o.mods.length > 0) meleeSparks(game, o, e, index);
+          }
         emit(game.events, 'enemyAttack', e.x, e.y, e.fx, e.fy, index, 4);
         e.ai = SPIDER_LANDED;
         e.aiT = secToTicks(SPIDER.recover);

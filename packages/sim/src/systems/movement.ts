@@ -4,6 +4,8 @@ import { DT, secToTicks } from '../math';
 import type { PlayerInput } from '../protocol';
 import type { Game } from '../state';
 import { emit } from '../events';
+import { MOD } from '../config/modules';
+import { hasMod, speedMul } from './modules';
 
 export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void {
   const cfg = game.config.player;
@@ -49,6 +51,20 @@ export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void 
     if (p.dashCd > 0) p.dashCd--;
     if (p.invuln > 0) p.invuln--;
 
+    // Модулі ривка (2-05): довгий — далі й довше; подвійний — два заряди.
+    const long = hasMod(p, 'M_LONG_DASH');
+    const twin = hasMod(p, 'M_TWIN_DASH');
+    const dTicks = long ? secToTicks(MOD.longDash.duration) : dashTicks;
+    const dSpeed = long ? MOD.longDash.distance / MOD.longDash.duration : dashSpeed;
+    const ms = p.ms;
+    if (twin) {
+      if (ms.charges < MOD.twinDash.charges && --ms.chargeT <= 0) {
+        ms.charges++;
+        ms.chargeT = ms.charges < MOD.twinDash.charges ? secToTicks(MOD.twinDash.recharge) : 0;
+      }
+      p.dashCd = p.dashT > 0 ? p.dashT : ms.charges > 0 ? 0 : ms.chargeT;
+    }
+
     // Ривок за переднім фронтом кнопки: пакет несе стан, а не подію.
     if (inp.dash && !p.prevDash && p.dashCd === 0 && p.dashT === 0) {
       let dx = mx;
@@ -63,9 +79,20 @@ export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void 
       }
       p.dashDx = dx;
       p.dashDy = dy;
-      p.dashT = dashTicks;
-      p.dashCd = secToTicks(cfg.dash.cooldown) + dashTicks;
-      if (cfg.dash.invulnerable) p.invuln = Math.max(p.invuln, dashTicks);
+      p.dashT = dTicks;
+      if (twin) {
+        if (ms.charges === MOD.twinDash.charges) ms.chargeT = secToTicks(MOD.twinDash.recharge);
+        ms.charges--;
+        p.dashCd = dTicks;
+      } else p.dashCd = secToTicks(cfg.dash.cooldown) + dTicks;
+      if (cfg.dash.invulnerable) p.invuln = Math.max(p.invuln, dTicks);
+      if (p.mods.length > 0) {
+        ms.shock.fill(-1);
+        if (hasMod(p, 'T_STATIC')) {
+          ms.stX0 = ms.stX1 = p.x;
+          ms.stY0 = ms.stY1 = p.y;
+        }
+      }
       emit(game.events, 'dash', p.x, p.y, dx, dy, p.slot);
     }
     p.prevDash = inp.dash;
@@ -75,20 +102,25 @@ export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void 
     p.buyPressed = buy !== 0 && buy !== p.prevBuy ? buy : 0;
     p.prevBuy = buy;
 
+    // Опора: скільки стоїть на місці.
+    if (ml < 0.1 && p.dashT === 0) ms.stillT++;
+    else ms.stillT = 0;
+    const run = cfg.speed * (p.mods.length > 0 ? speedMul(p) : 1);
+
     if (p.dashT > 0) {
       p.dashT--;
-      p.vx = p.dashDx * dashSpeed;
-      p.vy = p.dashDy * dashSpeed;
+      p.vx = p.dashDx * dSpeed;
+      p.vy = p.dashDy * dSpeed;
       // Після ривка лишаємо звичайну швидкість, щоб не було «гальмування в стіну».
       if (p.dashT === 0) {
-        p.vx = p.dashDx * cfg.speed;
-        p.vy = p.dashDy * cfg.speed;
+        p.vx = p.dashDx * run;
+        p.vy = p.dashDy * run;
       }
     } else {
       // Зибучі піски й замети сповільнюють крок; ривок їх перетинає.
       const slow = slowAtGame(game, p.x, p.y);
-      const tx = mx * cfg.speed * slow;
-      const ty = my * cfg.speed * slow;
+      const tx = mx * run * slow;
+      const ty = my * run * slow;
       let dvx = tx - p.vx;
       let dvy = ty - p.vy;
       const dl = Math.sqrt(dvx * dvx + dvy * dvy);
@@ -108,5 +140,11 @@ export function updatePlayers(game: Game, inputs: readonly PlayerInput[]): void 
     const r = resolveCircle(game.world, p.x + p.vx * DT, p.y + p.vy * DT, cfg.radius);
     p.x = r.x;
     p.y = r.y;
+    // Статичний слід тягнеться за ривком і живе ще 2 с після нього.
+    if (p.dashT > 0 && p.mods.length > 0 && hasMod(p, 'T_STATIC')) {
+      ms.stX1 = p.x;
+      ms.stY1 = p.y;
+      ms.stT = secToTicks(MOD.static.duration);
+    }
   }
 }

@@ -1295,9 +1295,7 @@ function stageDecor(
     // 1. Мох на брилах і пнях (зелені шапки), папороть біля коріння дерев.
     for (const o of circles)
       if (tagOf(o) !== 'tree' && o.tag !== 'core')
-        solid.push(
-          part(LOW, 0x4f9a3a, P(o.x, o.y, o.height + 0.02), [o.r * 1.4, 0.18, o.r * 1.4]),
-        );
+        solid.push(part(LOW, 0x4f9a3a, P(o.x, o.y, o.height + 0.02), [o.r * 1.4, 0.18, o.r * 1.4]));
     for (const o of circles)
       if (tagOf(o) === 'tree')
         for (let k = 0; k < 6; k++) {

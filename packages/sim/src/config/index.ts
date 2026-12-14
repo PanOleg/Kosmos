@@ -158,3 +158,4 @@ export * from './threat';
 export * from './capsules';
 export * from './coreWeak';
 export * from './mapEvents';
+export * from './modules';

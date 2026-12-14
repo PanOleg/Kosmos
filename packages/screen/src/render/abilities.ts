@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ABILITIES, type Game, type GameEvent } from '@horizon/sim';
+import { ABILITIES, MOD, hasMod, type Game, type GameEvent } from '@horizon/sim';
 import type { Sfx } from '../audio/sfx';
 import type { GameCamera } from './camera';
 import type { ParticleSystem } from './particles';
@@ -195,17 +195,22 @@ export class AbilityRenderer {
       const on = !!p && p.classId === 'medic' && p.abilityT > 0 && !p.down;
       ring.visible = on;
       if (!on) continue;
-      ring.position.x = toX(p.x);
-      ring.position.z = toZ(p.y);
-      const pulse = 1 + Math.sin(time * 6) * 0.02;
+      // Маяк (2-05): поле стоїть там, де ввімкнене, і ширше.
+      const beacon = hasMod(p, 'D_BEACON');
+      const fx = beacon ? p.ms.fieldX : p.x;
+      const fy = beacon ? p.ms.fieldY : p.y;
+      const size = beacon ? MOD.beacon.radius / ABILITIES.healField.radius : 1;
+      ring.position.x = toX(fx);
+      ring.position.z = toZ(fy);
+      const pulse = (1 + Math.sin(time * 6) * 0.02) * size;
       ring.scale.set(pulse, 1, pulse);
       if (Math.random() < 0.6) {
         const a = Math.random() * Math.PI * 2;
-        const r = Math.random() * ABILITIES.healField.radius;
+        const r = Math.random() * ABILITIES.healField.radius * size;
         this.sparks.emit(
-          toX(p.x) + Math.cos(a) * r,
+          toX(fx) + Math.cos(a) * r,
           0.1,
-          toZ(p.y) + Math.sin(a) * r,
+          toZ(fy) + Math.sin(a) * r,
           0,
           1.6,
           0,

@@ -12,8 +12,8 @@ export interface KeyLayout {
   right: string[];
   dash: string[];
   ability: string[];
-  /** Покупки між хвилями: зброя, броня, здібність, аптечка, запасне життя (TC-014). */
-  buy: [string, string, string, string, string];
+  /** Покупки між хвилями: зброя, броня, здібність, аптечка, запасне життя (TC-014); шоста — перекинути картки модулів. */
+  buy: [string, string, string, string, string, string];
 }
 
 export const LAYOUT_WASD: KeyLayout = {
@@ -23,7 +23,7 @@ export const LAYOUT_WASD: KeyLayout = {
   right: ['KeyD'],
   dash: ['Space'],
   ability: ['ShiftLeft', 'KeyE'],
-  buy: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'],
+  buy: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'],
 };
 
 export const LAYOUT_ARROWS: KeyLayout = {
@@ -33,7 +33,7 @@ export const LAYOUT_ARROWS: KeyLayout = {
   right: ['ArrowRight'],
   dash: ['Enter', 'Numpad0'],
   ability: ['ShiftRight', 'Slash'],
-  buy: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5'],
+  buy: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6'],
 };
 
 const pressed = new Set<string>();

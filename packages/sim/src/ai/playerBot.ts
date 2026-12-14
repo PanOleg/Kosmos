@@ -576,6 +576,11 @@ export function botInput(
 
   // Між хвилями (чергуємо натискання, щоб був фронт): спершу аптечка, якщо поранений, і друге
   // життя одинака; далі — найдешевше покращення, за рівної ціни — зброя.
+  // Картки модулів (2-05, R170): бот бере першу — класову.
+  if (p.offer.length > 0) {
+    if (s.tick % 2 === 0) out.buy = 1;
+    return;
+  }
   if (shopOpen(game) && s.tick % 2 === 0) {
     const parts = wholeParts(p);
     if (p.hp < p.maxHp * 0.6 && !p.medkitBought && parts >= UPGRADES.medkit.price) {

@@ -123,6 +123,10 @@ export function spawnEnemy(game: Game, type: EnemyType, x: number, y: number, gr
     e.stuckY = y;
     e.stuckT = 0;
     e.stuckN = 0;
+    e.chillT = 0;
+    e.chillMul = 1;
+    e.sparkCd = 0;
+    e.staticCd = 0;
     s.enemiesAlive++;
     emit(game.events, 'spawn', x, y, 0, 0, i);
     return i;
@@ -337,6 +341,10 @@ export function updateEnemies(game: Game): void {
     steer.x = 0;
     steer.y = 0;
     seeking = false;
+    // Таймери модулів гравців (2-05): сповільнення, Іскри, статичний слід.
+    if (e.chillT > 0 && --e.chillT === 0) e.chillMul = 1;
+    if (e.sparkCd > 0) e.sparkCd--;
+    if (e.staticCd > 0) e.staticCd--;
     // Заглушений ЕМІ: стоїть, не атакує, вразливий (автоприціл бере його охочіше).
     if (e.stun > 0 && e.type !== 'core') {
       e.stun--;
@@ -394,7 +402,7 @@ export function updateEnemies(game: Game): void {
     if (e.type === 'core') continue;
 
     // Наземні в'язнуть у пісках і заметах так само, як гравці; дрони — ні.
-    const slow = e.air ? 1 : slowAtGame(game, e.x, e.y);
+    const slow = (e.air ? 1 : slowAtGame(game, e.x, e.y)) * e.chillMul;
     let wx = steer.x * e.speed * slow;
     let wy = steer.y * e.speed * slow;
     // Панцир повертає корпус сам, повільно; решта дивиться, куди йде.

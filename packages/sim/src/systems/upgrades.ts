@@ -12,6 +12,8 @@ import type { Player } from '../entities/player';
 import { REVIVE } from '../config/revive';
 import { emit } from '../events';
 import { secToTicks } from '../math';
+import { MOD } from '../config/modules';
+import { hasMod, moduleBuy } from './modules';
 import type { Game } from '../state';
 
 /** Магазин відкритий у паузі перед хвилею (DECISIONS.md, п. 26). */
@@ -57,11 +59,18 @@ export function abilityBoosted(p: Player): boolean {
   return p.upg.ability >= MAX_UPGRADE_LEVEL;
 }
 
+/** Скільки здоров'я повертає аптечка цьому гравцеві (Польовий ремонт — більше). */
+export function medkitHeal(p: Player): number {
+  return hasMod(p, 'M_FIELD_KIT') ? MOD.fieldKit.heal : UPGRADES.medkit.heal;
+}
+
 export function updateUpgrades(game: Game): void {
   const open = shopOpen(game);
   for (const p of game.state.players) {
     const item = p.buyPressed;
-    if (item === 0 || !open) continue;
+    if (item === 0) continue;
+    // Картки модулів ідуть перед магазином і не залежать від нього (R167).
+    if (moduleBuy(game, p, item) || !open) continue;
     if (item === BUY_LIFE) {
       // Соло: додаткове життя, раз за матч (DECISIONS.md, п. 12).
       const price = REVIVE.soloLifePrice;
@@ -90,7 +99,7 @@ export function updateUpgrades(game: Game): void {
       p.parts -= price;
       p.stats.partsSpent += price;
       p.medkitBought = true;
-      p.hp = Math.min(p.maxHp, p.hp + UPGRADES.medkit.heal);
+      p.hp = Math.min(p.maxHp, p.hp + medkitHeal(p));
       emit(game.events, 'purchase', p.x, p.y, 0, 0, p.slot, item, 1);
       continue;
     }

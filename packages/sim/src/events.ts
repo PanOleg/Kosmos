@@ -4,6 +4,8 @@
  */
 export type GameEventType =
   | 'dash'
+  /** Модулі (2-05): a — слот, b — номер модуля (−1 — немає), c — вид (systems/modules.ts). */
+  | 'module'
   | 'shot'
   | 'hit'
   | 'weakHit'

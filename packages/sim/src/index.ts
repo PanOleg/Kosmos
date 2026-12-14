@@ -30,6 +30,7 @@ import { updatePickups } from './systems/pickups';
 import { createCapsuleState, updateCapsules } from './systems/capsules';
 import { createMapEventState, updateMapEvent } from './systems/mapEvents';
 import { createWaveState, startWave, updateWaves } from './systems/waves';
+import { updateModules } from './systems/modules';
 
 export interface PlayerSlotSetup {
   classId: ClassId;
@@ -48,6 +49,8 @@ export function createGame(
   const state: GameState = {
     tick: 0,
     rng: createRng(seed),
+    modSeed: (seed ^ 0x27d4eb2f) >>> 0,
+    modRare: 0,
     phase: 'playing',
     players: slots.map((s, i) => {
       const sp = spawns[i % spawns.length]!;
@@ -106,6 +109,7 @@ export function step(game: Game, inputs: readonly PlayerInput[]): GameState {
   const s = game.state;
   if (s.phase !== 'playing') return s;
   updatePlayers(game, inputs);
+  updateModules(game);
   updateUpgrades(game);
   updateRevive(game);
   updateAbilities(game);
@@ -172,7 +176,15 @@ export type { BossState } from './entities/boss';
 export type { MapEventState } from './systems/mapEvents';
 export { slowAtGame, healRateAt } from './systems/mapEvents';
 export { abilityReadiness, ABILITY_CLASS_INDEX } from './systems/abilities';
-export { shopOpen, upgradePrice, wholeParts } from './systems/upgrades';
+export { shopOpen, upgradePrice, wholeParts, medkitHeal } from './systems/upgrades';
+export { hasMod, rerollPrice, modulePool, buildOffer, offersAfter } from './systems/modules';
+export {
+  MOD_EV_OFFER,
+  MOD_EV_TAKEN,
+  MOD_EV_REROLL,
+  MOD_EV_PARTS,
+  MOD_EV_FIRE,
+} from './systems/modules';
 export { reviveCost, downedAllyNear } from './systems/revive';
 export { GUNNER_HIDE, GUNNER_PEEK, GUNNER_SEEK, GUNNER_OPEN, GUNNER_RETURN } from './ai/gunner';
 export { matchSummary } from './systems/summary';

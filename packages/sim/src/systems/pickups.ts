@@ -1,4 +1,6 @@
 import { isArmored } from '../config/classes';
+import { MOD } from '../config/modules';
+import { hasMod } from './modules';
 import { PICKUPS } from '../config/waves';
 import { resolveCircle } from '../collision/world';
 import { emit } from '../events';
@@ -42,6 +44,7 @@ export function updatePickups(game: Game): void {
   const cfg = game.config.player;
   const grab2 = cfg.pickupRadius * cfg.pickupRadius;
   const lock2 = grab2 * cfg.pickupLockMul * cfg.pickupLockMul;
+  const magnet2 = MOD.magnet.radius * MOD.magnet.radius;
   for (const p of s.pickups) {
     if (!p.alive) continue;
     p.px = p.x;
@@ -55,13 +58,19 @@ export function updatePickups(game: Game): void {
     // Під час «пилососа» після хвилі радіус необмежений.
     const vacuum = s.wave.phase === 'vacuum';
     const held = p.magnet >= 0 ? s.players[p.magnet] : undefined;
-    if (!held || held.down || (!vacuum && sq(held.x - p.x) + sq(held.y - p.y) > lock2)) {
+    const lock =
+      held && held.mods.length > 0 && hasMod(held, 'M_MAGNET')
+        ? magnet2 * cfg.pickupLockMul * cfg.pickupLockMul
+        : lock2;
+    if (!held || held.down || (!vacuum && sq(held.x - p.x) + sq(held.y - p.y) > lock)) {
       p.magnet = -1;
-      let bestD = vacuum ? Infinity : grab2;
+      let bestD = Infinity;
       for (const pl of s.players) {
         if (pl.down || !collects(game, pl)) continue;
         const d = sq(pl.x - p.x) + sq(pl.y - p.y);
-        if (d < bestD) {
+        // Магніт (2-05) тягне деталі здалеку.
+        const reach = pl.mods.length > 0 && hasMod(pl, 'M_MAGNET') ? magnet2 : grab2;
+        if (d < bestD && (vacuum || d < reach)) {
           bestD = d;
           p.magnet = pl.slot;
         }

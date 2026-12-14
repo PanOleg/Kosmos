@@ -18,6 +18,12 @@ export interface Projectile {
   radius: number;
   /** Летить на висоті дронів: низькі перешкоди не зупиняють, наземних ворогів не зачіпає. */
   air: boolean;
+  /** Модулі (2-05): ще раз пробити ціль; кого пропустити; вибух; рикошет; сповільнення. */
+  pierce: boolean;
+  skip: number;
+  burst: boolean;
+  bounce: boolean;
+  tranq: boolean;
 }
 
 export function createProjectilePool(capacity: number): Projectile[] {
@@ -38,6 +44,11 @@ export function createProjectilePool(capacity: number): Projectile[] {
       knockback: 0,
       radius: 0.1,
       air: false,
+      pierce: false,
+      skip: -1,
+      burst: false,
+      bounce: false,
+      tranq: false,
     });
   return pool;
 }

@@ -5,6 +5,8 @@ import { emit } from '../events';
 import { TICKS_PER_SEC, secToTicks, sq } from '../math';
 import type { Game } from '../state';
 import { wholeParts } from './upgrades';
+import { MOD } from '../config/modules';
+import { hasMod } from './modules';
 
 /**
  * Ціна підйому для цього рятівника зараз: 30% його деталей, не менше мінімуму хвилі (який росте
@@ -47,10 +49,10 @@ export function onPlayerDown(p: Player): void {
   p.reviveT = 0;
 }
 
-function standUp(game: Game, p: Player, x = p.x, y = p.y): void {
+function standUp(game: Game, p: Player, x = p.x, y = p.y, hpFrac: number = REVIVE.hpFrac): void {
   p.down = false;
   p.out = false;
-  p.hp = Math.max(1, Math.round(p.maxHp * REVIVE.hpFrac));
+  p.hp = Math.max(1, Math.round(p.maxHp * hpFrac));
   p.x = p.px = x;
   p.y = p.py = y;
   p.invuln = secToTicks(REVIVE.invuln);
@@ -108,13 +110,15 @@ export function updateRevive(game: Game): void {
       p.reviveT = 0;
       emit(game.events, 'reviveStart', p.x, p.y, 0, 0, p.slot, ally);
     }
-    if (++p.reviveT >= hold) {
+    // Охоронець: піднімає вдвічі швидше, піднятий встає з більшим здоров'ям.
+    const guardian = p.mods.length > 0 && hasMod(p, 'M_GUARDIAN');
+    if (++p.reviveT >= (guardian ? Math.round(hold * MOD.guardian.holdMul) : hold)) {
       const cost = reviveCost(game, p);
       const o = s.players[ally]!;
       p.parts -= cost;
       p.stats.partsSpent += cost;
       p.stats.revives++;
-      standUp(game, o);
+      standUp(game, o, o.x, o.y, guardian ? MOD.guardian.hpFrac : REVIVE.hpFrac);
       emit(game.events, 'revived', o.x, o.y, 0, 0, ally, p.slot, cost);
       p.reviving = -1;
       p.reviveT = 0;

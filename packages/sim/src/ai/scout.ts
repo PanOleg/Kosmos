@@ -1,4 +1,5 @@
 import { SCOUT } from '../config/enemies';
+import { meleeSparks } from '../systems/modules';
 import type { Enemy } from '../entities/enemy';
 import { emit } from '../events';
 import { secToTicks, dcos, dsin } from '../math';
@@ -28,8 +29,10 @@ export function updateScout(game: Game, e: Enemy, index: number): void {
       if (p && !p.down) {
         const dx = p.x - e.x;
         const dy = p.y - e.y;
-        if (dx * dx + dy * dy <= SCOUT.hitRange * SCOUT.hitRange)
+        if (dx * dx + dy * dy <= SCOUT.hitRange * SCOUT.hitRange) {
           damagePlayer(game, p, e.damage, e.x, e.y);
+          if (p.mods.length > 0) meleeSparks(game, p, e, index);
+        }
         // Невеликий випад уперед: удар читається як рух, а не як магія.
         const l = Math.sqrt(dx * dx + dy * dy) || 1;
         e.vx += (dx / l) * 6;

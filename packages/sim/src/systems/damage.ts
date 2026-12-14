@@ -8,6 +8,9 @@ import type { Game } from '../state';
 import { dropParts } from './pickups';
 import { onPlayerDown } from './revive';
 import { corePhaseDown, onCoreKilled, coreDamageMul } from '../ai/core';
+import { MOD, MODULE_INDEX } from '../config/modules';
+import { secToTicks } from '../math';
+import { blast, cleanDodge, hasMod, MOD_EV_FIRE, teamHas } from './modules';
 
 export function damagePlayer(
   game: Game,
@@ -16,7 +19,12 @@ export function damagePlayer(
   fromX: number,
   fromY: number,
 ): void {
-  if (p.down || p.invuln > 0 || amount <= 0) return;
+  if (p.down || amount <= 0) return;
+  if (p.invuln > 0) {
+    // Чисте ухилення: ривок крізь удар повертає ривок.
+    if (p.mods.length > 0) cleanDodge(game, p);
+    return;
+  }
   if (isArmored(p.classId)) {
     emit(game.events, 'armorBlock', p.x, p.y, fromX, fromY, p.slot);
     return;
@@ -26,7 +34,14 @@ export function damagePlayer(
     const absorbed = Math.min(p.shield, amount);
     p.shield -= absorbed;
     amount -= absorbed;
-    if (p.shield <= 0) p.shieldT = 0;
+    if (p.shield <= 0) {
+      p.shieldT = 0;
+      // Нова: щит-сферу Інженера зламано шкодою — вибух навколо носія.
+      const by = game.state.players[p.shieldBy];
+      p.shieldBy = -1;
+      if (by && hasMod(by, 'E_NOVA'))
+        blast(game, p.x, p.y, MOD.nova.radius, MOD.nova.damage, MOD.nova.knock, by.slot);
+    }
     emit(game.events, 'armorBlock', p.x, p.y, fromX, fromY, p.slot, 1, absorbed);
     if (amount <= 0) return;
   }
@@ -34,6 +49,20 @@ export function damagePlayer(
   p.stats.damageTaken += amount;
   emit(game.events, 'playerHit', p.x, p.y, fromX, fromY, p.slot, 0, amount);
   if (p.hp <= 0) knockDown(game, p);
+  else if (
+    p.hp < p.maxHp * MOD.secondWind.below &&
+    !p.ms.windUsed &&
+    p.mods.length > 0 &&
+    hasMod(p, 'M_SECOND_WIND')
+  ) {
+    // Запасний щит: раз за хвилю, коли здоров'я падає нижче чверті.
+    p.ms.windUsed = true;
+    p.shield = Math.max(p.shield, MOD.secondWind.shield);
+    p.shieldMax = Math.max(p.shield, p.shieldMax);
+    p.shieldT = Math.max(p.shieldT, secToTicks(MOD.secondWind.duration));
+    p.shieldBy = -1;
+    emit(game.events, 'module', p.x, p.y, 0, 0, p.slot, MODULE_INDEX.M_SECOND_WIND, MOD_EV_FIRE);
+  }
 }
 
 /** Гравець падає незалежно від здоров'я й невразливості (затягнуло в шлюз). */
@@ -63,7 +92,11 @@ export function damageEnemy(
 ): void {
   if (!e.alive) return;
   // Модифікатор «Скляна гармата»: гравці б'ють сильніше (вороги — теж, через mods).
-  if (bySlot >= 0) amount *= game.config.rules.playerDamageMul;
+  if (bySlot >= 0) {
+    amount *= game.config.rules.playerDamageMul;
+    // Заземлення: заглушені вороги дістають більше від усіх гравців.
+    if (e.stun > 0 && teamHas(game, 'T_GROUND')) amount *= MOD.ground.damageMul;
+  }
   // Ядро між фазами невразливе: удар видно, але шкоди немає.
   if (e.type === 'core' && game.state.boss.transition > 0) {
     emit(game.events, 'armor', e.x, e.y, -kx, -ky, index);
@@ -104,7 +137,11 @@ export function killEnemy(game: Game, e: Enemy, index: number, bySlot: number): 
   game.state.enemiesAlive--;
   game.state.tally[e.type].kills++;
   const p = game.state.players[bySlot];
-  if (p) p.stats.kills++;
+  if (p) {
+    p.stats.kills++;
+    if (p.mods.length > 0 && hasMod(p, 'M_ADRENALINE'))
+      p.ms.adrenT = secToTicks(MOD.adrenaline.duration);
+  }
   let parts = ENEMIES[e.type].parts;
   if (e.summoned) {
     // Підкріплення боса: деталі лише до стелі за хвилю (I-06).

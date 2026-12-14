@@ -1,4 +1,5 @@
 import { fighterCount } from '../config/classes';
+import { autoPickModules, offerModules } from './modules';
 import { jamAirlock } from './mapEvents';
 import { groupCount, groupUnits } from '../economy';
 import { randInt } from '../rng';
@@ -108,8 +109,13 @@ export function startWave(game: Game, index: number): void {
   w.turretsPlaced = 0;
   w.summonedParts = 0;
   // Нова пауза — нова аптечка в магазині; вибулі повертаються.
-  for (const p of game.state.players) p.medkitBought = false;
+  for (const p of game.state.players) {
+    p.medkitBought = false;
+    p.ms.windUsed = false;
+  }
   returnOutPlayers(game);
+  // Модулі (2-05): після кожної другої хвилі — картки, пауза довша.
+  if (index > 0) offerModules(game, index);
   emit(game.events, 'wavePause', 0, 0, 0, 0, index, 0, def.pause);
 }
 
@@ -135,6 +141,7 @@ export function updateWaves(game: Game): void {
 
   if (w.phase === 'pause') {
     if (--w.timer > 0) return;
+    autoPickModules(game);
     w.phase = 'active';
     w.timer = 0;
     emit(game.events, 'waveStart', 0, 0, 0, 0, w.index);

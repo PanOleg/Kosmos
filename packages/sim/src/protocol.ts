@@ -19,6 +19,8 @@ export const BUY_ABILITY = 3;
 export const BUY_MEDKIT = 4;
 /** Соло: додаткове життя (автопідйом). */
 export const BUY_LIFE = 5;
+/** Перекинути картки модулів (2-05, R169). */
+export const BUY_REROLL = 6;
 
 export function emptyInput(): PlayerInput {
   return { move: { x: 0, y: 0 }, ability: false, dash: false, buy: 0 };
@@ -109,6 +111,8 @@ export type ScreenMessage =
       wave: number;
       /** Магазин між хвилями; null — закритий. */
       shop: ShopInfo | null;
+      /** Картки модулів (2-05); null — вибору немає. */
+      modules: ModuleOfferInfo | null;
       /** Поруч упалий напарник: кнопка здібності стає «підняти». */
       revive: ReviveInfo | null;
       /** Секунди до вибування, якщо впав; −1 — вибув до наступної хвилі. */
@@ -246,6 +250,21 @@ export interface ReviveInfo {
 }
 
 /** Стан магазину для пульта: рівні й ціни наступного рівня (null — максимум). */
+/** Картка модуля для пульта: тексти вже мовою екрана (пункт 2-13). */
+export interface ModuleCardInfo {
+  icon: string;
+  name: string;
+  text: string;
+  rare: boolean;
+}
+
+export interface ModuleOfferInfo {
+  secondsLeft: number;
+  cards: ModuleCardInfo[];
+  /** Ціна перекидання; null — більше не можна. */
+  reroll: number | null;
+}
+
 export interface ShopInfo {
   /** Секунди до кінця паузи. */
   secondsLeft: number;

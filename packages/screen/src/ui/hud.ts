@@ -8,8 +8,14 @@ import {
   upgradePrice,
   wavePreview,
   wholeParts,
+  medkitHeal,
+  moduleDef,
+  rerollPrice,
+  BUY_REROLL,
   type Game,
+  type Player,
 } from '@horizon/sim';
+import { MODULE_ICON } from './moduleIcons';
 import { classSignSvg, type DroppedInfo, type PauseInfo } from '@horizon/sim/protocol';
 import { classColor, hexCss } from '../render/palette';
 import { toX, toZ } from '../render/coords';
@@ -119,6 +125,15 @@ const css = `
 .shop .sh { font-size: 22u; opacity: .55; text-align: center; }
 .hud-card .st { font-size: 22u; font-weight: 800; letter-spacing: .1em; color: #ff6a5a; margin-top: 3u; min-height: 0; }
 .hud-card .st:empty { display: none; }
+.hud-card .md { display: flex; gap: 4u; font-size: 22u; margin-top: 3u; }
+.hud-card .md:empty { display: none; }
+.shop .mc { display: grid; grid-template-columns: 30u minmax(0, 1fr); gap: 0 6u; align-items: center; margin: 2u -6u 0; padding: 3u 6u; border-radius: 6u; background: rgba(255,255,255,.04); }
+.shop .mc .ic { grid-row: span 2; font-size: 26u; text-align: center; }
+.shop .mc b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop .mc small { font-size: 18u; opacity: .75; line-height: 1.15; }
+.shop .mc.rare { box-shadow: inset 0 0 0 1px rgba(255,210,90,.7); }
+.shop .mc.rare b::after { content: ' ★'; color: #ffd25a; }
+.shop .mt { font-size: 20u; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
 /* Мітки над персонажами стоять у (0,0) і їздять через transform: без перерахунку розкладки щокадру. */
 .downmark, .pingmark, .over, .arrow, .pmark { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
 .downmark { text-align: center; }
@@ -189,6 +204,9 @@ interface Card {
   parts: HTMLElement;
   status: HTMLElement;
   lastParts: number;
+  /** Узяті модулі під карткою (2-05, R168). */
+  mods: HTMLElement;
+  modsSig: string;
 }
 
 /** DOM-шар поверх канви: оновлюється щокадру, але textContent/innerHTML — лише при зміні. */
@@ -275,7 +293,7 @@ export class Hud {
         el.style[side] = 'calc(14 * var(--u))';
         el.style.top = 'calc(14 * var(--u))';
       } else if (side === 'right') el.classList.add('r');
-      el.innerHTML = `${portrait(color)}<div class="row"><span class="cls"><span style="opacity:.6">P${p.slot + 1}</span> <span style="color:${color}">${classSignSvg(p.classId)}${t.className[p.classId]}</span></span><span class="parts">⚙ 0</span></div><div class="bar"><i style="background:${color};width:100%"></i></div><div class="ab"><i style="background:${color}"></i></div><div class="st"></div>`;
+      el.innerHTML = `${portrait(color)}<div class="row"><span class="cls"><span style="opacity:.6">P${p.slot + 1}</span> <span style="color:${color}">${classSignSvg(p.classId)}${t.className[p.classId]}</span></span><span class="parts">⚙ 0</span></div><div class="bar"><i style="background:${color};width:100%"></i></div><div class="ab"><i style="background:${color}"></i></div><div class="st"></div><div class="md"></div>`;
       (corner < 2 ? this.root : this.bottomRow).appendChild(el);
       this.cards.push({
         el,
@@ -285,6 +303,8 @@ export class Hud {
         status: el.querySelector('.st')!,
         parts: el.querySelector('.parts')!,
         lastParts: 0,
+        mods: el.querySelector('.md')!,
+        modsSig: '',
       });
       const over = document.createElement('div');
       over.className = 'over';
@@ -331,7 +351,8 @@ export class Hud {
   }
 
   private renderShop(game: Game): void {
-    const open = shopOpen(game);
+    // Картки модулів показуються й без магазину (модифікатор «Без магазину»).
+    const open = shopOpen(game) || game.state.players.some((p) => p.offer.length > 0);
     this.shop.classList.toggle('on', open);
     // Підказка керування внизу заважала б панелі.
     if (open) this.hint.style.opacity = '0';
@@ -345,7 +366,7 @@ export class Hud {
       s.players
         .map(
           (p) =>
-            `${p.upg.weapon}${p.upg.armor}${p.upg.ability}${wholeParts(p)}${p.medkitBought}${Math.ceil(p.hp)}`,
+            `${p.upg.weapon}${p.upg.armor}${p.upg.ability}${wholeParts(p)}${p.medkitBought}${Math.ceil(p.hp)}${p.offer.join()}`,
         )
         .join('|') + Math.ceil(s.wave.timer / TICKS_PER_SEC);
     if (sig === this.shopSig) return;
@@ -356,19 +377,22 @@ export class Hud {
     const cols = s.players
       .map((p) => {
         const color = hexCss(classColor(p.classId));
+        if (p.offer.length > 0)
+          return `<div class="col" data-slot="${p.slot}" style="border-color:${color}"><div class="nm"><span style="color:${color}">P${p.slot + 1} ${t.className[p.classId]}</span><span class="pr">⚙ ${wholeParts(p)}</span></div>${offerHtml(p)}</div>`;
         const rows = (['weapon', 'armor', 'ability'] as const)
           .map(
             (id, i) =>
               `<div class="ln"><span>${i + 1} · ${t.upgradeName[id]}</span>${pips(p.upg[id])}<span class="pr">${price(upgradePrice(p, id, game.config.endless))}</span></div>`,
           )
           .join('');
-        return `<div class="col" data-slot="${p.slot}" style="border-color:${color}"><div class="nm"><span style="color:${color}">P${p.slot + 1} ${t.className[p.classId]}</span><span class="pr">⚙ ${wholeParts(p)}</span></div>${rows}<div class="ln heal${!p.medkitBought && p.hp < p.maxHp ? ' want' : ''}"><span>4 · ✚ ${t.medkit}</span><span class="hpv">+${UPGRADES.medkit.heal} ❤</span><span class="pr">${p.medkitBought ? '✓' : price(UPGRADES.medkit.price)}</span></div>${s.players.length === 1 ? `<div class="ln"><span>5 · ${t.extraLife}</span><span></span><span class="pr">${p.lifeBought ? '✓' : price(REVIVE.soloLifePrice)}</span></div>` : ''}</div>`;
+        return `<div class="col" data-slot="${p.slot}" style="border-color:${color}"><div class="nm"><span style="color:${color}">P${p.slot + 1} ${t.className[p.classId]}</span><span class="pr">⚙ ${wholeParts(p)}</span></div>${rows}<div class="ln heal${!p.medkitBought && p.hp < p.maxHp ? ' want' : ''}"><span>4 · ✚ ${t.medkit}</span><span class="hpv">+${medkitHeal(p)} ❤</span><span class="pr">${p.medkitBought ? '✓' : price(UPGRADES.medkit.price)}</span></div>${s.players.length === 1 ? `<div class="ln"><span>5 · ${t.extraLife}</span><span></span><span class="pr">${p.lifeBought ? '✓' : price(REVIVE.soloLifePrice)}</span></div>` : ''}</div>`;
       })
       .join('');
     const flashing = [...this.shop.querySelectorAll('.col.flash')].map(
       (c) => (c as HTMLElement).dataset.slot,
     );
-    this.shop.innerHTML = `<div class="ttl">${t.shopTitle(Math.ceil(s.wave.timer / TICKS_PER_SEC))}</div><div class="cols">${cols}</div><div class="sh">${t.shopHint}</div>`;
+    const choosing = s.players.some((p) => p.offer.length > 0);
+    this.shop.innerHTML = `<div class="ttl">${t.shopTitle(Math.ceil(s.wave.timer / TICKS_PER_SEC))}</div><div class="cols">${cols}</div><div class="sh">${choosing ? t.moduleHint : t.shopHint}</div>`;
     for (const slot of flashing)
       this.shop.querySelector(`.col[data-slot="${slot}"]`)?.classList.add('flash');
   }
@@ -502,6 +526,13 @@ export class Hud {
         c.parts.classList.add('pop');
         c.lastParts = parts;
       }
+      const msig = p.mods.join() + p.offer.length;
+      if (msig !== c.modsSig) {
+        c.modsSig = msig;
+        c.mods.innerHTML = p.mods
+          .map((id) => `<span title="${t.moduleText[id]?.[0] ?? id}">${MODULE_ICON[id]}</span>`)
+          .join('');
+      }
       c.el.style.opacity = p.out ? '0.35' : p.down ? '0.6' : '1';
       // Мало здоров'я — картка пульсує червоним: напарники бачать, кого прикрити.
       c.el.classList.toggle('low', !p.down && p.hp < p.maxHp * LOW_HP);
@@ -581,6 +612,23 @@ export class Hud {
   destroy(): void {
     this.root.remove();
   }
+}
+
+/** Картки вибору модуля в колонці гравця (R168): значок, назва, опис; рідкісна — із зіркою. */
+function offerHtml(p: Player): string {
+  const cards = p.offer
+    .map((id, i) => {
+      const [name, text] = t.moduleText[id] ?? [id, ''];
+      const rare = moduleDef(id)?.rare ? ' rare' : '';
+      return `<div class="mc${rare}"><span class="ic">${MODULE_ICON[id]}</span><b>${i + 1} · ${name}</b><small>${text}</small></div>`;
+    })
+    .join('');
+  const price = rerollPrice(p);
+  const reroll =
+    price === null
+      ? ''
+      : `<div class="ln"><span>${BUY_REROLL} · ${t.moduleReroll}</span><span></span><span class="pr">⚙${price}</span></div>`;
+  return `<div class="mt">${t.moduleTitle}</div>${cards}${reroll}`;
 }
 
 /** Портрет класу: шолом із візором кольору класу (SVG, як іконки на концепті hud.jpg). */

@@ -621,8 +621,8 @@ transformed.y += max(0.0, legS * cos(instanceAnim.x)) * instanceAnim.y * 0.4 * l
         glowTex
           ? '#include <emissivemap_fragment>\nfloat glowA = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));\ntotalEmissiveRadiance = totalEmissiveRadiance * vInstGlow * 0.42 + vec3(1.0, 0.12, 0.08) * max(0.0, vInstGlow - 2.0) * 0.6 * smoothstep(0.02, 0.1, glowA) + vInstEm;'
           : lum
-          ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vInstEm.r * 0.42 + vec3(1.0, 0.12, 0.08) * max(0.0, vInstEm.r - 2.0) * 0.6;'
-          : '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vInstEm;',
+            ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vInstEm.r * 0.42 + vec3(1.0, 0.12, 0.08) * max(0.0, vInstEm.r - 2.0) * 0.6;'
+            : '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vInstEm;',
       );
   };
   mat.customProgramCacheKey = () =>

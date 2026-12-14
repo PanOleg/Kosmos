@@ -77,7 +77,8 @@ describe('waves', () => {
       const { g } = playWithBots(n, seed, 1200, true);
       expect(g.state.phase).toBe('won');
     }
-  });
+    // Паузи з вибором модулів (2-05) подовжили матч: п'ять повних матчів ботами.
+  }, 60_000);
 
   test('enemy count scales non-linearly with players', () => {
     const one = createGame(undefined, 1, [{ classId: 'assault' }]);

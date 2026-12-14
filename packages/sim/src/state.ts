@@ -24,6 +24,10 @@ export type MatchPhase = 'playing' | 'won' | 'lost';
 export interface GameState {
   tick: number;
   rng: RngState;
+  /** Сід окремого потоку карток модулів (R175): не зсуває генератор ворогів. */
+  modSeed: number;
+  /** Гарантія рідкісної картки (R171): 1 — міні-боса здолано, 2 — діє в цій паузі. */
+  modRare: number;
   phase: MatchPhase;
   players: Player[];
   enemies: Enemy[];

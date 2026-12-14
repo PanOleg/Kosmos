@@ -69,6 +69,12 @@ export interface Enemy {
   stuckT: number;
   /** Скільки разів його вже переставляли: кожен наступний раз — далі. */
   stuckN: number;
+  /** Модулі (2-05): тики сповільнення й множник швидкості на цей час. */
+  chillT: number;
+  chillMul: number;
+  /** Тики до наступної відповіді Іскор і до наступного глушіння слідом. */
+  sparkCd: number;
+  staticCd: number;
 }
 
 export function createEnemyPool(capacity: number): Enemy[] {
@@ -120,6 +126,10 @@ export function createEnemyPool(capacity: number): Enemy[] {
       stuckY: 0,
       stuckT: 0,
       stuckN: 0,
+      chillT: 0,
+      chillMul: 1,
+      sparkCd: 0,
+      staticCd: 0,
     });
   }
   return pool;
