@@ -47,12 +47,12 @@
 
 | Що | Версія |
 | --- | --- |
-| Node.js у CI | 22 |
+| Node.js у CI | 24 |
 | pnpm | 10.33.0 (поле `packageManager`) |
 | TypeScript | 6.0.3 — не оновлювати до 7, доки його не підтримає `typescript-eslint` |
-| Vite | 8.3.7 |
-| Vitest | 5.1.0 |
-| ESLint, `typescript-eslint` | 10.14.0, 8.72.2 |
+| Vite | 8.4.2 |
+| Vitest | 5.1.2 |
+| ESLint, `typescript-eslint` | 10.17.0, 8.75.0 |
 | Prettier | 3.9.10 |
 | Three.js (`three`) | 0.187.0 |
 | `peerjs` | 1.5.5 |
