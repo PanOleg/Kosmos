@@ -61,7 +61,7 @@ import { HiddenEnemyMarkers, tallEdges } from './render/xray';
 import { BossRenderer } from './render/boss';
 import { discard, logGpuMemory } from './render/dispose';
 import { models } from './render/models';
-import { Hud } from './ui/hud';
+import { Hud, waveTitle } from './ui/hud';
 import { showResults, type ResultsView } from './ui/results';
 import {
   ProgressStore,
@@ -818,7 +818,7 @@ function launch(
   }
   const first = game.config.waves[0];
   if (first) {
-    match.hud.announce(t.waveName(1), t.stationSignal, 2.5);
+    match.hud.announce(waveTitle(first, game.config.map.id), t.stationSignal, 2.5);
     // Спершу сигнал, потім голос: привітання й одразу за ним номер хвилі — по черзі, не разом.
     const startLine = MAP_VOICE[game.config.map.id]?.start ?? 'start';
     window.setTimeout(() => {

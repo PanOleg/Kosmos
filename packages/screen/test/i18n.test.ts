@@ -3,6 +3,8 @@ import lines from '../../../scripts/voice/lines.json';
 import { en } from '../src/ui/i18n.en';
 import { LANG_KEY, lang, loadLang, saveLang, setLang, t } from '../src/ui/i18n';
 import { subtitleText } from '../src/ui/subtitles';
+import { waveTitle } from '../src/ui/hud';
+import { buildWaves } from '@horizon/sim';
 
 /** Пункт 2-13 (P-17, R210): англійська мова екрана, TC-106. */
 
@@ -76,5 +78,21 @@ describe('англійський словник екрана', () => {
     m.set(LANG_KEY, 'de');
     expect(loadLang(store)).toBe('uk');
     expect(loadLang(null)).toBe('uk');
+  });
+
+  it('назва хвилі: номер із конфігу, боси — своїми іменами', () => {
+    const waves = buildWaves(9);
+    const boss = waves.findIndex((w) => w.boss === 'foreman');
+    setLang('en');
+    expect(waveTitle(waves[0]!, 'station')).toBe('Wave 1');
+    expect(waveTitle(waves[boss]!, 'station')).toBe('Foreman');
+    // Після Прораба нумерація йде далі без нього.
+    expect(waveTitle(waves[boss + 1]!, 'station')).toBe(`Wave ${boss + 1}`);
+    expect(waveTitle(waves[waves.length - 1]!, 'station')).toBe('Station Core');
+    setLang('uk');
+    expect(waveTitle(waves[boss + 1]!, 'station')).toBe(`Хвиля ${boss + 1}`);
+    expect(waveTitle(waves[boss]!, 'forest', true)).toBe(
+      t.enemyNameByMap.forest!.foreman!.toUpperCase(),
+    );
   });
 });

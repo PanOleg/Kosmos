@@ -192,6 +192,22 @@ interface Card {
 }
 
 /** DOM-шар поверх канви: оновлюється щокадру, але textContent/innerHTML — лише при зміні. */
+/**
+ * Назва хвилі мовою екрана: бос карти — своїм ім'ям, бос Станції — з словника, звичайна —
+ * «Хвиля N» з номером із конфігу (номер не враховує босів, як і раніше).
+ */
+export function waveTitle(
+  def: { name: string; boss?: string },
+  mapId: string,
+  upperBoss = false,
+): string {
+  const byMap = def.boss ? t.enemyNameByMap[mapId]?.[def.boss] : undefined;
+  if (byMap) return upperBoss ? byMap.toUpperCase() : byMap;
+  if (def.boss && t.bossTitle[def.boss]) return t.bossTitle[def.boss]!;
+  const n = /\d+/.exec(def.name);
+  return n ? t.waveName(Number(n[0])) : def.name;
+}
+
 export class Hud {
   private readonly root = document.createElement('div');
   private readonly top = document.createElement('div');
@@ -425,9 +441,7 @@ export class Hud {
           ? `${Math.ceil(w.timer / TICKS_PER_SEC)} ${t.unitSec}<small>${t.untilWave}</small>`
           : `${left}<small>${t.enemiesWord}</small>`;
       // Бос карти має своє ім'я (у лісі — Вовк і Ведмідь).
-      const title =
-        (def.boss && t.enemyNameByMap[game.config.map.id]?.[def.boss]?.toUpperCase()) ||
-        t.waveName(w.index + 1);
+      const title = waveTitle(def, game.config.map.id, true);
       topText = `<div class="wv">${title}</div><div class="pb"><i style="width:${Math.round(prog * 100)}%"></i></div><div class="big">${big}</div>`;
       // У паузі — хто йде наступною хвилею: можна готуватися й купувати під склад.
       if (w.phase === 'pause') {

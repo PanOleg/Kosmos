@@ -63,6 +63,7 @@ export const en: Strings = {
   unitMs: 'ms',
   priceMax: 'max',
   waveName: (n: number) => `Wave ${n}`,
+  bossTitle: { foreman: 'Foreman', core: 'Station Core' },
   helpGamepadTitle: 'Gamepad',
   helpGamepad:
     'Any button in the lobby — join. Left stick or D-pad — move, A — ability, B or right trigger — dash, Start — pause. Between waves X, Y, LB, LT, Back — weapon, armor, ability, healing, second wind.',
