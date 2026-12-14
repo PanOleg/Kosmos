@@ -29,13 +29,15 @@ export const PRESETS: Record<'easy' | 'normal' | 'hard', DifficultyMods> = {
     aggression: 1,
     swarmSize: 0.7,
   },
+  // «Важко» — сходинка для четвірки, що вперше виграла «Нормально» (рішення автора, Q-013,
+  // пункт 1.1-09): сьомий рівень драбини загрози замість стіни ×2.96.
   hard: {
-    enemyCount: 1.3,
-    enemyHp: 1.3,
-    enemySpeed: 1.1,
-    enemyDamage: 1.4,
-    droneRate: 1.3,
-    aggression: 1.25,
+    enemyCount: 1.1,
+    enemyHp: 1.15,
+    enemySpeed: 1,
+    enemyDamage: 1.1,
+    droneRate: 1.15,
+    aggression: 1.08,
     swarmSize: 1,
   },
 };
