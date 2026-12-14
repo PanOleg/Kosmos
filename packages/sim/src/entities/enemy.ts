@@ -42,6 +42,8 @@ export interface Enemy {
   air: boolean;
   /** Номер рою (для Рою) — дрони одного рою тримаються хмарою; −1 — не в рої. */
   group: number;
+  /** Підкріплення, яке викликав бос: деталі з нього обмежені стелею за хвилю. */
+  summoned: boolean;
   /** Лічильник для черг і укусів. */
   shots: number;
   /** Точка удару (пікірування Камікадзе, ціль снайпера, приземлення Павука). */
@@ -103,6 +105,7 @@ export function createEnemyPool(capacity: number): Enemy[] {
       alt: 0,
       air: false,
       group: -1,
+      summoned: false,
       shots: 0,
       tx: 0,
       ty: 0,

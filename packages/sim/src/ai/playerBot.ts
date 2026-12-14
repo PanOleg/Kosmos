@@ -18,18 +18,47 @@ import {
   navSharingBlocked,
   navToPoint,
   sampleNav,
+  escapeNav,
+  buildNav,
+  fillGrid,
+  NAV_INFLATE,
   type NavField,
 } from '../systems/navigation';
 
-/** Навігація ботів до вибраного ворога: окреме поле на гру й слот, перерахунок раз на 30 тиків. */
-const botNavs = new WeakMap<Game, NavField[]>();
-function botNav(game: Game, slot: number): NavField {
-  let list = botNavs.get(game);
-  if (!list) {
-    list = [];
-    botNavs.set(game, list);
+/**
+ * Навігація ботів до вибраного ворога: окреме поле на гру й слот, перерахунок раз на 30 тиків.
+ * Сітка своя, дрібніша за ворожу (0,5 м): на метровій сітці з запасом на тіло ворога вузький
+ * прохід між укриттями Прораба закривався, і бот лишався в «кишені» (пункт 1.1-08). Сітку
+ * перебудовуємо, коли змінились укриття.
+ */
+const BOT_CELL = 0.5;
+interface BotNavs {
+  /** Спільна сітка прохідності; поля слотів ділять її `blocked`. */
+  grid: NavField;
+  fields: NavField[];
+  /** Відбиток укриттів, з якими будували сітку. */
+  props: number;
+}
+const botNavs = new WeakMap<Game, BotNavs>();
+function propsPrint(game: Game): number {
+  let h = 0;
+  for (let i = 0; i < game.state.props.length; i++) {
+    const p = game.state.props[i]!;
+    if (p.alive) h += (i + 1) * (p.x * 7.31 + p.y * 3.17 + p.rot * 1.13 + p.len);
   }
-  return (list[slot] ??= navSharingBlocked(game.nav));
+  return h;
+}
+function botNav(game: Game, slot: number): NavField {
+  let b = botNavs.get(game);
+  const print = propsPrint(game);
+  if (!b) {
+    b = { grid: buildNav(game.world, NAV_INFLATE, BOT_CELL), fields: [], props: print };
+    botNavs.set(game, b);
+  } else if (b.props !== print) {
+    fillGrid(b.grid, game.world, NAV_INFLATE);
+    b.props = print;
+  }
+  return (b.fields[slot] ??= navSharingBlocked(b.grid));
 }
 import { shopOpen, upgradePrice, wholeParts } from '../systems/upgrades';
 import { reviveCost } from '../systems/revive';
@@ -268,7 +297,7 @@ export function botInput(
       if (raycast(game.world, p.x, p.y, nx, ny, false) < 1) {
         const nav = botNav(game, slot);
         if ((s.tick + slot) % 30 === 0 || nav.dist[0] === 0) navToPoint(nav, nx, ny);
-        if (sampleNav(nav, p.x, p.y)) {
+        if (sampleNav(nav, p.x, p.y) || escapeNav(nav, p.x, p.y)) {
           ux = navDir.x;
           uy = navDir.y;
         }

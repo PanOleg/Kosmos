@@ -1,5 +1,5 @@
 import { isArmored } from '../config/classes';
-import { ENEMIES } from '../config/enemies';
+import { ENEMIES, FOREMAN } from '../config/enemies';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import { emit } from '../events';
@@ -100,8 +100,15 @@ export function killEnemy(game: Game, e: Enemy, index: number, bySlot: number): 
   game.state.enemiesAlive--;
   const p = game.state.players[bySlot];
   if (p) p.stats.kills++;
-  emit(game.events, 'kill', e.x, e.y, e.vx, e.vy, index, bySlot, ENEMIES[e.type].parts);
-  dropParts(game, e.x, e.y, ENEMIES[e.type].parts);
+  let parts = ENEMIES[e.type].parts;
+  if (e.summoned) {
+    // Підкріплення боса: деталі лише до стелі за хвилю (I-06).
+    const w = game.state.wave;
+    parts = Math.max(0, Math.min(parts, FOREMAN.scoutPartsCap - w.summonedParts));
+    w.summonedParts += parts;
+  }
+  emit(game.events, 'kill', e.x, e.y, e.vx, e.vy, index, bySlot, parts);
+  if (parts > 0) dropParts(game, e.x, e.y, parts);
   // Смерть Прораба позбавляє хвилю підкріплення: решта груп не з'явиться (п. 36).
   if (e.type === 'core') {
     const w = game.state.wave;

@@ -5,7 +5,7 @@
  * хвиль (`groupUnits`), тож розрахунок і гра не розійдуться.
  */
 import { AIR_TYPES, ENEMIES, SWARM, type EnemyType } from './config/enemies';
-import { swarmCount, type DifficultyMods } from './config/difficulty';
+import { PRESETS, swarmCount, type DifficultyMods } from './config/difficulty';
 import { PLAYER_COUNT_MUL, type WaveDef } from './config/waves';
 import { UPGRADE_ORDER, UPGRADES } from './config/upgrades';
 
@@ -58,6 +58,20 @@ export function partsBeforeCore(
     sum += waveParts(mods, w, fighters);
   }
   return sum;
+}
+
+/**
+ * Множник деталей, що вирівнює дохід до Ядра з «Нормально» для цієї кількості бійців
+ * (R131; GDD, розділ 9.7): «Легко» не лишає команду без покупок, «Важко» не дає купити все.
+ * Ручні повзунки складності вирівнюються так само.
+ */
+export function incomeMul(
+  mods: DifficultyMods,
+  waves: readonly WaveDef[],
+  fighters: number,
+): number {
+  const here = partsBeforeCore(mods, waves, fighters);
+  return here > 0 ? partsBeforeCore(PRESETS.normal, waves, fighters) / here : 1;
 }
 
 /** Ціна всього дерева покращень (три гілки по три рівні). */

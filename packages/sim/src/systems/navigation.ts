@@ -28,7 +28,14 @@ export type NavGrid = Pick<NavField, 'cell' | 'half' | 'n' | 'blocked'>;
 export function buildGrid(world: StaticWorld, inflate: number, cell = 1): NavGrid {
   const half = world.radius + 1;
   const n = Math.ceil((half * 2) / cell);
-  const blocked = new Uint8Array(n * n);
+  const grid = { cell, half, n, blocked: new Uint8Array(n * n) };
+  fillGrid(grid, world, inflate);
+  return grid;
+}
+
+/** Перерахунок прохідності всієї сітки на місці, без нових масивів. */
+export function fillGrid(grid: NavGrid, world: StaticWorld, inflate: number): void {
+  const { cell, half, n, blocked } = grid;
   for (let gy = 0; gy < n; gy++) {
     for (let gx = 0; gx < n; gx++) {
       const x = -half + (gx + 0.5) * cell;
@@ -36,7 +43,6 @@ export function buildGrid(world: StaticWorld, inflate: number, cell = 1): NavGri
       blocked[gy * n + gx] = pointBlocked(world, x, y, inflate) ? 1 : 0;
     }
   }
-  return { cell, half, n, blocked };
 }
 
 export function buildNav(world: StaticWorld, inflate: number, cell = 1): NavField {
@@ -411,4 +417,46 @@ export function sampleNav(nav: NavField, x: number, y: number): boolean {
   navDir.x = tx / l;
   navDir.y = ty / l;
   return true;
+}
+
+/**
+ * Вихід із закритої клітинки: напрямок до найближчої відкритої клітинки з відомою відстанню
+ * (у межах `rings` кілець). Поле розраховане на тіло ворога; гравець тонший і може стояти там,
+ * де поле вважає перешкоду, — тоді `sampleNav` напрямку не дає. Результат — у `navDir`.
+ */
+export function escapeNav(nav: NavField, x: number, y: number, rings = 4): boolean {
+  const n = nav.n;
+  const c = navCell(nav, x, y);
+  const cx = c % n;
+  const cy = (c - cx) / n;
+  for (let r = 1; r <= rings; r++) {
+    let best = -1;
+    let bestD = INF;
+    for (let gy = cy - r; gy <= cy + r; gy++)
+      for (let gx = cx - r; gx <= cx + r; gx++) {
+        if (Math.max(Math.abs(gx - cx), Math.abs(gy - cy)) !== r) continue;
+        if (gx < 0 || gy < 0 || gx >= n || gy >= n) continue;
+        const k = gy * n + gx;
+        if (nav.blocked[k] || nav.dist[k]! >= INF) continue;
+        // Найближча за відстанню до себе; за рівної — ближча до цілі.
+        const ox = gx - cx;
+        const oy = gy - cy;
+        const d = (ox * ox + oy * oy) * 1e6 + nav.dist[k]!;
+        if (d < bestD) {
+          bestD = d;
+          best = k;
+        }
+      }
+    if (best >= 0) {
+      const bx = best % n;
+      const by = (best - bx) / n;
+      const tx = -nav.half + (bx + 0.5) * nav.cell - x;
+      const ty = -nav.half + (by + 0.5) * nav.cell - y;
+      const l = Math.sqrt(tx * tx + ty * ty) || 1;
+      navDir.x = tx / l;
+      navDir.y = ty / l;
+      return true;
+    }
+  }
+  return false;
 }

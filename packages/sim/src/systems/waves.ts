@@ -32,6 +32,8 @@ export interface WaveState {
   /** Прораб: скільки поставив за хвилю (черговість) і скільки з того турелей. */
   builds: number;
   turretsPlaced: number;
+  /** Деталі з викликаних Скаутів за цю хвилю (стеля FOREMAN.scoutPartsCap). */
+  summonedParts: number;
 }
 
 export function createWaveState(): WaveState {
@@ -48,6 +50,7 @@ export function createWaveState(): WaveState {
     groupSeq: 0,
     builds: 0,
     turretsPlaced: 0,
+    summonedParts: 0,
   };
 }
 
@@ -101,6 +104,7 @@ export function startWave(game: Game, index: number): void {
   w.speedMul = def.speedMul;
   w.builds = 0;
   w.turretsPlaced = 0;
+  w.summonedParts = 0;
   // Нова пауза — нова аптечка в магазині; вибулі повертаються.
   for (const p of game.state.players) p.medkitBought = false;
   returnOutPlayers(game);

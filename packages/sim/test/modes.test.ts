@@ -155,7 +155,20 @@ describe('map hazards', () => {
 
   test('the desert storm comes with a warning and shortens auto-aim', () => {
     const c = buildConfig({ ...DEFAULT_SETTINGS, map: 'desert' });
-    const { events } = run(c, 2, 2, 6);
+    // Буря йде за таймером активної хвилі. Вороги безсмертні, тож хвиля триває довше за період
+    // бурі незалежно від того, як швидко боти чи автоприціл її чистять.
+    const g0 = createGame(c, 2, [{ classId: 'medic' }]);
+    g0.state.players[0]!.hp = g0.state.players[0]!.maxHp = 1e9;
+    const idle = [emptyInput()];
+    const events: Record<string, number> = {};
+    for (let t = 0; t < 60 * 120; t++) {
+      for (const e of g0.state.enemies) if (e.alive) e.hp = e.maxHp = 1e9;
+      step(g0, idle);
+      for (let i = 0; i < g0.events.count; i++) {
+        const type = g0.events.list[i]!.type;
+        events[type] = (events[type] ?? 0) + 1;
+      }
+    }
     expect(events.stormWarn).toBeGreaterThan(0);
     expect(events.storm).toBeGreaterThan(0);
     const g = createGame(c, 1, [{ classId: 'medic' }]);

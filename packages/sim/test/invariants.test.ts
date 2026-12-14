@@ -13,20 +13,23 @@ import {
   buildWaves,
   type DifficultyMods,
 } from '../src/index';
-import { cheapestUpgrade, partsBeforeCore, treePrice, waveParts } from '../src/economy';
+import { cheapestUpgrade, incomeMul, partsBeforeCore, treePrice, waveParts } from '../src/economy';
 
 /**
  * Інваріанти економіки й складності (GDD, розділ 10; пункт 1.1-07) — з чисел коду, а не зі
- * знімка даних: збирання падає, щойно зміна чисел порушила правило. Порушені зараз
- * інваріанти позначені `test.fails`: їх виправляє пункт 1.1-08, і тоді позначка знімається.
+ * знімка даних: збирання падає, щойно зміна чисел порушила правило. Дохід — уже з множником
+ * вирівнювання, який гра ставить на старті матчу (пункт 1.1-08). I-06 — у `economy.test.ts`:
+ * його перевіряє матч, а не формула.
  */
 const PRESET_IDS = ['easy', 'normal', 'hard'] as const;
 const FIGHTERS = [1, 2, 3, 4] as const;
 const WAVES = buildWaves(9);
 const mods = (p: (typeof PRESET_IDS)[number]): DifficultyMods => PRESETS[p];
+/** Множник деталей, який гра ставить на старті матчу (R131, пункт 1.1-08). */
+const mul = (p: (typeof PRESET_IDS)[number], n: number) => incomeMul(mods(p), WAVES, n);
 /** Дохід одного бійця до Ядра (у середньому: спільна частка ділиться порівну). */
 const perFighter = (p: (typeof PRESET_IDS)[number], n: number) =>
-  partsBeforeCore(mods(p), WAVES, n) / n;
+  (partsBeforeCore(mods(p), WAVES, n) * mul(p, n)) / n;
 const combatClasses = Object.values(CLASSES).filter((c) => !c.armored);
 
 describe('економіка матчу', () => {
@@ -56,7 +59,7 @@ describe('економіка матчу', () => {
       expect(REVIVE.soloLifePrice).toBeLessThan(UPGRADES[id].prices[2]!);
   });
 
-  test.fails('I-03: повне дерево не купується до головного боса на жодній складності', () => {
+  test('I-03: повне дерево не купується до головного боса на жодній складності', () => {
     for (const p of PRESET_IDS)
       for (const n of FIGHTERS) {
         const income = perFighter(p, n) - (n === 1 ? REVIVE.soloLifePrice : 0);
@@ -64,10 +67,11 @@ describe('економіка матчу', () => {
       }
   });
 
-  test.fails('I-04: перша покупка можлива після другої хвилі на всіх складностях', () => {
+  test('I-04: перша покупка можлива після другої хвилі на всіх складностях', () => {
     for (const p of PRESET_IDS)
       for (const n of FIGHTERS) {
-        const two = (waveParts(mods(p), WAVES[0]!, n) + waveParts(mods(p), WAVES[1]!, n)) / n;
+        const two =
+          ((waveParts(mods(p), WAVES[0]!, n) + waveParts(mods(p), WAVES[1]!, n)) * mul(p, n)) / n;
         expect(two, `${p}, бійців ${n}`).toBeGreaterThanOrEqual(cheapestUpgrade());
       }
   });
@@ -77,7 +81,7 @@ describe('економіка матчу', () => {
       expect(waveParts(mods('normal'), WAVES[0]!, n) / n).toBeLessThan(cheapestUpgrade());
   });
 
-  test.fails('I-05: дохід до боса на будь-якій складності — у межах 3 % від «Нормально»', () => {
+  test('I-05: дохід до боса на будь-якій складності — у межах 3 % від «Нормально»', () => {
     for (const p of PRESET_IDS)
       for (const n of FIGHTERS) {
         const ratio = perFighter(p, n) / perFighter('normal', n);

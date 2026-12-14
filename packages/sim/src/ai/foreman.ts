@@ -69,13 +69,19 @@ export function updateForeman(game: Game, e: Enemy, index: number): void {
           a.x - (a.x / l) * 1.5 - (a.y / l) * side,
           a.y - (a.y / l) * 1.5 + (a.x / l) * side,
         );
-        if (i >= 0) s.enemies[i]!.speed = SCOUT.speed * game.config.mods.enemySpeed;
+        if (i >= 0) {
+          s.enemies[i]!.speed = SCOUT.speed * game.config.mods.enemySpeed;
+          s.enemies[i]!.summoned = true;
+        }
       }
     } else
       for (let k = 0; k < Math.min(room, FOREMAN.summonCount); k++) {
         const a = randRange(s.rng, 0, Math.PI * 2);
         const i = spawnAdd(game, 'scout', e.x + Math.cos(a) * 2, e.y + Math.sin(a) * 2);
-        if (i >= 0) s.enemies[i]!.speed = SCOUT.speed * game.config.mods.enemySpeed;
+        if (i >= 0) {
+          s.enemies[i]!.speed = SCOUT.speed * game.config.mods.enemySpeed;
+          s.enemies[i]!.summoned = true;
+        }
       }
     emit(game.events, 'enemyWindup', e.x, e.y, 0, 0, index, 7, 0);
   }

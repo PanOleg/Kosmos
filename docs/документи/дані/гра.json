@@ -459,6 +459,7 @@
       "maxTurrets": 2,
       "summonEvery": 9,
       "summonCount": 3,
+      "scoutPartsCap": 12,
       "leapEvery": 5,
       "leapMin": 6,
       "packCount": 4,

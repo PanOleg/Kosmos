@@ -107,6 +107,7 @@ export function spawnEnemy(game: Game, type: EnemyType, x: number, y: number, gr
     e.air = AIR_TYPES.has(type);
     e.alt = e.air ? DRONE_SPAWN_ALT : 0;
     e.group = group;
+    e.summoned = false;
     e.shots = 0;
     e.tx = x;
     e.ty = y;

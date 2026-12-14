@@ -376,3 +376,26 @@ describe('exposed flag ends with the exposing state', () => {
     expect(e.exposed).toBe(false);
   });
 });
+
+describe('бот виходить із закритої клітинки поля навігації', () => {
+  // Поле розраховане на тіло ворога, гравець тонший і може стояти в «закритій» клітинці:
+  // тоді sampleNav не знаходить напрямку, і бот упирався в стіну (хвиля Прораба не кінчалась).
+  test('escapeNav веде до найближчої відкритої клітинки з відомою відстанню', async () => {
+    const { escapeNav, navDir } = await import('../src/systems/navigation');
+    const n = 7;
+    const nav = {
+      cell: 1,
+      half: 3.5,
+      n,
+      blocked: new Uint8Array(n * n),
+      dist: new Float32Array(n * n).fill(5),
+      heap: new Int32Array(0),
+      heapSize: 0,
+    };
+    // Закрито все, крім правого стовпця.
+    for (let y = 0; y < n; y++) for (let x = 0; x < n - 1; x++) nav.blocked[y * n + x] = 1;
+    expect(escapeNav(nav, 1, 0, 6)).toBe(true);
+    expect(navDir.x).toBeGreaterThan(0.9);
+    expect(escapeNav(nav, -3, 0, 2)).toBe(false);
+  });
+});

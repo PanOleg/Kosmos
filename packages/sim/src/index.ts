@@ -13,6 +13,7 @@ import { buildPerches } from './collision/perches';
 import { createProjectilePool } from './entities/projectile';
 import { createEventBuffer } from './events';
 import { createRng } from './rng';
+import { incomeMul } from './economy';
 import type { PlayerInput } from './protocol';
 import type { Game, GameState } from './state';
 import { updateAutoaim } from './systems/autoaim';
@@ -59,6 +60,15 @@ export function createGame(
     wave: createWaveState(),
     partsCarry: 0,
     boss: createBossState(),
+  };
+  // Вирівнювання доходу між складностями (R131, пункт 1.1-08): переданий конфіг не чіпаємо.
+  const fighters = fighterCount(state.players);
+  config = {
+    ...config,
+    rules: {
+      ...config.rules,
+      partsMul: config.rules.partsMul * incomeMul(config.mods, config.waves, fighters),
+    },
   };
   const world = buildWorld(config.map);
   const game: Game = {
@@ -117,6 +127,7 @@ export type { WaveState, WavePhase } from './systems/waves';
 export { TEAM_PLAYER, TEAM_ENEMY } from './entities/projectile';
 export { hasLineOfSight, raycast } from './collision/world';
 export { spawnEnemy } from './systems/enemies';
+export { incomeMul, partsBeforeCore, treePrice } from './economy';
 export { threatOf } from './systems/autoaim';
 export { serializeState, hashState } from './serialize';
 export { takeSnapshot, restoreSnapshot, type Snapshot } from './restore';
