@@ -5,7 +5,7 @@
  * Без DOM і сховища: лише перетворення даних.
  */
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 7;
 
 type Doc = Record<string, unknown>;
 
@@ -17,6 +17,50 @@ export const MIGRATIONS: Record<number, (d: Doc) => Doc> = {
    * записала, — щоб розбиратися з відкатами й старими вкладками. Невідомі поля лишаються.
    */
   1: (d) => ({ ...d, v: 2, savedAt: 0, build: 'v1' }),
+  /*
+   * Пункт 2-01 (технічний дизайн, розділ 4.2): розділи версії 2 гри, кожен окремою міграцією.
+   * Нічого не відбирається: вже здобуте лише відкриває більше.
+   */
+  /** 2 → 3, P-02: найвищий відкритий рівень загрози на карті. Перемога вже була — рівень 1. */
+  2: (d) => {
+    const threat: Record<string, number> = {};
+    const wins = isDoc(d.records) && isDoc(d.records.mapWins) ? d.records.mapWins : {};
+    for (const [map, n] of Object.entries(wins))
+      if (typeof n === 'number' && n > 0) threat[map] = 1;
+    return { ...d, v: 3, threat };
+  },
+  /** 3 → 4, P-03: досвід екіпажу. Досвід за старі матчі нарахує 2-07 (`retro: false`). */
+  3: (d) => ({ ...d, v: 4, crew: { xp: 0, level: 1, retro: false } }),
+  /** 4 → 5, P-04: бестіарій, ключ «карта/тип». Старі матчі ворогів не рахували — порожньо. */
+  4: (d) => ({ ...d, v: 5, bestiary: {} }),
+  /** 5 → 6, P-05: зірки «клас/карта» бітами; Малюкові — окремі наліпки за картами (D-016). */
+  5: (d) => ({ ...d, v: 6, mastery: {}, kidStickers: {} }),
+  /**
+   * 6 → 7, P-09: тижневі контракти й лічильник зіграних днів, що не згоряє. Зіграних днів —
+   * не менше, ніж різних днів у досягненнях і таблиці та днів поточної серії контрактів.
+   * Стара серія лишається для вже отриманого досягнення; щоденний контракт — як був.
+   */
+  6: (d) => {
+    const days = new Set<number>();
+    if (isDoc(d.achievements))
+      for (const v of Object.values(d.achievements)) if (typeof v === 'number') days.add(v);
+    if (Array.isArray(d.board))
+      for (const b of d.board) if (isDoc(b) && typeof b.day === 'number') days.add(b.day);
+    const last = typeof d.contractDay === 'number' ? d.contractDay : -1;
+    const streak = typeof d.streak === 'number' ? d.streak : 0;
+    if (last >= 0) for (let i = 0; i < Math.max(1, streak); i++) days.add(last - i);
+    return {
+      ...d,
+      v: 7,
+      contracts: {
+        daysPlayed: days.size,
+        lastDay: last,
+        streakLegacy: streak,
+        week: -1,
+        weekDone: [],
+      },
+    };
+  },
 };
 
 /**

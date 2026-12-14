@@ -52,6 +52,35 @@ export interface Progress {
   streak: number;
   /** Топ-5 нескінченного режиму на цьому екрані. */
   board: BoardEntry[];
+  /** P-02: найвищий відкритий рівень загрози на карті (0 або немає — лише пресети). */
+  threat: Record<string, number>;
+  /** P-03: досвід і рівень екіпажу; retro — досвід за матчі до версії 2 уже нараховано. */
+  crew: { xp: number; level: number; retro: boolean };
+  /** P-04: «карта/тип» → скільки бачили, знешкодили й скільки разів ударили в слабке місце. */
+  bestiary: Record<string, BestiaryEntry>;
+  /** P-05: «клас/карта» → біти трьох зірок. */
+  mastery: Record<string, number>;
+  /** D-016: наліпки Малюка «побував на карті» → день. */
+  kidStickers: Record<string, number>;
+  /** P-09: зіграні дні (не згоряють) і тижневі контракти. */
+  contracts: Contracts;
+}
+
+export interface BestiaryEntry {
+  seen: number;
+  kills: number;
+  weak: number;
+}
+
+export interface Contracts {
+  daysPlayed: number;
+  /** Останній зіграний день (номер дня від епохи). */
+  lastDay: number;
+  /** Серія днів до версії 2 — лише для вже отриманого досягнення. */
+  streakLegacy: number;
+  /** Номер тижня, до якого належать weekDone; -1 — ще ні. */
+  week: number;
+  weekDone: string[];
 }
 
 /** Що змінилось після матчу — для екрана результатів. */
@@ -191,6 +220,12 @@ export function emptyProgress(): Progress {
     contractDay: -1,
     streak: 0,
     board: [],
+    threat: {},
+    crew: { xp: 0, level: 1, retro: true },
+    bestiary: {},
+    mastery: {},
+    kidStickers: {},
+    contracts: { daysPlayed: 0, lastDay: -1, streakLegacy: 0, week: -1, weekDone: [] },
   };
 }
 
@@ -297,6 +332,32 @@ const counts = (v: unknown): Record<string, number> => {
   return out;
 };
 
+function normCrew(v: unknown, def: Progress['crew']): Progress['crew'] {
+  if (!isDoc(v) || typeof v.xp !== 'number' || !Number.isFinite(v.xp)) return { ...def };
+  return { xp: Math.max(0, v.xp), level: Math.max(1, num(v.level, 1)), retro: v.retro !== false };
+}
+
+function normBestiary(v: unknown): Record<string, BestiaryEntry> {
+  const out: Record<string, BestiaryEntry> = {};
+  if (isDoc(v))
+    for (const [k, e] of Object.entries(v))
+      if (isDoc(e)) out[k] = { seen: num(e.seen, 0), kills: num(e.kills, 0), weak: num(e.weak, 0) };
+  return out;
+}
+
+function normContracts(v: unknown, def: Contracts): Contracts {
+  if (!isDoc(v)) return { ...def, weekDone: [] };
+  return {
+    daysPlayed: num(v.daysPlayed, 0),
+    lastDay: num(v.lastDay, -1),
+    streakLegacy: num(v.streakLegacy, 0),
+    week: num(v.week, -1),
+    weekDone: Array.isArray(v.weekDone)
+      ? v.weekDone.filter((s): s is string => typeof s === 'string')
+      : [],
+  };
+}
+
 /**
  * Перевірка форми після міграції: кожне поле — свого типу або типове значення. Невідомі поля
  * лишаються як є, щоб стара збірка не губила розділи новішої.
@@ -324,6 +385,12 @@ function normalize(doc: Doc): Progress {
     contractDay: num(doc.contractDay, -1),
     streak: num(doc.streak, 0),
     board: board.slice(0, 5),
+    threat: counts(doc.threat),
+    crew: normCrew(doc.crew, e.crew),
+    bestiary: normBestiary(doc.bestiary),
+    mastery: counts(doc.mastery),
+    kidStickers: counts(doc.kidStickers),
+    contracts: normContracts(doc.contracts, e.contracts),
   } as Progress;
 }
 
