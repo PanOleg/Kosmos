@@ -724,8 +724,11 @@
       .conn-hint {
         margin-top: 14px;
         max-width: 34em;
-        font-size: 14px;
+        font-size: 16px;
         line-height: 1.4;
+      }
+      .conn-hint .btn {
+        margin-top: 14px;
       }
     </style>
     <style>
@@ -981,8 +984,8 @@
         <h1>Під'єднання…</h1>
         <div id="conn-msg" class="muted"></div>
         <div id="conn-hint" class="muted conn-hint" hidden>
-          Довго? Перевірте, що телефон і комп'ютер в одній Wi-Fi (не гостьовій), а екран гри
-          відкритий. Мобільний інтернет на телефоні вимкніть.
+          <div id="conn-hint-text"></div>
+          <button id="conn-retry" class="btn">Спробувати ще</button>
         </div>
       </div>
     </div>

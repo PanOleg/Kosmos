@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchSummary } from '@horizon/sim/protocol';
 import {
+  connHint,
   FlashLimiter,
   ShopGuard,
   hasAbility,
@@ -70,5 +71,21 @@ describe('пункт 1.1-22: заголовок результатів на пу
     expect(resultTitle(sum({ won: true, map: 'forest' }))).toBe('Ліс заспокоївся');
     expect(resultTitle(sum({ won: false }))).toBe('Екіпаж упав');
     expect(resultTitle(sum({ endless: true, wave: 17 }))).toBe('Хвиля 17');
+  });
+});
+
+// Пункт 1.1-16: підказка під'єднання за ознакою (UX, розділ 7).
+describe('підказка під час під’єднання', () => {
+  it('локальна адреса — стара порада про одну Wi-Fi', () => {
+    expect(connHint({ local: true, signaling: false, unavailable: false })).toBe('local');
+  });
+  it('сигналінг не відкрився — кімнати не знайти', () => {
+    expect(connHint({ local: false, signaling: false, unavailable: false })).toBe('noRoom');
+  });
+  it('сервер каже, що екрана з таким кодом немає', () => {
+    expect(connHint({ local: false, signaling: true, unavailable: true })).toBe('noScreen');
+  });
+  it('сигналінг є, а лінії немає — мережа не пускає', () => {
+    expect(connHint({ local: false, signaling: true, unavailable: false })).toBe('blocked');
   });
 });

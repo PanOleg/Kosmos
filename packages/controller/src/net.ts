@@ -39,6 +39,8 @@ export class ControllerNet implements ClientTransport {
   /** Чекаємо на відкриття сигналінгу, щоб подзвонити. */
   private wantCall = false;
   private retries = 0;
+  /** Сервер кімнат відповів «екрана з таким кодом немає» в останній спробі (пункт 1.1-16). */
+  unavailable = false;
   /** Повідомлення, яке надсилається першим після кожного (пере)підключення. */
   private helloFactory: () => ControllerMessage = () => ({ t: 'hello', v: 1, token: '' });
 
@@ -82,6 +84,7 @@ export class ControllerNet implements ClientTransport {
       peer.on('error', (err) => {
         // peer-unavailable — екран із таким кодом не знайдено (закритий або код інший).
         logErr('сигналінг', err);
+        if ((err as { type?: string }).type === 'peer-unavailable') this.unavailable = true;
         // Сигналінг потрібен лише щоб додзвонитися: живу лінію його збій не чіпає.
         if (this.state === 'open' || peer !== this.peer) return;
         this.dropConn();
@@ -170,6 +173,18 @@ export class ControllerNet implements ClientTransport {
     this.dropConn();
     this.setState('lost');
     this.reconnectSoon();
+  }
+
+  /** Сервер кімнат відкрився — значить, інтернет на телефоні є. */
+  get signalingOpen(): boolean {
+    return this.peer?.open ?? false;
+  }
+
+  /** «Спробувати ще» на пульті: нова спроба негайно. */
+  retryNow(): void {
+    if (this.state === 'open') return;
+    this.unavailable = false;
+    this.reconnectSoon(0);
   }
 
   private dropConn(): void {

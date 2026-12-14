@@ -1,3 +1,4 @@
+import { gradeRtt, linkPath, linkReport, type LinkInput, type LinkReport } from './linkReport';
 import QRCode from 'qrcode';
 import type { A11yKey, A11yPrefs } from '../a11y';
 import {
@@ -16,6 +17,10 @@ import type { LobbyHost } from '../net/lobby';
 import { classColor, hexCss } from '../render/palette';
 import { t } from './i18n';
 import { ACHIEVEMENTS, contractOf, liveStreak, type Progress } from '../meta/progress';
+
+const IS_MAC =
+  /Mac/i.test(globalThis.navigator?.platform ?? '') ||
+  /Mac OS X/.test(globalThis.navigator?.userAgent ?? '');
 
 const css = `
 .lobby { position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; gap: 3vw; padding: 0 2vw;
@@ -42,6 +47,10 @@ const css = `
 .lobby .slot .n { font-size: calc(12 * var(--u)); opacity: .55; letter-spacing: .1em; text-transform: uppercase; }
 .lobby .slot .c { font-size: calc(18 * var(--u)); font-weight: 800; white-space: nowrap; }
 .lobby .slot .s { font-size: calc(13 * var(--u)); opacity: .8; }
+.lobby .slot .w { font-size: calc(13 * var(--u)); color: #ffcc40; }
+.lobby .linkbar { display: none; margin-top: calc(10 * var(--u)); padding: calc(8 * var(--u)) calc(12 * var(--u)); border-radius: calc(10 * var(--u));
+  background: rgba(255,204,64,.12); border: 1px solid rgba(255,204,64,.5); color: #ffcc40; font-size: calc(16 * var(--u)); text-align: center; cursor: pointer; }
+.lobby .linkbar.on { display: block; }
 /* Поля з боків — щоб рядок не заходив під круглі кнопки «?» і діагностики в куті (40u кожна, help.ts і diagView.ts: разом 106u від краю). */
 .lobby .hint { position: absolute; bottom: calc(18 * var(--u)); left: 0; right: 0; padding: 0 calc(124 * var(--u)); text-align: center; opacity: .55; font-size: calc(13 * var(--u));
   line-height: 1.5; }
@@ -133,6 +142,9 @@ export class LobbyView {
   private readonly root = document.createElement('div');
   private readonly slotsEl = document.createElement('div');
   private readonly startEl = document.createElement('div');
+  private readonly linkEl = document.createElement('div');
+  /** Клік по плашці «Керування може відставати» — відкрити картку зв'язку. */
+  onLinkCard: () => void = () => {};
   private readonly codeEl = document.createElement('div');
   private readonly urlEl = document.createElement('div');
   private readonly watchEl = document.createElement('div');
@@ -163,7 +175,10 @@ export class LobbyView {
     this.settingsEl.className = 'settings';
     this.settingsEl.addEventListener('click', (e) => this.onSettingsClick(e));
     this.settingsEl.addEventListener('input', (e) => this.onSlider(e));
-    right.append(this.slotsEl, this.settingsEl, this.startEl);
+    this.linkEl.className = 'linkbar';
+    this.linkEl.textContent = t.linkBanner;
+    this.linkEl.addEventListener('click', () => this.onLinkCard());
+    right.append(this.slotsEl, this.linkEl, this.settingsEl, this.startEl);
     this.renderSettings();
     const hint = document.createElement('div');
     hint.className = 'hint';
@@ -266,6 +281,16 @@ export class LobbyView {
     this.watchEl.innerHTML = url ? `${t.watchHint} <b>${url}</b>` : '';
   }
 
+  /** Звіт про зв'язок телефонів для плашки й картки (пункт 1.1-16). */
+  linkReport(): LinkReport {
+    const links: LinkInput[] = [];
+    this.lobby.slots.forEach((s, i) => {
+      if (s && s.kind === 'phone' && s.link)
+        links.push({ slot: i, relay: s.link.relay, rtt: s.rtt });
+    });
+    return linkReport(links, IS_MAC);
+  }
+
   render(countdown: number | null): void {
     const parts: string[] = [];
     for (let i = 0; i < 4; i++) {
@@ -281,12 +306,16 @@ export class LobbyView {
       const conn =
         s.kind === 'phone' && !s.link ? t.slotLost : s.ready ? t.slotReady : t.slotChoosing;
       const ping = s.kind === 'phone' && !Number.isNaN(s.rtt) ? ` · ${Math.round(s.rtt)} мс` : '';
-      // ☁ — з'єднання через ретранслятор, а не напряму в домашній мережі.
-      const relay = s.link?.relay ? ` · <span title="${t.relayHint}">☁ ${t.relay}</span>` : '';
+      // Шлях словами (пункт 1.1-16): «напряму» чи «через інтернет», без жаргону.
+      const word = s.kind === 'phone' && s.link ? t.linkPath[linkPath(s.link.relay)] : '';
+      const relay = word ? ` · ${word}` : '';
+      const grade = s.kind === 'phone' && s.link ? gradeRtt(s.rtt) : 'good';
+      const slow = grade === 'lag' || grade === 'bad' ? `<div class="w">⚠ ${t.slotSlow}</div>` : '';
       parts.push(
-        `<div class="slot on" style="border-color:${color}">${s.classId ? `<img class="pt" src="${import.meta.env.BASE_URL}classes/${s.classId}.png" alt="">` : ''}<div class="tx"><div class="n">P${i + 1} ${kind}</div><div class="c" style="color:${color}">${s.classId ? t.className[s.classId] : '—'}</div><div class="s">${conn}${ping}${relay}</div></div></div>`,
+        `<div class="slot on" style="border-color:${color}">${s.classId ? `<img class="pt" src="${import.meta.env.BASE_URL}classes/${s.classId}.png" alt="">` : ''}<div class="tx"><div class="n">P${i + 1} ${kind}</div><div class="c" style="color:${color}">${s.classId ? t.className[s.classId] : '—'}</div><div class="s">${conn}${ping}${relay}</div>${slow}</div></div>`,
       );
     }
+    this.linkEl.classList.toggle('on', this.linkReport().banner);
     // Перемальовуємо лише зміни: інакше портрети блимали б щоразу (рендер — кожні 200 мс).
     const html = parts.join('');
     if (html !== this.slotsHtml) {

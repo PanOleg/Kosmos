@@ -20,6 +20,7 @@ import {
 import { emptyInput, parsePeerServer, peerQuery } from '@horizon/sim/protocol';
 import { buildArena, type ArenaView } from './render/arena';
 import { createAmbience, type Ambience } from './render/ambience';
+import { LinkCard } from './ui/linkCard';
 import { HelpOverlay } from './ui/help';
 import { DiagView } from './ui/diagView';
 import { diag, logErr, logNet, startUpload, watchPage } from './diag';
@@ -245,6 +246,9 @@ const lobby = new LobbyHost(
 );
 const lobbyView = new LobbyView(lobby);
 const help = new HelpOverlay();
+// Картка «Зв'язок із телефонами» (пункт 1.1-16): клавіша C або плашка в лобі.
+const linkCard = new LinkCard();
+lobbyView.onLinkCard = () => linkCard.show(true);
 watchPage('екран');
 let currentRoom = '';
 startUpload(
@@ -819,6 +823,14 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  // Картка зв'язку — лише в лобі; поки відкрита, інші клавіші лобі не діють.
+  if (!match && ((e.code === 'KeyC' && !e.repeat) || (linkCard.open && e.code === 'Escape'))) {
+    if (!linkCard.open) linkCard.update(lobbyView.linkReport());
+    linkCard.toggle();
+    linkCard.update(lobbyView.linkReport());
+    return;
+  }
+  if (linkCard.open) return;
   // Довідка «Як грати» — лише в лобі; поки відкрита, інші клавіші лобі не діють.
   if (!match && (e.code === 'KeyH' || (help.open && e.code === 'Escape'))) {
     help.toggle();
@@ -1074,6 +1086,7 @@ function frameLobby(now: number, dt: number): void {
   if (now - lobbyRenderAt > 200) {
     lobbyRenderAt = now;
     lobbyView.render(countdown);
+    linkCard.update(lobbyView.linkReport());
   }
   cam.update([], 0, dt, now / 1000);
 }

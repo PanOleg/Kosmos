@@ -11,4 +11,10 @@ export interface ClientTransport {
   start(hello: () => ControllerMessage): void;
   send(m: ControllerMessage): void;
   sendPacket(buf: ArrayBuffer): void;
+  /** Сервер кімнат відкрився (для підказки за ознакою, пункт 1.1-16). */
+  readonly signalingOpen: boolean;
+  /** Сервер кімнат відповів, що екрана з таким кодом немає. */
+  readonly unavailable: boolean;
+  /** Нова спроба негайно. */
+  retryNow(): void;
 }

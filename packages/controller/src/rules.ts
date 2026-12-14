@@ -61,3 +61,22 @@ export function resultTitle(sum: MatchSummary): string {
 export function hasShop(c: ClassId | null): boolean {
   return c !== 'kid';
 }
+
+/** Що бачить пульт, поки не з'єднався (пункт 1.1-16; UX, розділ 7). */
+export interface ConnSigns {
+  /** Сторінка відкрита з локальної адреси (розробка): тоді доречна порада про одну Wi-Fi. */
+  local: boolean;
+  /** Сервер кімнат (сигналінг) відкрився. */
+  signaling: boolean;
+  /** Сервер кімнат відповів, що екрана з таким кодом немає. */
+  unavailable: boolean;
+}
+
+export type ConnHint = 'local' | 'noRoom' | 'noScreen' | 'blocked';
+
+/** Підказка за ознакою, а не одна на всі випадки. */
+export function connHint(s: ConnSigns): ConnHint {
+  if (s.local) return 'local';
+  if (!s.signaling) return 'noRoom';
+  return s.unavailable ? 'noScreen' : 'blocked';
+}

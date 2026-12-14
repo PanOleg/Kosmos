@@ -4,6 +4,10 @@ import type { ClientTransport, NetState } from './transport';
 /** Пара до screen/src/net/localHost.ts: та сама кімната через BroadcastChannel. */
 export class LocalNet implements ClientTransport {
   state: NetState = 'idle';
+  // Без мережі сервера кімнат немає: лінія або є, або вкладки екрана немає.
+  readonly signalingOpen = true;
+  readonly unavailable = false;
+  retryNow(): void {}
   onMessage: (m: ScreenMessage) => void = () => {};
   onPacket: (v: DataView) => void = () => {};
   onState: (s: NetState) => void = () => {};

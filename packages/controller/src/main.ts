@@ -25,7 +25,26 @@ import type { ClientTransport } from './transport';
 import { Joystick } from './joystick';
 import { InputThrottle, inputSignature } from './inputThrottle';
 import { ClassSelect, CLASS_META } from './classSelect';
-import { FlashLimiter, ShopGuard, hasAbility, hasShop, resultTitle } from './rules';
+import {
+  FlashLimiter,
+  ShopGuard,
+  connHint,
+  hasAbility,
+  hasShop,
+  resultTitle,
+  type ConnHint,
+} from './rules';
+
+/** Тексти підказки під'єднання (пункт 1.1-16; UX, розділ 7). */
+const CONN_HINT: Record<ConnHint, string> = {
+  local:
+    "Довго? Перевірте, що телефон і комп'ютер в одній Wi-Fi (не гостьовій), а екран гри відкритий. Мобільний інтернет на телефоні вимкніть.",
+  noRoom:
+    'Не можу знайти кімнату. Перевірте інтернет на телефоні й чи відкрита гра на великому екрані.',
+  noScreen: 'Екрана з таким кодом немає. Перевірте код на великому екрані й чи відкрита там гра.',
+  blocked:
+    'Мережа не пускає телефон до екрана. Спробуйте: 1) оновити сторінку; 2) іншу мережу — наприклад, мобільний інтернет на телефоні.',
+};
 import { diag, onDiag, startUpload, watchPage } from './diag';
 import { diagPrefs } from './diagPrefs';
 import { blip, enterFullscreen, hurt, lockPage, onUserGesture, setPlayerColor } from './feedback';
@@ -485,16 +504,31 @@ function run(room: string): void {
     else show('results');
   };
 
-  // Якщо за 8 с з'єднання немає — підказати типові причини замість вічного «Під'єднання…».
+  // Якщо за 8 с з'єднання немає — підказка за ознакою (пункт 1.1-16; UX, розділ 7), а не
+  // вічне «Під'єднання…». Ознаки змінюються, тож текст оновлюємо, доки лінії немає.
+  const host = location.hostname;
+  const localPage = host === 'localhost' || /^[\d.]+$/.test(host) || host.includes(':');
+  const updateHint = (): void => {
+    $('conn-hint-text').textContent =
+      CONN_HINT[
+        connHint({ local: localPage, signaling: net.signalingOpen, unavailable: net.unavailable })
+      ];
+  };
+  let hintTimer = 0;
   const slowHint = window.setTimeout(() => {
-    if (net.state !== 'open') $('conn-hint').hidden = false;
+    if (net.state === 'open') return;
+    updateHint();
+    $('conn-hint').hidden = false;
+    hintTimer = window.setInterval(updateHint, 2000);
   }, 8000);
+  $('conn-retry').addEventListener('click', () => net.retryNow());
   net.onState = (s) => {
     $('reconnect').classList.toggle('on', s === 'lost');
     syncDiagButton();
     if (s === 'connecting') show('connecting');
     if (s === 'open') {
       window.clearTimeout(slowHint);
+      window.clearInterval(hintTimer);
       $('conn-hint').hidden = true;
     }
   };
