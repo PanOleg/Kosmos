@@ -15,7 +15,7 @@ const ref = JSON.parse(readFileSync(resolve(import.meta.dirname, 'determinism.js
 };
 
 test('хеші стану збігаються з еталоном Node', async ({ page }) => {
-  await page.goto('/?debug&net=local');
+  await page.goto('/?debug&net=local&render=off');
   await page.waitForFunction(() => 'sim' in window, null, { timeout: 30_000 });
   for (const run of ref.runs) {
     const hashes = await page.evaluate(

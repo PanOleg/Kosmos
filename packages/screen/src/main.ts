@@ -78,6 +78,7 @@ import { CLASS_IDS, LobbyHost, PAUSE_BY_SCREEN, type Slot } from './net/lobby';
 import { AutoQuality, estimateRefresh, qualitySettings } from './quality';
 import { BotSource, PhoneSource, type SourceContext } from './input/sources';
 import { setShadows } from './render/shadows';
+import { nullRenderer } from './render/nullRenderer';
 import { MAP_VOICE, dispatchMatchEvents, type MatchEventDeps } from './match/events';
 import { stepMirrorTicks } from './match/mirrorStep';
 import { FindRun } from './meta/finds';
@@ -109,13 +110,18 @@ import { MirrorView } from './ui/mirror';
  *   ?class=X  — разом з ?quick: клас гравця з клавіатури (assault|engineer|medic|tech|kid)
  *   ?seed=N   — сід першого матчу
  *   ?debug    — fps/draw calls/затримки, window.game, F1/F2 спавнять ворогів
+ *   ?render=off — без WebGL і малювання (наскрізні тести, DECISIONS.md, п. 140)
  *   ?watch=КОД — другий екран кімнати КОД (DECISIONS.md, п. 98)
  */
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
 
 const container = document.getElementById('app')!;
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// ?render=off — без WebGL і без малювання: наскрізні тести в CI, де немає відеокарти.
+const RENDER = params.get('render') !== 'off';
+const renderer = RENDER
+  ? new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  : nullRenderer(document.createElement('canvas'));
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -130,7 +136,7 @@ scene.background = new THREE.Color(PALETTE.bg);
 scene.fog = new THREE.FogExp2(0x0a0507, 0.007);
 // Слабке оточення для металу: без нього металеві плити й броня виходять майже чорними.
 // Генерується раз (PMREM), у кадрі нічого не коштує.
-{
+if (RENDER) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.32;
@@ -188,7 +194,7 @@ if (DEBUG)
   });
 const debug = new DebugOverlay();
 // ?lowfx — без постобробки, для слабких ноутбуків.
-const LOWFX = params.has('lowfx');
+const LOWFX = params.has('lowfx') || !RENDER;
 // let: автоякість може повернути постобробку, а PostFx.disable() звільняє її назавжди.
 let post = new PostFx(renderer, scene, cam.camera, !LOWFX);
 renderer.info.autoReset = false;

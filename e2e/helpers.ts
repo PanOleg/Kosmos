@@ -1,12 +1,12 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 
-/** Екран відкриває кімнату в місцевому режимі; повертає сторінку й код кімнати. */
+/** Екран відкриває кімнату в місцевому режимі, без малювання (?render=off); повертає сторінку й код кімнати. */
 export async function openScreen(
   context: BrowserContext,
   extra = '',
 ): Promise<{ screen: Page; code: string }> {
   const screen = await context.newPage();
-  await screen.goto(`/?net=local&debug${extra}`);
+  await screen.goto(`/?net=local&debug&render=off${extra}`);
   const codeEl = screen.locator('.lobby .code');
   await expect(codeEl).toHaveText(/^[A-Z0-9]{4}$/, { timeout: 30_000 });
   return { screen, code: (await codeEl.textContent())!.trim() };

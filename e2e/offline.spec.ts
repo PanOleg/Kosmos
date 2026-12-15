@@ -20,7 +20,7 @@ test('екран і пульт відкриваються без мережі п
 }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit не підтримує service worker у тестах');
   const screen = await context.newPage();
-  await screen.goto('/?net=local');
+  await screen.goto('/?net=local&render=off');
   await expect(screen.locator('.lobby')).toBeVisible({ timeout: 30_000 });
   expect(await ready(screen)).toMatch(/\/$/);
 
@@ -32,7 +32,7 @@ test('екран і пульт відкриваються без мережі п
   await screen.reload();
   await expect(screen.locator('.lobby')).toBeVisible({ timeout: 30_000 });
   // TC-039: без інтернету матч із ботами стартує — моделі вже в кеші з першого відкриття.
-  await screen.goto('/?quick&bots=3&seed=1&net=local&debug');
+  await screen.goto('/?quick&bots=3&seed=1&net=local&debug&render=off');
   await expect.poll(() => simPhase(screen), { timeout: 30_000 }).toBe('playing');
   await pad.reload();
   await expect(pad.locator('body')).toContainText('TEST', { timeout: 15_000 });
