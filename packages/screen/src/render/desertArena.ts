@@ -249,6 +249,35 @@ function propModel(out: THREE.Group, key: string, o: Obstacle): boolean {
   return true;
 }
 
+/**
+ * Вежа-бур моделлю (scripts/art/build_drill_rig.py, DECISIONS.md, п. 141): корпус і бур — окремі
+ * меші з кольорами вершин, вогні світяться. Геометрії спільні (кеш models), матеріали — свої в
+ * кожної арени. null — моделі немає, вежу складають примітиви.
+ */
+function rigModel(key: string): THREE.Object3D | null {
+  const sp = models.staticParts(key);
+  if (!sp) return null;
+  const solid = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.6,
+    metalness: 0.3,
+  });
+  const glow = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    color: new THREE.Color(3.4, 3.4, 3.4),
+  });
+  const grp = new THREE.Group();
+  for (const p of sp.meshes) {
+    const m = new THREE.Mesh(p.geometry, p.glow ? glow : solid);
+    m.name = p.name;
+    m.castShadow = !p.glow;
+    m.receiveShadow = !p.glow;
+    grp.add(m);
+  }
+  grp.userData.dynamic = true;
+  return grp;
+}
+
 export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView {
   ICY = map.id === 'ice';
   WOOD = map.id === 'forest';
@@ -384,10 +413,15 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
 
   // ---------- Перешкоди ----------
   let reactor: THREE.Object3D | null = null;
+  /** Бур вежі-моделі: крутиться лише він, а не вся вежа. */
+  let drill: THREE.Object3D | null = null;
   for (const src of map.obstacles) {
     const o = { ...src, tag: (SAME_AS[src.tag] ?? src.tag) as string };
     if (o.tag === 'core' && o.kind === 'circle') {
-      reactor = WOOD ? crystalAltar(o.r, o.height, stage >= 3) : drillRig(o.r, o.height);
+      reactor =
+        rigModel(`prop-${map.id}/core`) ??
+        (WOOD ? crystalAltar(o.r, o.height, stage >= 3) : drillRig(o.r, o.height));
+      drill = reactor.getObjectByName('RigDrill') ?? null;
       g.add(reactor);
       continue;
     }
@@ -785,7 +819,8 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
       // Фаза 1 Ядра в пустелі — піщана буря: світло меркне, лишаються вогні й ліхтарі.
       hemi.intensity = HEMI * (1 - 0.82 * dark);
       sun.intensity = SUN * (1 - 0.92 * dark);
-      if (reactor) reactor.rotation.y = time * 0.15;
+      if (drill) drill.rotation.y = -time * 1.5;
+      else if (reactor) reactor.rotation.y = time * 0.15;
     },
   };
 }

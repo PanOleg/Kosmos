@@ -301,6 +301,11 @@
     "static": true,
     "textured": true
   },
+  "prop-desert/core": {
+    "height": 5.74,
+    "scale": 1,
+    "static": true
+  },
   "prop-ice/module": {
     "height": 1,
     "static": true,

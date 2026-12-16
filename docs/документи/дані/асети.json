@@ -1049,6 +1049,24 @@
       "texturePx": 1024
     },
     {
+      "path": "packages/screen/public/models/prop-desert/core.glb",
+      "version": "1",
+      "date": "2026-12-16",
+      "by": "автор гри",
+      "checked": "2026-12-16",
+      "rawInRepo": true,
+      "kind": "model",
+      "title": "Предмет: Вежа-бур (Пустеля)",
+      "usedIn": "арена карти «Пустеля»",
+      "source": "own-code",
+      "tool": "build_drill_rig.py (Blender)",
+      "license": "own",
+      "commercial": "yes",
+      "bytes": 59848,
+      "triangles": 3120,
+      "texturePx": 0
+    },
+    {
       "path": "packages/screen/public/models/prop-desert/crate.glb",
       "version": "1",
       "date": "2026-12-14",
