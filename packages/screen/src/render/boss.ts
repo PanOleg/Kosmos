@@ -20,7 +20,7 @@ import { discard } from './dispose';
 /** Колір слабких місць Ядра: блакитний, як деталі, — «сюди», а не «тікай». */
 const WEAK_COLOR = 0x6ff0ff;
 const CORE_WEAK_TETHERS = 8;
-import { models } from './models';
+import { models, type StaticParts } from './models';
 
 const P = PALETTE;
 const RUST = 0x5a3a30;
@@ -420,6 +420,32 @@ function lumGlow(mat: THREE.MeshStandardMaterial): void {
   mat.customProgramCacheKey = () => key;
 }
 
+/** Спалах від удару додається поверх маски світіння, інакше блимали б лише світні смуги. */
+function beastMaterial(p: StaticParts, flash: { value: THREE.Color }): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({
+    map: p.map,
+    normalMap: p.normalMap ?? null,
+    emissiveMap: p.glowMap,
+    emissive: 0xffffff,
+    vertexColors: true,
+    roughness: 0.8,
+    metalness: 0,
+    // Пасма хутра — одинарні грані, видно їх з обох боків.
+    side: THREE.DoubleSide,
+  });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlash = flash;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform vec3 uFlash;\nvoid main() {')
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uFlash;',
+      );
+  };
+  mat.customProgramCacheKey = () => 'beastFlash';
+  return mat;
+}
+
 const GRID_POOL = 18;
 const STREAKS = 60;
 
@@ -444,6 +470,9 @@ export class BossRenderer {
   });
   /** Матеріал згенерованої моделі Ядра (фаза 3 на станції); null — робот із примітивів. */
   private modelMat: THREE.MeshStandardMaterial | null = null;
+  /** Матеріали моделей боса-звіра (сидить, стоїть); порожньо — звір із примітивів. */
+  private readonly beastMats: THREE.MeshStandardMaterial[] = [];
+  private readonly beastFlash = { value: new THREE.Color(0, 0, 0) };
   private readonly eyeLight = new THREE.PointLight(P.core, 0, 18, 1.6);
   private readonly beams: THREE.Mesh[] = [];
   private readonly beamMat = new THREE.MeshBasicMaterial({
@@ -483,10 +512,13 @@ export class BossRenderer {
     // Станція лишає Ядро-машину; на решті карт головний бос — звір цієї карти.
     const bear = map.id !== 'station';
     if (bear) setBeast(map.id as BeastId);
-    const d = bear ? bearSitGeo() : shellGeo();
+    // Звір карти — модель у двох позах (scripts/art/build_beast.py); немає файла — примітиви.
+    const sit = bear ? models.staticParts(`${map.id}/bear-sit`) : null;
+    const stand = bear ? models.staticParts(`${map.id}/bear-stand`) : null;
+    const d = sit ? null : bear ? bearSitGeo() : shellGeo();
     // Станція: фаза 3 — згенерована модель Ядра (docs/art-in/views/core-*), якщо завантажилась.
     const coreModel = bear ? null : models.staticParts('core');
-    const r = bear ? bearStandGeo() : coreModel ? null : robotGeo();
+    const r = stand ? null : bear ? bearStandGeo() : coreModel ? null : robotGeo();
     if (bear) {
       lumGlow(this.glowMat);
       this.hullMat.metalness = 0.05;
@@ -498,7 +530,16 @@ export class BossRenderer {
       h.castShadow = true;
       group.add(h, new THREE.Mesh(g.glow, this.glowMat));
     };
-    mk(d, this.disc);
+    const mkModel = (p: StaticParts, group: THREE.Group) => {
+      const mat = beastMaterial(p, this.beastFlash);
+      this.beastMats.push(mat);
+      const h = new THREE.Mesh(p.hull, mat);
+      h.castShadow = true;
+      group.add(h);
+    };
+    if (sit) mkModel(sit, this.disc);
+    if (stand) mkModel(stand, this.robot);
+    if (d) mk(d, this.disc);
     if (r) mk(r, this.robot);
     else if (coreModel) {
       this.modelMat = new THREE.MeshStandardMaterial({
@@ -802,12 +843,15 @@ export class BossRenderer {
       0.02 + this.flash * 0.04,
     );
     this.modelMat?.emissive.copy(this.hullMat.emissive);
+    this.beastFlash.value.setRGB(this.flash * 0.22, this.flash * 0.06, this.flash * 0.1);
     // Перехід між фазами: тремтить, око б'ється.
     const trans = boss.transition > 0;
     this.root.position.x += trans ? Math.sin(time * 70) * 0.08 : 0;
     const charging = boss.attackState === 1 || boss.grid === 1 || boss.airlockState === 1 || trans;
     const pulse = 0.5 + 0.5 * Math.sin(time * (charging ? 22 : 3));
     this.glowMat.emissiveIntensity = (charging ? 5 : 2.5) + pulse * (charging ? 4 : 1.2);
+    for (const m of this.beastMats)
+      m.emissiveIntensity = (charging ? 1.2 : 1) + pulse * (charging ? 0.6 : 0.3);
     this.eyeLight.intensity = 10 + pulse * (charging ? 30 : 8);
     if (robot && this.modelMat)
       this.eyeLight.position.set(0, CORE_EYE[1] * ease, CORE_EYE[2] + 1.5);

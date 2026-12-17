@@ -17,6 +17,7 @@ from mathutils.kdtree import KDTree
 POSE = globals().get("POSE", "sit")
 VOX = globals().get("VOX", 0.035)
 TUFTS = globals().get("TUFTS", 170000)
+LOW = globals().get("LOW", False)  # прості тверді частини для легкої моделі (build_beast.py)
 SIT = POSE == "sit"
 RNG = np.random.default_rng(7)
 
@@ -435,13 +436,15 @@ def poly(name, verts, faces, material, smooth=False, bevel=0.0):
     o = add(name, m, material)
     if not smooth:
         m.polygons.foreach_set("use_smooth", np.zeros(len(m.polygons), bool))
-    if bevel:
+    if bevel and not LOW:
         b = o.modifiers.new("b", "BEVEL")
         b.width, b.segments = bevel, 2
     return o
 
 
 def ball(name, m, r, material, nu=28, nv=16):
+    if LOW:
+        nu, nv = (14, 4) if max(r) > 1 else (8, 5) if max(r) > .12 else (6, 4)
     vs = [m @ V((r[0] * math.cos(a) * math.cos(e), r[1] * math.sin(a) * math.cos(e), r[2] * math.sin(e)))
           for e in (-math.pi / 2 + math.pi * j / nv for j in range(nv + 1)) for a in (2 * math.pi * i / nu for i in range(nu))]
     return poly(name, vs, [(j * nu + i, j * nu + (i + 1) % nu, (j + 1) * nu + (i + 1) % nu, (j + 1) * nu + i) for j in range(nv) for i in range(nu)], material, True)
@@ -450,6 +453,9 @@ def ball(name, m, r, material, nu=28, nv=16):
 def horn(name, path, r, material, n=10, flat=.75):
     """Вигнутий конус за шляхом: кігті, ікла."""
     path = [V(p) for p in path]
+    if LOW:
+        n = 4 if len(path) > 4 else 3
+        path = path[::2] + ([] if len(path) % 2 else path[-1:])
     vs, up = [], None
     for i, p in enumerate(path[:-1]):
         t = (path[i + 1] - path[max(0, i - 1)]).normalized()
@@ -529,12 +535,15 @@ def on(o_, d_):
 
 
 def mushroom(i, p, nn, k):
+    nu = 6 if LOW else 14
+    rings = ((.16, .19), (.14, .29), (.02, .345)) if LOW else ((.02, .20), (.15, .19), (.17, .22), (.13, .30), (.05, .345))
+    last = len(rings) - 1
     d = (nn * .5 + V((0, 0, 1))).normalized()
     q = d.to_track_quat("Z", "Y").to_matrix().to_4x4()
     m = Matrix.Translation(p) @ q
     ball(f"Гриб_н{i}", m @ Matrix.Translation((0, 0, .10 * k)), (.035 * k, .035 * k, .16 * k), STEM, 12, 8)
-    vs = [m @ V((math.cos(a) * r * k, math.sin(a) * r * k, z * k)) for r, z in ((.02, .20), (.15, .19), (.17, .22), (.13, .30), (.05, .345)) for a in (math.tau * j / 14 for j in range(14))]
-    poly(f"Гриб_ш{i}", vs, [(a * 14 + j, a * 14 + (j + 1) % 14, (a + 1) * 14 + (j + 1) % 14, (a + 1) * 14 + j) for a in range(4) for j in range(14)] + [tuple(range(13, -1, -1)), tuple(range(56, 70))], CAPM, True)
+    vs = [m @ V((math.cos(a) * r * k, math.sin(a) * r * k, z * k)) for r, z in rings for a in (math.tau * j / nu for j in range(nu))]
+    poly(f"Гриб_ш{i}", vs, [(a * nu + j, a * nu + (j + 1) % nu, (a + 1) * nu + (j + 1) % nu, (a + 1) * nu + j) for a in range(last) for j in range(nu)] + [tuple(range(nu - 1, -1, -1)), tuple(range(last * nu, last * nu + nu))], CAPM, True)
 
 
 for i in range(6):

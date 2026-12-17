@@ -260,6 +260,18 @@
     "static": true,
     "textured": true
   },
+  "forest/bear-sit": {
+    "height": 8.13,
+    "scale": 1,
+    "static": true,
+    "textured": true
+  },
+  "forest/bear-stand": {
+    "height": 9.36,
+    "scale": 1,
+    "static": true,
+    "textured": true
+  },
   "core": {
     "height": 7.0,
     "static": true,

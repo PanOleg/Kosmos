@@ -345,7 +345,8 @@ function makeArena(settings: SessionSettings): ArenaView {
   const variant = map.id === 'station' ? 0 : lookVariant(map.id);
   const a = map.id === 'station' ? buildArena(map, stage) : buildDesertArena(map, stage, variant);
   // Світла кромка високих перешкод (пункт 1.1-15).
-  a.group.add(tallEdges(map.obstacles));
+  // Без центру карти: там стає головний бос, і лінія йшла б крізь нього.
+  a.group.add(tallEdges(map.obstacles.filter((o) => o.tag !== 'core')));
   fogBase = a.sky.fogDensity;
   (scene.background as THREE.Color).setHex(a.sky.background);
   (scene.fog as THREE.FogExp2).color.setHex(a.sky.fog);

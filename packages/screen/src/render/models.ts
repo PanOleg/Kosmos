@@ -48,6 +48,8 @@ export interface StaticParts {
    * світних плям, решта чорна. Гра множить її на силу світіння ока екземпляра.
    */
   glowMap: THREE.Texture | null;
+  /** Карта рельєфу корпусу (головні боси-звірі, scripts/art/build_beast.py). */
+  normalMap?: THREE.Texture | null;
   meshes: StaticMesh[];
   entry: ModelEntry;
 }
@@ -71,6 +73,7 @@ function bakeStatic(
   const glow: THREE.BufferGeometry[] = [];
   let map: THREE.Texture | null = null;
   let glowMap: THREE.Texture | null = null;
+  let normalMap: THREE.Texture | null = null;
   const m = new THREE.Matrix4().makeScale(scale, scale, scale);
   m.premultiply(new THREE.Matrix4().makeTranslation(0, lift * scale, 0));
   scene.traverse((o) => {
@@ -96,6 +99,7 @@ function bakeStatic(
       const mat = mesh.material as THREE.MeshStandardMaterial;
       if (!isGlow && mat.map && !map) map = shared(mat.map);
       if (!isGlow && mat.emissiveMap && !glowMap) glowMap = shared(mat.emissiveMap);
+      if (!isGlow && mat.normalMap && !normalMap) normalMap = shared(mat.normalMap);
     }
     (isGlow ? glow : hull).push(g);
     meshes.push({ name: mesh.name, geometry: g, glow: isGlow });
@@ -113,6 +117,7 @@ function bakeStatic(
     glow: shared(merge(glow)),
     map,
     glowMap,
+    normalMap,
     meshes,
     entry,
   };
