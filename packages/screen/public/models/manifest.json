@@ -297,11 +297,6 @@
     "static": true,
     "textured": true
   },
-  "prop-desert/core": {
-    "height": 5.74,
-    "scale": 1,
-    "static": true
-  },
   "prop-ice/module": {
     "height": 1,
     "static": true,
@@ -311,5 +306,33 @@
     "height": 1,
     "static": true,
     "textured": true
+  },
+  "prop-forest/kit": {
+    "height": 1,
+    "scale": 1,
+    "static": true,
+    "textured": true,
+    "origin": "center"
+  },
+  "prop-ice/kit": {
+    "height": 1,
+    "scale": 1,
+    "static": true,
+    "textured": true,
+    "origin": "center"
+  },
+  "prop-desert/kit": {
+    "height": 1,
+    "scale": 1,
+    "static": true,
+    "textured": true,
+    "origin": "center"
+  },
+  "prop-station/kit": {
+    "height": 1,
+    "scale": 1,
+    "static": true,
+    "textured": true,
+    "origin": "center"
   }
 }

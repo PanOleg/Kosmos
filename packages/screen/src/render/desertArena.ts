@@ -6,6 +6,7 @@ import { SHADOW_HALF, followShadow, type ArenaSky, type ArenaView } from './aren
 import { contactShadows } from './contact';
 import { shared } from './dispose';
 import { models } from './models';
+import { kitEdge, kitObstacle, propKit, type MapKit } from './mapKit';
 
 /**
  * Пустельний аванпост (DECISIONS.md, п. 49): світла денна карта. Пісок із брижами, дюни й скелі
@@ -250,30 +251,14 @@ function propModel(out: THREE.Group, key: string, o: Obstacle): boolean {
 }
 
 /**
- * Вежа-бур моделлю (scripts/art/build_drill_rig.py, DECISIONS.md, п. 141): корпус і бур — окремі
- * меші з кольорами вершин, вогні світяться. Геометрії спільні (кеш models), матеріали — свої в
- * кожної арени. null — моделі немає, вежу складають примітиви.
+ * Центр карти з набору: вежа (RigHull стоїть, RigDrill крутиться) або вівтар Лісу, що повільно
+ * обертається цілком. null — у наборі центру немає.
  */
-function rigModel(key: string): THREE.Object3D | null {
-  const sp = models.staticParts(key);
-  if (!sp) return null;
-  const solid = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.6,
-    metalness: 0.3,
-  });
-  const glow = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    color: new THREE.Color(3.4, 3.4, 3.4),
-  });
+function kitCenter(kit: MapKit | null): THREE.Object3D | null {
+  const parts = ['RigHull', 'RigDrill', 'Altar'].map((n) => kit?.mesh(n)).filter((m) => !!m);
+  if (parts.length === 0) return null;
   const grp = new THREE.Group();
-  for (const p of sp.meshes) {
-    const m = new THREE.Mesh(p.geometry, p.glow ? glow : solid);
-    m.name = p.name;
-    m.castShadow = !p.glow;
-    m.receiveShadow = !p.glow;
-    grp.add(m);
-  }
+  grp.add(...parts);
   grp.userData.dynamic = true;
   return grp;
 }
@@ -291,6 +276,8 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
   const r = rng(4242);
   const solid: Part[] = [];
   const glow: Part[] = [];
+  /** Моделі карти з запеченою текстурою; null — усе складають примітиви. */
+  const kit = propKit(map.id);
   const free = (x: number, y: number, m: number) =>
     Math.hypot(x, y) < R - 0.8 && !map.obstacles.some((o) => inside(o, x, y, m));
 
@@ -308,7 +295,8 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
   const gateAngles = map.airlocks.map((a) => Math.atan2(a.y, a.x));
   const nearGate = (a: number, w: number) =>
     gateAngles.some((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < w);
-  for (let i = 0; i < 90; i++) {
+  if (kit) kitEdge(kit, map, nearGate, r);
+  for (let i = 0; i < 90 && !kit; i++) {
     const a = (i / 90) * Math.PI * 2 + r() * 0.03;
     if (nearGate(a, 0.09)) continue;
     const rockSide = Math.sin(a) > 0.35;
@@ -351,7 +339,7 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
       );
   }
   // Дальні дюни й столові гори на горизонті.
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 40 && (WOOD || !kit); i++) {
     const a = (i / 40) * Math.PI * 2 + r() * 0.1;
     const d = R + 14 + r() * 30;
     solid.push(
@@ -380,7 +368,11 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
     const cx = Math.cos(a) * (R - 0.2);
     const cy = Math.sin(a) * (R - 0.2);
     for (const s of [-1, 1]) {
-      stone(solid, C.rock[(s + 1) % 4]!, cx + tx * s * 3.6, cy + ty * s * 3.6, 2.6, 4.2, r);
+      const gx = cx + tx * s * 3.6;
+      const gy = cy + ty * s * 3.6;
+      if (kit)
+        kit.put(s < 0 ? 'RockA' : 'RockB', gx, gy, { rot: r() * 6.28, s: [1.15, 1.15, 1.6] });
+      else stone(solid, C.rock[(s + 1) % 4]!, gx, gy, 2.6, 4.2, r);
       solid.push(
         part(BOX, C.steelDark, P(cx + tx * s * 2.4, cy + ty * s * 2.4, 1.6), [0.3, 3.2, 0.3]),
       );
@@ -419,12 +411,13 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
     const o = { ...src, tag: (SAME_AS[src.tag] ?? src.tag) as string };
     if (o.tag === 'core' && o.kind === 'circle') {
       reactor =
-        rigModel(`prop-${map.id}/core`) ??
+        kitCenter(kit) ??
         (WOOD ? crystalAltar(o.r, o.height, stage >= 3) : drillRig(o.r, o.height));
       drill = reactor.getObjectByName('RigDrill') ?? null;
       g.add(reactor);
       continue;
     }
+    if (kit && kitObstacle(kit, src, o.tag, r)) continue;
     if (WOOD && o.kind === 'circle' && o.tag === 'tree') {
       glowTree(solid, glow, o.x, o.y, o.r, r);
       continue;
@@ -602,6 +595,15 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
     const x = Math.cos(a) * d;
     const y = Math.sin(a) * d;
     if (!free(x, y, 0.3)) continue;
+    if (kit) {
+      const rot = r() * 6.28;
+      const tint = 0.8 + r() * 0.4;
+      if (WOOD && n % 5 < 2) kit.put(`Shroom${1 + (n % 3)}`, x, y, { rot, s: 0.8 + r() * 0.7 });
+      else if (r() < 0.5) kit.put('Pebble', x, y, { rot, s: 0.18 + r() * 0.24, tint });
+      else kit.put('Fern', x, y, { rot, s: 0.7 + r() * 0.6, tint });
+      n++;
+      continue;
+    }
     if (WOOD && n % 5 < 2) {
       // Світні квіти й грибочки: стебельце і крапля світла.
       const col = LUM[n % LUM.length]!;
@@ -646,8 +648,9 @@ export function buildDesertArena(map: MapDef, stage = 0, variant = 0): ArenaView
       }
 
   // ---------- Стадії карти (3-02): лише вигляд, усе в тих самих злитих мешах ----------
-  stageDecor(map, stage, solid, glow, free);
+  stageDecor(map, stage, solid, glow, free, kit);
 
+  if (kit) g.add(kit.build());
   const solidMesh = new THREE.Mesh(
     merge(solid),
     new THREE.MeshStandardMaterial({
@@ -1288,6 +1291,7 @@ function stageDecor(
   solid: Part[],
   glow: Part[],
   free: (x: number, y: number, m: number) => boolean,
+  kit: MapKit | null,
 ): void {
   if (stage <= 0) return;
   // Окремий генератор: решта декору карти від стадії не зсувається.
@@ -1329,13 +1333,18 @@ function stageDecor(
   if (WOOD) {
     // 1. Мох на брилах і пнях (зелені шапки), папороть біля коріння дерев.
     for (const o of circles)
-      if (tagOf(o) !== 'tree' && o.tag !== 'core')
+      if (tagOf(o) !== 'tree' && o.tag !== 'core' && !kit)
         solid.push(part(LOW, 0x4f9a3a, P(o.x, o.y, o.height + 0.02), [o.r * 1.4, 0.18, o.r * 1.4]));
     for (const o of circles)
       if (tagOf(o) === 'tree')
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2 + r();
-          tuft(o.x + Math.cos(a) * (o.r + 0.5), o.y + Math.sin(a) * (o.r + 0.5), 0x3f8a4a, 0.14);
+          if (kit)
+            kit.put('Fern', o.x + Math.cos(a) * (o.r + 0.5), o.y + Math.sin(a) * (o.r + 0.5), {
+              rot: a,
+            });
+          else
+            tuft(o.x + Math.cos(a) * (o.r + 0.5), o.y + Math.sin(a) * (o.r + 0.5), 0x3f8a4a, 0.14);
         }
     // 2. Квіткові кільця довкола відьминих кіл: заразом краще видно межу зони.
     if (stage >= 2)

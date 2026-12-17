@@ -55,13 +55,16 @@ export class HiddenEnemyMarkers {
   }
 }
 
-/** Світла кромка по верху високих перешкод: одна лінія на всю карту. */
+/**
+ * Світла кромка по верху високих перешкод: одна лінія на всю карту. Ледь помітна (п. 145):
+ * сильніша висіла в повітрі довкола моделей; ворога за перешкодою показує червоний контур.
+ */
 export function tallEdges(obstacles: readonly Obstacle[]): THREE.LineSegments {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(tallEdgeSegments(obstacles, TALL), 3));
   const line = new THREE.LineSegments(
     geo,
-    new THREE.LineBasicMaterial({ color: 0xe8ecf4, transparent: true, opacity: 0.55 }),
+    new THREE.LineBasicMaterial({ color: 0xe8ecf4, transparent: true, opacity: 0.28 }),
   );
   line.name = 'tall-edges';
   return line;

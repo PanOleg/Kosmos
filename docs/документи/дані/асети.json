@@ -1081,24 +1081,6 @@
       "texturePx": 1024
     },
     {
-      "path": "packages/screen/public/models/prop-desert/core.glb",
-      "version": "1",
-      "date": "2026-12-16",
-      "by": "автор гри",
-      "checked": "2026-12-16",
-      "rawInRepo": true,
-      "kind": "model",
-      "title": "Предмет: Вежа-бур (Пустеля)",
-      "usedIn": "арена карти «Пустеля»",
-      "source": "own-code",
-      "tool": "build_drill_rig.py (Blender)",
-      "license": "own",
-      "commercial": "yes",
-      "bytes": 59848,
-      "triangles": 3120,
-      "texturePx": 0
-    },
-    {
       "path": "packages/screen/public/models/prop-desert/crate.glb",
       "version": "1",
       "date": "2026-12-14",
@@ -1117,6 +1099,24 @@
       "bytes": 234776,
       "triangles": 3000,
       "texturePx": 1024
+    },
+    {
+      "path": "packages/screen/public/models/prop-desert/kit.glb",
+      "version": "1",
+      "date": "2026-12-17",
+      "by": "автор гри",
+      "checked": "2026-12-17",
+      "rawInRepo": true,
+      "kind": "model",
+      "title": "Набір предметів Пустелі",
+      "usedIn": "арена карти «Пустеля»",
+      "source": "own-code",
+      "tool": "desert_props.py → build_props.py (Blender)",
+      "license": "own",
+      "commercial": "yes",
+      "bytes": 878044,
+      "triangles": 8433,
+      "texturePx": 2048
     },
     {
       "path": "packages/screen/public/models/prop-desert/tent.glb",
@@ -1159,6 +1159,24 @@
       "texturePx": 1024
     },
     {
+      "path": "packages/screen/public/models/prop-forest/kit.glb",
+      "version": "1",
+      "date": "2026-12-17",
+      "by": "автор гри",
+      "checked": "2026-12-17",
+      "rawInRepo": true,
+      "kind": "model",
+      "title": "Набір предметів Лісу",
+      "usedIn": "арена карти «Ліс»",
+      "source": "own-code",
+      "tool": "forest_props.py → build_props.py (Blender)",
+      "license": "own",
+      "commercial": "yes",
+      "bytes": 1305880,
+      "triangles": 17362,
+      "texturePx": 2048
+    },
+    {
       "path": "packages/screen/public/models/prop-ice/crate.glb",
       "version": "1",
       "date": "2026-12-14",
@@ -1177,6 +1195,24 @@
       "bytes": 249292,
       "triangles": 3000,
       "texturePx": 1024
+    },
+    {
+      "path": "packages/screen/public/models/prop-ice/kit.glb",
+      "version": "1",
+      "date": "2026-12-17",
+      "by": "автор гри",
+      "checked": "2026-12-17",
+      "rawInRepo": true,
+      "kind": "model",
+      "title": "Набір предметів Криги",
+      "usedIn": "арена карти «Крига»",
+      "source": "own-code",
+      "tool": "ice_props.py → build_props.py (Blender)",
+      "license": "own",
+      "commercial": "yes",
+      "bytes": 976544,
+      "triangles": 8161,
+      "texturePx": 2048
     },
     {
       "path": "packages/screen/public/models/prop-ice/module.glb",
@@ -1216,6 +1252,24 @@
       "notes": "ліцензія не з'ясована, див. S-11 (список асетів, розділ 7)",
       "bytes": 284600,
       "triangles": 3000,
+      "texturePx": 1024
+    },
+    {
+      "path": "packages/screen/public/models/prop-station/kit.glb",
+      "version": "1",
+      "date": "2026-12-17",
+      "by": "автор гри",
+      "checked": "2026-12-17",
+      "rawInRepo": true,
+      "kind": "model",
+      "title": "Набір предметів Станції: клумби",
+      "usedIn": "арена карти «Станція»",
+      "source": "own-code",
+      "tool": "station_props.py → build_props.py (Blender)",
+      "license": "own",
+      "commercial": "yes",
+      "bytes": 489216,
+      "triangles": 6767,
       "texturePx": 1024
     },
     {

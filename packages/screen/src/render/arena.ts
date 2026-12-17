@@ -5,6 +5,7 @@ import { contactShadows } from './contact';
 import type { MapDef, Obstacle } from '@horizon/sim';
 import { PALETTE } from './palette';
 import { toX, toZ } from './coords';
+import { kitObstacle, propKit } from './mapKit';
 import { batchStatic } from './mesh';
 import { shared } from './dispose';
 import {
@@ -167,6 +168,8 @@ export function buildArena(map: MapDef, stage = 0): ArenaView {
   // Стадія 3: пишніші кущі в клумбах (plant() читає це під час побудови).
   plantLush = stage >= 3;
   const g = new THREE.Group();
+  /** Клумби моделями з запеченою текстурою; null — з примітивів. */
+  const kit = propKit(map.id);
   const R = map.radius;
   const flick: FlickerLight[] = [];
   // Номери контейнерів щоразу з B-01: та сама арена після повернення з іншої карти, і кеш
@@ -308,7 +311,11 @@ export function buildArena(map: MapDef, stage = 0): ArenaView {
 
   // Перешкоди.
   let reactor: THREE.Object3D | null = null;
+  // Сталий розклад клумб: головний і другий екран мають показувати те саме.
+  let kitSeed = 7;
+  const kitRand = () => (kitSeed = (kitSeed * 16807) % 2147483647) / 2147483647;
   for (const o of map.obstacles) {
+    if (kit && o.tag === 'planter' && kitObstacle(kit, o, o.tag, kitRand, plantLush)) continue;
     const obj = makeObstacle(o);
     // Реактор не пакується: у бою з Ядром його ховає тіло боса.
     if (o.kind === 'circle' && o.tag === 'core') {
@@ -482,6 +489,12 @@ export function buildArena(map: MapDef, stage = 0): ArenaView {
   // у чотири меші.
   const decor = buildDecor(map, stage);
   // Мирний декор стадій 4–5: видно лише в лобі й у паузах (у бою на екрані — тільки бій).
+  if (kit) {
+    const props = kit.build();
+    // Свій матеріал і кольори вершин: у статичні пакети не зливати.
+    props.userData.dynamic = true;
+    g.add(props);
+  }
   const calmDecor = stageDecor(stage);
   // Кіт ховається в бою: не зливати в статичні пакети.
   calmDecor.group.userData.dynamic = true;

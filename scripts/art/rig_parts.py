@@ -1,20 +1,13 @@
-"""Будує вежу-бур Пустелі кодом (без генератора) і пише GLB для гри.
+"""Вежа-бур Пустелі й Криги кодом: збирачі b (корпус) і d (бур) для build_props.py.
 
-Запуск: blender --background --python scripts/art/build_drill_rig.py -- packages/screen/public/models/prop-desert/core.glb
-Розміри — метри гри: основа вписана в коло перешкоди core (r = 2,6). Меші: RigHull стоїть,
-RigDrill крутить гра (desertArena.ts), RigGlow світиться. Колір — у вершинах, текстур немає.
+Виконується в просторі імен build_props.py; перед тим <карта>_props.py може задати RIG_COLORS.
+Розміри — метри гри: основа вписана в коло перешкоди core (r = 2,6).
 """
 
 import math
-import os
-import sys
 
 import bmesh
-import bpy
 from mathutils import Euler, Matrix, Vector
-
-dst = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
-bpy.ops.wm.read_factory_settings(use_empty=True)
 
 COLORS = {
     "steel": 0x8A9098,
@@ -29,11 +22,6 @@ COLORS = {
 }
 KEYS = list(COLORS)
 GLOW = {"red", "core", "amber"}
-
-
-def lin(h):
-    """sRGB → лінійний колір: таким його чекає glTF."""
-    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (((h >> k) & 255) / 255 for k in (16, 8, 0))]
 
 
 class B:
@@ -191,38 +179,8 @@ for x, y, k in ((0.62, -1.92, "rust"), (0.98, -1.72, "hazard")):
     b.cyl("black", (x, y, 0.72), (x, y, 0.8), 0.19, n=8)
 b.box("dark", (-0.2, -2.32, 0.28), (0.8, 0.3, 0.12)); b.box("steel", (-0.2, -2.45, 0.12), (0.8, 0.26, 0.12))
 
-
-def save(b, name, glow):
-    """Грані зі світними (glow) чи звичайними кольорами збирача b — меш із кольорами вершин."""
-    bm = b.bm.copy()
-    skip = [f for f in bm.faces if (KEYS[f.material_index] in GLOW) != glow]
-    bmesh.ops.delete(bm, geom=skip, context="FACES")
-    bmesh.ops.triangulate(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name)
-    layer = bm.loops.layers.float_color.new("Color")
-    for f in bm.faces:
-        c = (*lin(COLORS[KEYS[f.material_index]]), 1.0)
-        for lp in f.loops:
-            lp[layer] = c
-        f.material_index = 0
-    bm.to_mesh(me)
-    bm.free()
-    me.color_attributes.active_color = me.color_attributes["Color"]
-    o = bpy.data.objects.new(name, me)
-    bpy.context.scene.collection.objects.link(o)
-    return len(me.polygons)
-
-
-for part in (b, d):
+COLORS.update(globals().get("RIG_COLORS", {}))
+for part, name in ((b, "RigHull"), (d, "RigDrill")):
     bmesh.ops.recalc_face_normals(part.bm, faces=part.bm.faces)
-n = [save(b, "RigHull", False), save(d, "RigDrill", False), save(b, "RigGlow", True)]
-bpy.ops.export_scene.gltf(
-    filepath=dst,
-    export_format="GLB",
-    export_yup=True,
-    export_normals=False,
-    export_texcoords=False,
-    export_materials="NONE",
-    export_vertex_color="ACTIVE",
-)
-print(f"BUILT rig {n[0]} drill {n[1]} glow {n[2]} bytes {os.path.getsize(dst)}")
+    item(name, 0.8)
+    hard(part.bm, [lin(COLORS[k]) for k in KEYS], [k in GLOW for k in KEYS])
