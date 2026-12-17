@@ -1,9 +1,9 @@
-"""Ігрова модель Штурмовика: легка оболонка, запечені деталі, скелет і п'ять кліпів.
+"""Ігрова модель героя: легка оболонка, запечені деталі, скелет і п'ять кліпів.
 
 Запуск:
-  blender --background --python scripts/art/build_assault.py -- <вихід.glb> [тека_для_знімків]
+  blender --background --python scripts/art/build_hero.py -- <assault|engineer|medic|tech|kid> <вихід.glb> [тека_для_знімків]
 
-Геометрію дає assault_parts.py, двічі: докладну (понад 250 тис. трикутників) і легку з тих самих
+Геометрію дає <герой>_parts.py, двічі: докладну (понад 250 тис. трикутників) і легку з тих самих
 пластин. З докладної на легку запікаються колір із тінню в щілинах, рельєф і світіння. Пластини
 жорстко ходять за своєю кісткою, гнуться лише тканина й гума. Кисті прив'язані до зброї.
 Наприкінці друкує рядок MANIFEST — запис для public/models/manifest.json.
@@ -21,12 +21,11 @@ from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 args = sys.argv[sys.argv.index("--") + 1 :]
-OUT = Path(args[0]).resolve()
-PREVIEW = args[1] if len(args) > 1 else None
-H = 2.0  # висота в грі до маківки шолома, без антени
+HERO_ID = args[0]
+OUT = Path(args[1]).resolve()
+PREVIEW = args[2] if len(args) > 2 else None
 TEX, BAKE = 1024, 2048  # запікаємо вдвічі більше й зменшуємо: рівні краї
 FPS = 30
-GLOW = (0.75, 0.03, 0.02)  # гра множить на 2,2 — яскравіше вже відходить в оранжевий
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -45,8 +44,8 @@ def tri_count(o):
 
 
 def parts(low):
-    g = {"LOW": low, "__name__": "assault_parts"}
-    path = HERE / "assault_parts.py"
+    path = HERE / f"{HERO_ID}_parts.py"
+    g = {"LOW": low, "__name__": path.stem, "__file__": str(path)}
     exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), g)
     return g, list(g["root"].children)
 
@@ -64,7 +63,9 @@ def merge(objs, name):
 
 # ---------------------------------------------------------------- дві моделі
 g, objs = parts(False)
-MATS, P = g["M"], g["POINTS"]
+MATS, P, LAMPS = g["M"], g["POINTS"], g["LAMPS"]
+Z_HIPS, Z_SPINE, Z_CHEST, Z_NECK, H = P["levels"]  # H — маківка шолома, без антени
+K = H / 2.0  # рухи кліпів міряні на двометровому герої
 high = merge(objs, "High")
 bpy.data.objects.remove(g["root"])
 
@@ -79,7 +80,7 @@ bpy.data.objects.remove(g["root"])
 
 
 # ---------------------------------------------------------------- зайві грані
-def cull_hidden(o, reach=0.12, rays=48):
+def cull_hidden(o, reach=0.12, rays=160):
     """Прибирає грані, які впритул закриті іншими пластинами з усіх боків."""
     me = o.data
     tree = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices[:] for p in me.polygons])
@@ -88,8 +89,12 @@ def cull_hidden(o, reach=0.12, rays=48):
         z = (i + 0.5) / rays
         a = i * 2.399963
         dirs.append(Vector((math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z)))
+    # Тіло під бронею лишаємо: у русі щілини між пластинами розходяться, і діра стає видною
+    torso = {vg.index for vg in o.vertex_groups if vg.name == "~torso"}
     dead = []
     for p in me.polygons:
+        if all(g.group in torso for i in p.vertices for g in me.vertices[i].groups):
+            continue
         q = p.normal.to_track_quat("Z", "Y")
         vs = [me.vertices[i].co for i in p.vertices]
         spots = [p.center] + [p.center.lerp(v, 0.8) for v in vs]
@@ -131,7 +136,7 @@ world = bpy.data.worlds.new("w")
 sc.world = world
 world.light_settings.distance = 0.16
 
-game = bpy.data.materials.new("AssaultMat")
+game = bpy.data.materials.new("HeroMat")
 game.use_nodes = True
 nt = game.node_tree
 bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -157,7 +162,6 @@ for key, m in MATS.items():
 
 def show(what):
     for key, t, b, em, out in taps:
-        lamp = key in ("visor", "light")
         for l in list(em.inputs["Color"].links):
             t.links.remove(l)
         src = b.inputs["Base Color"]
@@ -165,7 +169,7 @@ def show(what):
             t.links.new(b.outputs[0], out.inputs[0])
             continue
         if what == "glow":
-            em.inputs["Color"].default_value = (*(GLOW if lamp else (0, 0, 0)), 1)
+            em.inputs["Color"].default_value = (*LAMPS.get(key, (0, 0, 0)), 1)
         elif src.links:
             t.links.new(src.links[0].from_socket, em.inputs["Color"])
         else:
@@ -217,11 +221,11 @@ def texture(name, a, srgb):
 
 
 nt.nodes.remove(target)
-nt.links.new(texture("AssaultColor", color, True), bsdf.inputs["Base Color"])
-nt.links.new(texture("AssaultGlow", glow, True), bsdf.inputs["Emission Color"])
+nt.links.new(texture("HeroColor", color, True), bsdf.inputs["Base Color"])
+nt.links.new(texture("HeroGlow", glow, True), bsdf.inputs["Emission Color"])
 bsdf.inputs["Emission Strength"].default_value = 1.0
 nm = nt.nodes.new("ShaderNodeNormalMap")
-nt.links.new(texture("AssaultNormal", normal, False), nm.inputs["Color"])
+nt.links.new(texture("HeroNormal", normal, False), nm.inputs["Color"])
 nt.links.new(nm.outputs[0], bsdf.inputs["Normal"])
 bpy.data.objects.remove(high)
 
@@ -241,9 +245,8 @@ def bone(name, head, tail, parent=None, deform=True, connect=False):
         b.use_connect = connect
 
 
-Z_SPINE, Z_CHEST, Z_NECK = 1.16, 1.32, 1.70
 TAGS = {"L": 1, "R": -1}
-bone("hips", (0, 0, 1.0), (0, 0, Z_SPINE))
+bone("hips", (0, 0, Z_HIPS), (0, 0, Z_SPINE))
 bone("spine", (0, 0, Z_SPINE), (0, 0, Z_CHEST), "hips", connect=True)
 bone("chest", (0, 0, Z_CHEST), (0, 0, Z_NECK), "spine", connect=True)
 bone("head", (0, 0, Z_NECK), (0, 0, H), "chest", connect=True)
@@ -252,10 +255,11 @@ for tag, a in TAGS.items():
     bone(f"forearm.{tag}", P["elbow"][a], P["wrist"][a], f"upper_arm.{tag}", connect=True)
     bone(f"thigh.{tag}", P["hip"][a], P["knee"][a], "hips")
     bone(f"shin.{tag}", P["knee"][a], P["ankle"][a], f"thigh.{tag}", connect=True)
-    bone(f"foot.{tag}", P["ankle"][a], P["ankle"][a] + Vector((0, -0.18, -0.12)), f"shin.{tag}", connect=True)
+    bone(f"foot.{tag}", P["ankle"][a], P["ankle"][a] + Vector((0, -0.18, -0.12)) * K, f"shin.{tag}", connect=True)
 bone("weapon", P["grip"], P["grip"] + Vector((0, -0.2, 0)), "chest")
 for tag, a in TAGS.items():
-    bone(f"ik.{tag}", P["wrist"][a], P["wrist"][a] + Vector((0, 0, 0.08)), "weapon", deform=False)
+    # Вільна рука (Малюк тримає пістолет однією) рухається з грудьми, а не зі зброєю
+    bone(f"ik.{tag}", P["wrist"][a], P["wrist"][a] + Vector((0, 0, 0.08)), "chest" if a in P.get("free", ()) else "weapon", deform=False)
 bpy.ops.object.mode_set(mode="OBJECT")
 
 
@@ -284,17 +288,17 @@ UP = Vector((0, 0, 1))
 
 def soft(kind, p):
     if kind == "~torso":
-        return chain_weights(p, [("hips", (UP * Z_SPINE, UP, 0.05)), ("spine", (UP * Z_CHEST, UP, 0.06)),
-                                 ("chest", (UP * Z_NECK, UP, 0.03)), ("head", None)])
+        return chain_weights(p, [("hips", (UP * Z_SPINE, UP, 0.05 * K)), ("spine", (UP * Z_CHEST, UP, 0.06 * K)),
+                                 ("chest", (UP * Z_NECK, UP, 0.03 * K)), ("head", None)])
     name, tag = kind[1:].split(".")
     a = TAGS[tag]
     if name == "leg":
         hip, knee, ankle = P["hip"][a], P["knee"][a], P["ankle"][a]
         way = ((knee - hip).normalized() + (ankle - knee).normalized()).normalized()
-        return chain_weights(p, [(f"thigh.{tag}", (knee, way, 0.07)), (f"shin.{tag}", (ankle, -UP, 0.04)), (f"foot.{tag}", None)])
+        return chain_weights(p, [(f"thigh.{tag}", (knee, way, 0.07 * K)), (f"shin.{tag}", (ankle, -UP, 0.04 * K)), (f"foot.{tag}", None)])
     sh, el, wr = P["shoulder"][a], P["elbow"][a], P["wrist"][a]
     way = ((el - sh).normalized() + (wr - el).normalized()).normalized()
-    return chain_weights(p, [(f"upper_arm.{tag}", (el, way, 0.05)), (f"forearm.{tag}", None)])
+    return chain_weights(p, [(f"upper_arm.{tag}", (el, way, 0.05 * K)), (f"forearm.{tag}", None)])
 
 
 label = {vg.index: vg.name for vg in body.vertex_groups}
@@ -340,7 +344,7 @@ def rot(name, *turns):
 
 def move(name, offset):
     rest = arm_data.bones[name].matrix_local.to_quaternion()
-    PB[name].location = rest.inverted() @ Vector(offset)
+    PB[name].location = rest.inverted() @ (Vector(offset) * K)
 
 
 def reset():
@@ -357,10 +361,14 @@ def pose_idle(t):
 
 
 def pose_run(t):
-    """Стегна в протифазі; гомілка згинається, поки нога йде вперед, ступня тримає кут."""
+    """Стегна в протифазі; гомілка згинається, поки нога йде вперед, ступня тримає кут.
+
+    bend < 1 — для коротких товстих ніг: за повного згину вони мнуться в коліні.
+    """
+    soft_knee = P.get("bend", 1.0)
     ph = t * math.tau
     for tag, a in (("L", ph), ("R", ph + math.pi)):
-        swing, bend = -math.sin(a) * 36, max(0.0, math.cos(a)) * 58 + 8
+        swing, bend = -math.sin(a) * 36, max(0.0, math.cos(a)) * 58 * soft_knee + 8 * soft_knee
         rot(f"thigh.{tag}", (X, swing - 4))
         rot(f"shin.{tag}", (X, bend))
         rot(f"foot.{tag}", (X, -max(0.0, math.sin(a)) * 14 + max(0.0, -math.sin(a)) * 10))
@@ -384,7 +392,7 @@ def pose_dash(_):
     rot("head", (X, -18))
     rot("weapon", (X, -20))
     rot("thigh.L", (X, -48))
-    rot("shin.L", (X, 50))
+    rot("shin.L", (X, 50 * P.get("bend", 1.0)))
     rot("thigh.R", (X, 30))
     rot("shin.R", (X, 25))
     move("hips", (0, 0, -0.08))
@@ -446,7 +454,7 @@ if PREVIEW:
     sc.collection.objects.link(cam)
     sc.camera = cam
     cam.data.lens = 70
-    ctr = Vector((0, -0.2, 1.02))
+    ctr = Vector((0, -0.2, 1.02)) * K
     shots = [("idle", 0, (-0.5, -1, 0.15)), ("idle", 0, (0.7, -0.8, 0.15)), ("idle", 0, (0.3, 1, 0.2)), ("idle", 0, (0.35, -0.5, 1.1)),
              ("run", 0.25, (1, -0.3, 0.1)), ("run", 0.5, (1, -0.3, 0.1)), ("run", 0.75, (-1, -0.4, 0.1)), ("dash", 0, (1, -0.4, 0.1))]
     for i, (cname, frac, d) in enumerate(shots):
@@ -471,6 +479,7 @@ bpy.ops.export_scene.gltf(
     export_def_bones=True, export_skins=True, export_yup=True,
 )
 # У грі (three.js): X той самий, Y вгору, Z = −Y Blender.
-m = P["muzzle"]
-print(f'MANIFEST "assault": {{"height": {H}, "scale": 1, "muzzle": {[round(m.x, 3), round(m.z, 3), round(-m.y, 3)]}}}')
+k = P.get("scale", 1)
+m = P["muzzle"] * k
+print(f'MANIFEST "{HERO_ID}": {{"height": {round(H * k, 2)}, "scale": {k}, "muzzle": {[round(m.x, 3), round(m.z, 3), round(-m.y, 3)]}}}')
 print(f"DONE {tri_count(body)} трикутників, {OUT.stat().st_size // 1024} кБ")

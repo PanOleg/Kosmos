@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-// TC-133: ігрова модель Штурмовика (scripts/art/build_assault.py) — бюджет, скелет, кліпи, дуло.
+// TC-133, TC-134: ігрові моделі героїв (scripts/art/build_hero.py) — бюджет, скелет, кліпи, дуло.
 const MODELS = new URL('../public/models/', import.meta.url);
 
 interface Gltf {
@@ -13,17 +13,23 @@ interface Gltf {
   materials: { normalTexture?: object; emissiveTexture?: object }[];
 }
 
-const file = readFileSync(new URL('assault.glb', MODELS));
-const gltf = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as Gltf;
-const entry = (
-  JSON.parse(readFileSync(new URL('manifest.json', MODELS), 'utf8')) as Record<
-    string,
-    { muzzle: [number, number, number] }
-  >
-).assault!;
-const primitives = gltf.meshes.flatMap((m) => m.primitives);
+const manifest = JSON.parse(readFileSync(new URL('manifest.json', MODELS), 'utf8')) as Record<
+  string,
+  { height: number; scale: number; muzzle: [number, number, number] }
+>;
 
-describe('модель Штурмовика (TC-133)', () => {
+describe.each([
+  ['Штурмовик', 'assault'],
+  ['Інженер', 'engineer'],
+  ['Медик', 'medic'],
+  ['Технік', 'tech'],
+  ['Малюк', 'kid'],
+])('модель героя: %s (TC-133, TC-134)', (_name, id) => {
+  const file = readFileSync(new URL(`${id}.glb`, MODELS));
+  const gltf = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as Gltf;
+  const entry = manifest[id]!;
+  const primitives = gltf.meshes.flatMap((m) => m.primitives);
+
   test('тіло разом зі зброєю в бюджеті героя й малюється одним викликом', () => {
     const triangles = primitives.reduce((n, p) => n + gltf.accessors[p.indices]!.count / 3, 0);
     expect(triangles).toBeLessThanOrEqual(8000);
@@ -52,6 +58,6 @@ describe('модель Штурмовика (TC-133)', () => {
     const front = Math.max(
       ...primitives.map((p) => gltf.accessors[p.attributes.POSITION!]!.max![2]!),
     );
-    expect(Math.abs(entry.muzzle[2] - front)).toBeLessThan(0.03);
+    expect(Math.abs(entry.muzzle[2] - front * entry.scale)).toBeLessThan(0.03);
   });
 });
